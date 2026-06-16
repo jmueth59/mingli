@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# mingli additions
+.DS_Store
+*.log
+.env*.local
+.vercel
