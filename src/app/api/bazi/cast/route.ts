@@ -1,0 +1,49 @@
+// POST /api/bazi/cast — 排八字
+import { NextRequest } from 'next/server';
+import { cookies } from 'next/headers';
+import { calcBazi } from '@/lib/bazi/bazi';
+import { getUserBySession } from '@/lib/auth';
+import { saveReading } from '@/lib/readings';
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { year, month, day, hour, minute = 0, question = '', gender = 'male' } = body;
+
+    if (!year || !month || !day || hour === undefined) {
+      return Response.json({ error: '请填写完整出生时间' }, { status: 400 });
+    }
+
+    const bazi = calcBazi(Number(year), Number(month), Number(day), Number(hour), Number(minute));
+
+    const result = {
+      bazi,
+      solar: bazi.solar,
+      lunar: bazi.lunar,
+      gender,
+      question: question.trim(),
+      castAt: new Date().toISOString(),
+    };
+
+    const cookieStore = await cookies();
+    const sid = cookieStore.get('mingli_session')?.value;
+    const user = sid ? await getUserBySession(sid) : null;
+    const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null;
+
+    const saved = await saveReading({
+      userId: user?.id || null,
+      kind: 'bazi',
+      question: question.trim() || `四柱命盘 - ${bazi.lunar.yearInChinese}年生`,
+      payload: result as unknown as Record<string, unknown>,
+      ip,
+      userAgent: req.headers.get('user-agent'),
+    });
+
+    return Response.json({ ...result, readingId: saved.id });
+  } catch (e) {
+    return Response.json(
+      { error: e instanceof Error ? e.message : '排盘失败' },
+      { status: 500 }
+    );
+  }
+}

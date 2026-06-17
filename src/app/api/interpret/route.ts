@@ -65,6 +65,7 @@ export async function POST(req: NextRequest) {
   }
 
   const ctx: InterpretContext = {
+    mode: 'hexagram',
     question: body.question.trim().slice(0, 500),
     hexagramName: body.hexagramName,
     guaci: body.guaci,

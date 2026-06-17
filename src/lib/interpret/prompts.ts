@@ -1,18 +1,59 @@
 // 解读 prompt 模板 — 4 段式结构
-// 输入: 卦象 + 用户问题 + 倪海厦语料片段
-// 输出: 流式生成的中文解读,分 4 段
+// 多场景通用: 周易 / 灵签 / 紫微 / 八字 / 起名
 
-export interface InterpretContext {
-  question: string;           // 用户问的
-  hexagramName: string;       // 卦名, e.g. "乾"
-  guaci: string;              // 卦辞
-  xiang?: string;             // 象曰
-  yaociList: { position: number; text: string }[]; // 6 爻
-  nihaiQuotes: string[];      // 倪海厦相关引文
-  classicsQuotes: string[];   // 古籍原文(骨髓赋等)
+export interface HexagramContext {
+  mode: 'hexagram';
+  question: string;
+  hexagramName: string;
+  guaci: string;
+  xiang?: string;
+  yaociList: { position: number; text: string }[];
+  nihaiQuotes: string[];
+  classicsQuotes: string[];
 }
 
-const SYSTEM_PROMPT = `你是问卦 mingli 的命理解读师,基于倪海厦《天纪》体系为用户解读周易六爻。
+export interface QianContext {
+  mode: 'qian';
+  question: string;
+  qianNumber: string;       // "第一签"
+  qianCategory: string;     // "上上"
+  qianTitle: string;        // "开天辟地"
+  qianPoem: string;
+  qianElement: string;
+  scenarios: string[];
+}
+
+export interface BaziContext {
+  mode: 'bazi';
+  question: string;
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  gender: 'male' | 'female';
+  fourPillars: { year: any; month: any; day: any; hour: any };
+  dayMaster: string;       // 日主天干
+  dayMasterElement: string;
+  strongWeak: '旺' | '弱' | '中和';
+  useGod: string;           // 用神
+  likeGod?: string;
+  avoidGod?: string;
+  currentYear?: { year: number; ganzhi: string; gan: string; zhi: string };
+}
+
+export interface NamingContext {
+  mode: 'naming';
+  question: string;
+  surname: string;
+  birthInfo: { year: number; month: number; day: number; hour: number };
+  dayMaster: string;
+  useGod: string;
+  candidates: { name: string; wuge: any; pinyin: string; meaning: string }[];
+}
+
+export type InterpretContext = HexagramContext | QianContext | BaziContext | NamingContext;
+
+const HEXAGRAM_SYSTEM = `你是问卦 mingli 的命理解读师,基于倪海厦《天纪》体系为用户解读周易六爻。
 
 写作要求:
 - 用现代白话,不要堆砌古文术语
@@ -30,15 +71,83 @@ const SYSTEM_PROMPT = `你是问卦 mingli 的命理解读师,基于倪海厦《
 - 承诺具体的财运/婚运数字
 - 把解读写成玄学鸡汤`;
 
-/**
- * 用 4 段标题把大段文字切出来,前端可按段显示/付费墙
- */
-const SECTION_HEADERS = ['【卦象直读】', '【倪师注解】', '【针对你的问题】', '【行动建议】'];
+const QIAN_SYSTEM = `你是问卦 mingli 的命理解读师,基于传统灵签文化为用户解签。
 
-export function buildInterpretPrompt(ctx: InterpretContext): {
-  system: string;
-  user: string;
-} {
+写作要求:
+- 用现代白话,不要堆砌古文术语
+- 总长 800-1200 字
+- 必须分 4 段,用 "【】" 标记段落标题:【签诗直读】【签意解读】【针对你的问题】【行动建议】
+- 签诗本身就短,直读时直接引用原文,逐句拆解
+- 古代签诗的隐喻要翻译成现代场景
+- 不要说"AI"、"模型"等元信息
+- 不要给"也许"、"可能"这种模糊话,要明确指向
+- 行动建议要具体到"今天/这周/这个月"的执行项
+- 鼓励但不夸张,允许指出风险
+
+禁止:
+- 假装签诗出自具体古籍(就是民间流传)
+- 用"凶"、"死"、"破产"等极端词吓用户
+- 承诺具体的数字
+- 写成玄学鸡汤`;
+
+const BAZI_SYSTEM = `你是问卦 mingli 的命理解读师,基于传统八字命理学为用户解读四柱命盘。
+
+写作要求:
+- 用现代白话,不要堆砌古文术语
+- 总长 1200-1800 字
+- 必须分 4 段,用 "【】" 标记段落标题:【命盘直读】【格局分析】【针对你的问题】【行动建议】
+- 解释十神含义时,要落到具体的性格/事件
+- 用神是核心,要明确指出"今年/最近几年要补什么"
+- 不要说"AI"、"模型"等元信息
+- 不要给"也许"、"可能"这种模糊话,要明确指向
+- 行动建议要具体到"今天/这周/这个月"的执行项
+- 鼓励但不夸张,允许指出风险
+
+禁止:
+- 编造"大运" "流年"具体事件
+- 用"凶"、"死"、"破产"等极端词吓用户
+- 承诺具体的数字
+- 写成玄学鸡汤`;
+
+const NAMING_SYSTEM = `你是问卦 mingli 的命理解读师,基于传统五行八字为孩子/自己起名。
+
+写作要求:
+- 用现代白话
+- 总长 600-1000 字
+- 必须分 4 段,用 "【】" 标记段落标题:【喜用神分析】【起名思路】【候选名字点评】【起名建议】
+- 候选名字的点评要分 3 个名字各说 1 段,每段 80-150 字
+- 点评要包含: 读音、五行补益、三才五格、寓意、适合场景
+- 不要说"AI"、"模型"等元信息
+- 不要给"也许"、"可能"这种模糊话
+- 行动建议要具体到"叫这个名字时,日常怎么用、怎么介绍"
+
+禁止:
+- 单纯说"好听" "不错" "大气"等空话
+- 用玄学术语堆砌不讲人话`;
+
+const SECTION_HEADERS = ['【卦象直读】', '【倪师注解】', '【针对你的问题】', '【行动建议】'];
+const QIAN_SECTIONS = ['【签诗直读】', '【签意解读】', '【针对你的问题】', '【行动建议】'];
+const BAZI_SECTIONS = ['【命盘直读】', '【格局分析】', '【针对你的问题】', '行动建议'];
+const NAMING_SECTIONS = ['【喜用神分析】', '【起名思路】', '【候选名字点评】', '【起名建议】'];
+
+export function buildInterpretPrompt(ctx: InterpretContext): { system: string; user: string } {
+  if (ctx.mode === 'hexagram') {
+    return buildHexagramPrompt(ctx);
+  }
+  if (ctx.mode === 'qian') {
+    return buildQianPrompt(ctx);
+  }
+  if (ctx.mode === 'bazi') {
+    return buildBaziPrompt(ctx);
+  }
+  if (ctx.mode === 'naming') {
+    return buildNamingPrompt(ctx);
+  }
+  // fallback
+  return { system: '', user: '' };
+}
+
+function buildHexagramPrompt(ctx: HexagramContext) {
   const yaociText = ctx.yaociList
     .map((y) => {
       const label = y.position === 0 ? '初爻' : y.position === 5 ? '上爻' : `第 ${['二', '三', '四', '五'][y.position - 1]} 爻`;
@@ -67,7 +176,64 @@ ${nihaiText}
 ${classicsText ? `\n【古籍原文】\n${classicsText}\n` : ''}
 请按 4 段式输出解读,每段之间用空行分隔。`;
 
-  return { system: SYSTEM_PROMPT, user };
+  return { system: HEXAGRAM_SYSTEM, user };
 }
 
-export { SECTION_HEADERS };
+function buildQianPrompt(ctx: QianContext) {
+  const user = `【用户问题】
+${ctx.question}
+
+【所抽签】${ctx.qianNumber} · ${ctx.qianCategory} · ${ctx.qianTitle}
+签诗:
+${ctx.qianPoem}
+五行: ${ctx.qianElement}
+常见场景: ${ctx.scenarios.join('、')}
+
+请按 4 段式输出解读。`;
+
+  return { system: QIAN_SYSTEM, user };
+}
+
+function buildBaziPrompt(ctx: BaziContext) {
+  const user = `【用户问题】
+${ctx.question}
+
+【出生信息】${ctx.year} 年 ${ctx.month} 月 ${ctx.day} 日 ${ctx.hour} 时 · ${ctx.gender === 'male' ? '男' : '女'}
+
+【四柱】
+年柱: ${ctx.fourPillars.year}
+月柱: ${ctx.fourPillars.month}
+日柱: ${ctx.fourPillars.day}
+时柱: ${ctx.fourPillars.hour}
+
+【日主】${ctx.dayMaster}（${ctx.dayMasterElement}）· 强弱: ${ctx.strongWeak}
+【用神】${ctx.useGod}
+
+请按 4 段式输出解读。`;
+
+  return { system: BAZI_SYSTEM, user };
+}
+
+function buildNamingPrompt(ctx: NamingContext) {
+  const candidatesText = ctx.candidates.map((c, i) => `${i + 1}. ${ctx.surname}${c.name} (${c.pinyin}) — 五格: ${JSON.stringify(c.wuge)} — 寓意: ${c.meaning}`).join('\n');
+  const user = `【起名需求】
+${ctx.question}
+
+【姓氏】${ctx.surname}
+【出生】${ctx.birthInfo.year} 年 ${ctx.birthInfo.month} 月 ${ctx.birthInfo.day} 日 ${ctx.birthInfo.hour} 时
+【日主】${ctx.dayMaster} · 【用神】${ctx.useGod}
+
+【候选名字】
+${candidatesText}
+
+请按 4 段式输出解读。`;
+
+  return { system: NAMING_SYSTEM, user };
+}
+
+export {
+  SECTION_HEADERS,
+  QIAN_SECTIONS,
+  BAZI_SECTIONS,
+  NAMING_SECTIONS,
+};

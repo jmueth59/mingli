@@ -24,9 +24,12 @@ export function SiteHeader() {
         </Link>
 
         <nav className="hidden md:flex items-center gap-1">
-          <Link href="/hexagram" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">周易六爻</Link>
-          <Link href="/ziwei" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">紫微斗数</Link>
-          <Link href="/my" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">我的解读</Link>
+          <Link href="/hexagram" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">周易</Link>
+          <Link href="/qian" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">灵签</Link>
+          <Link href="/ziwei" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">紫微</Link>
+          <Link href="/bazi" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">八字</Link>
+          <Link href="/naming" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">起名</Link>
+          <Link href="/my" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">我的</Link>
         </nav>
 
         <div className="flex items-center gap-2">

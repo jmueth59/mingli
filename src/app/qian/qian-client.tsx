@@ -1,0 +1,243 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
+
+interface Qian {
+  id: number;
+  number: string;
+  category: string;
+  title: string;
+  poem: string;
+  interpretation: string;
+  element: string;
+  scenarios: string[];
+}
+
+interface QianState {
+  qian: Qian;
+  drawnAt: string;
+  readingId: string;
+}
+
+export function QianClient() {
+  const [question, setQuestion] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [shaking, setShaking] = useState(false);
+  const [drawn, setDrawn] = useState<QianState | null>(null);
+  const [interpretation, setInterpretation] = useState<string>("");
+  const [interpretLoading, setInterpretLoading] = useState(false);
+  const [showPaywall, setShowPaywall] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const CATEGORY_BADGE: Record<string, string> = {
+    '上上': 'bg-gradient-to-r from-amber-500 to-yellow-400 text-amber-950',
+    '上': 'bg-amber-500/20 text-amber-400 border border-amber-500/40',
+    '中上': 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40',
+    '中': 'bg-zinc-500/20 text-zinc-300 border border-zinc-500/40',
+    '中下': 'bg-slate-500/20 text-slate-400 border border-slate-500/40',
+    '下': 'bg-red-500/20 text-red-400 border border-red-500/40',
+    '下下': 'bg-red-700/30 text-red-300 border border-red-700/50',
+  };
+
+  async function draw() {
+    if (!question.trim()) {
+      setError("请先写你的问题");
+      return;
+    }
+    if (question.length > 200) {
+      setError("问题不能超过 200 字");
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    setShaking(true);
+    setDrawn(null);
+    setInterpretation("");
+    setShowPaywall(false);
+
+    // 摇签动画 1.2s
+    await new Promise((r) => setTimeout(r, 1200));
+    setShaking(false);
+
+    try {
+      const r = await fetch("/api/qian/draw", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question: question.trim() }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "抽签失败");
+      setDrawn({
+        qian: data.qian,
+        drawnAt: data.drawnAt,
+        readingId: data.readingId,
+      });
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function interpret() {
+    if (!drawn) return;
+    setInterpretLoading(true);
+    setError(null);
+    try {
+      const r = await fetch("/api/qian/interpret", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          question: question.trim(),
+          qian: drawn.qian,
+          readingId: drawn.readingId,
+        }),
+      });
+      if (!r.ok || !r.body) {
+        const data = await r.json();
+        throw new Error(data.error || "解读失败");
+      }
+      const reader = r.body.getReader();
+      const decoder = new TextDecoder();
+      let acc = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        for (const line of chunk.split("\n\n")) {
+          if (!line.startsWith("event: ")) continue;
+          const eventType = line.slice(7, line.indexOf("\n"));
+          const dataLine = line.split("\n").find((l) => l.startsWith("data: "));
+          if (!dataLine) continue;
+          const payload = JSON.parse(dataLine.slice(6));
+          if (eventType === "chunk") {
+            acc += payload.chunk;
+            setInterpretation(acc);
+          } else if (eventType === "done") {
+            setInterpretation(payload.full || acc);
+            // 试读结束,弹付费墙
+            if (!payload.full || payload.full.length < 1000) {
+              setShowPaywall(false); // mock 内容可能短,不强制
+            } else {
+              setShowPaywall(true);
+            }
+          } else if (eventType === "error") {
+            throw new Error(payload.message);
+          }
+        }
+      }
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setInterpretLoading(false);
+    }
+  }
+
+  return (
+    <div className="container mx-auto max-w-3xl px-4 py-8">
+      <div className="text-center mb-8">
+        <h1 className="font-heading text-4xl font-semibold mb-2">灵签</h1>
+        <p className="text-muted-foreground text-sm">
+          心中默念问题,摇动签筒,求得一签 · 基于传统签诗文化 + AI 解签
+        </p>
+      </div>
+
+      <Card className="mb-6">
+        <CardContent className="pt-6 space-y-4">
+          <div>
+            <Label htmlFor="q" className="text-sm mb-2 block">你的问题</Label>
+            <Input
+              id="q"
+              placeholder="例:近期事业运势如何? / 这段感情要不要继续?"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              maxLength={200}
+              onKeyDown={(e) => e.key === 'Enter' && !loading && draw()}
+            />
+            <p className="text-xs text-muted-foreground mt-1">{question.length} / 200</p>
+          </div>
+
+          <Button
+            onClick={draw}
+            disabled={loading}
+            className="w-full bg-gradient-to-r from-brand to-brand/70 hover:from-brand/90 hover:to-brand text-white font-heading"
+            size="lg"
+          >
+            {loading ? (shaking ? "摇签中..." : "抽签中...") : "🙏 心诚则灵 · 求签"}
+          </Button>
+
+          {error && <div className="text-sm text-destructive">{error}</div>}
+        </CardContent>
+      </Card>
+
+      {/* 摇签动画 / 签展示 */}
+      {shaking && (
+        <Card className="mb-6 border-brand/40 bg-brand/5">
+          <CardContent className="py-16 text-center">
+            <div className="text-6xl animate-bounce">🥢</div>
+            <p className="text-muted-foreground mt-4 font-heading">签筒摇动中...</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {drawn && !shaking && (
+        <Card className="mb-6 overflow-hidden">
+          {/* 签面 */}
+          <div className="bg-gradient-to-br from-amber-950/40 via-amber-900/20 to-amber-950/40 p-8 text-center">
+            <div className="text-xs text-amber-300/80 tracking-widest mb-2">{drawn.qian.number}</div>
+            <div className={`inline-block px-4 py-1 rounded-full text-sm font-semibold mb-4 ${CATEGORY_BADGE[drawn.qian.category] || CATEGORY_BADGE['中']}`}>
+              {drawn.qian.category} · {drawn.qian.title}
+            </div>
+            <div className="font-heading text-2xl md:text-3xl font-semibold text-amber-100 leading-relaxed whitespace-pre-line mt-4">
+              {drawn.qian.poem}
+            </div>
+            <div className="text-xs text-amber-300/60 mt-4">
+              五行属 <span className="text-amber-200">{drawn.qian.element}</span> · 常见场景: {drawn.qian.scenarios.join(' · ')}
+            </div>
+          </div>
+
+          {/* 传统解读 */}
+          <CardContent className="py-6 space-y-4">
+            <div>
+              <div className="text-xs text-muted-foreground mb-2">传统解读</div>
+              <p className="text-sm leading-relaxed text-foreground/90">{drawn.qian.interpretation}</p>
+            </div>
+
+            {!interpretation && !interpretLoading && (
+              <Button onClick={interpret} className="w-full bg-brand text-brand-foreground hover:bg-brand/90" size="lg">
+                ✨ AI 智能解签
+              </Button>
+            )}
+
+            {interpretLoading && !interpretation && (
+              <div className="text-center py-4 text-muted-foreground text-sm">解读生成中...</div>
+            )}
+
+            {interpretation && (
+              <div className="space-y-3">
+                <div className="text-xs text-muted-foreground">AI 解读</div>
+                <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap font-serif leading-relaxed">
+                  {interpretation}
+                </div>
+                {showPaywall && (
+                  <div className="mt-4 p-4 rounded-lg bg-brand/10 border border-brand/30 text-center">
+                    <p className="text-sm text-muted-foreground mb-3">
+                      解签内容已生成 · 登录后保存到「我的解读」
+                    </p>
+                    <Button onClick={() => window.location.href = '/my'} variant="outline" size="sm">
+                      查看我的解读
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

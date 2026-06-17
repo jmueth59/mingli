@@ -1,5 +1,6 @@
 // 把 AI 输出按 4 段标题切成结构化数据
 // 试读 30% 靠这个实现:返回前 1.5 段
+// 多 mode 通用: 灵签 / 紫微 / 八字 / 起名
 
 export const SECTIONS = [
   { key: 'overview', title: '【卦象直读】', label: '卦象直读' },
@@ -8,62 +9,96 @@ export const SECTIONS = [
   { key: 'action', title: '【行动建议】', label: '行动建议' },
 ] as const;
 
-export type SectionKey = (typeof SECTIONS)[number]['key'];
+export const QIAN_SECTIONS = [
+  { key: 'overview', title: '【签诗直读】', label: '签诗直读' },
+  { key: 'master', title: '【签意解读】', label: '签意解读' },
+  { key: 'targeted', title: '【针对你的问题】', label: '针对你的问题' },
+  { key: 'action', title: '【行动建议】', label: '行动建议' },
+] as const;
+
+export const BAZI_SECTIONS = [
+  { key: 'overview', title: '【命盘直读】', label: '命盘直读' },
+  { key: 'master', title: '【格局分析】', label: '格局分析' },
+  { key: 'targeted', title: '【针对你的问题】', label: '针对你的问题' },
+  { key: 'action', title: '【行动建议】', label: '行动建议' },
+] as const;
+
+export const NAMING_SECTIONS = [
+  { key: 'overview', title: '【喜用神分析】', label: '喜用神分析' },
+  { key: 'master', title: '【起名思路】', label: '起名思路' },
+  { key: 'targeted', title: '【候选名字点评】', label: '候选名字点评' },
+  { key: 'action', title: '【起名建议】', label: '起名建议' },
+] as const;
+
+export type SectionKey = 'overview' | 'master' | 'targeted' | 'action';
+
+export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming';
+
+export interface SectionDef {
+  key: SectionKey;
+  title: string;
+  label: string;
+}
+
+export function getSectionsForMode(mode: Mode): readonly SectionDef[] {
+  if (mode === 'qian') return QIAN_SECTIONS;
+  if (mode === 'bazi') return BAZI_SECTIONS;
+  if (mode === 'naming') return NAMING_SECTIONS;
+  return SECTIONS;
+}
 
 export interface ParsedInterpretation {
   sections: Record<SectionKey, string>;
-  /** 试读版:只返回前 N 段,适合付费墙前的预览 */
   preview: Record<SectionKey, string>;
-  /** 试读结束位置(光标切在第几段末尾) */
   previewCutAt: SectionKey;
+  mode: Mode;
 }
 
-const SECTION_KEYS = SECTIONS.map((s) => s.key);
-const SECTION_TITLES = SECTIONS.map((s) => s.title);
+const EMPTY: Record<SectionKey, string> = { overview: '', master: '', targeted: '', action: '' };
 
 /**
  * 把流式累计文本切成 4 段
  * 输入: 完整 AI 文本(含 4 个 【..】 标题)
  * 输出: sections = 完整 4 段, preview = 前 1.5 段
  */
-export function parseInterpretSections(text: string): ParsedInterpretation {
-  const sections: Record<string, string> = {};
-  for (const k of SECTION_KEYS) sections[k] = '';
+export function parseInterpretSections(text: string, mode: Mode = 'hexagram'): ParsedInterpretation {
+  const sections = { ...EMPTY };
+  const sectionsDef = getSectionsForMode(mode);
+  const titles = sectionsDef.map((s) => s.title);
 
-  // 找每个【】标题的索引
   const boundaries: { idx: number; key: SectionKey }[] = [];
-  for (let i = 0; i < SECTION_TITLES.length; i++) {
-    const idx = text.indexOf(SECTION_TITLES[i]);
+  for (let i = 0; i < titles.length; i++) {
+    const idx = text.indexOf(titles[i]);
     if (idx >= 0) {
-      boundaries.push({ idx, key: SECTIONS[i].key });
+      boundaries.push({ idx, key: sectionsDef[i].key });
     }
   }
   boundaries.sort((a, b) => a.idx - b.idx);
 
-  // 按 boundary 切分
   for (let i = 0; i < boundaries.length; i++) {
     const cur = boundaries[i];
     const next = boundaries[i + 1];
-    const start = cur.idx + SECTION_TITLES[i].length;
+    const titleIdx = sectionsDef.findIndex((s) => s.key === cur.key);
+    const start = cur.idx + titles[titleIdx].length;
     const end = next ? next.idx : text.length;
     const chunk = text.slice(start, end).trim();
     sections[cur.key] = chunk;
   }
 
-  // 试读:前 1.5 段 = 整个第 1 段 + 第 2 段前半
-  // 简化:返回第 1 段 + 第 2 段前 60 字
+  // 试读:第 1 段全 + 第 2 段前 120 字
+  const masterTrim = (sections.master || '').slice(0, 120) + ((sections.master || '').length > 120 ? '...' : '');
   const preview: Record<SectionKey, string> = {
     overview: sections.overview,
-    master: (sections.master || '').slice(0, 120) + ((sections.master || '').length > 120 ? '...' : ''),
+    master: masterTrim,
     targeted: '',
     action: '',
   };
-  const previewCutAt: SectionKey = 'master';
 
   return {
-    sections: sections as Record<SectionKey, string>,
-    preview: preview as Record<SectionKey, string>,
-    previewCutAt,
+    sections,
+    preview,
+    previewCutAt: 'master',
+    mode,
   };
 }
 
@@ -71,9 +106,11 @@ export function parseInterpretSections(text: string): ParsedInterpretation {
  * 给定已流式累计的文本,判断当前可"试读"到第几段末尾
  * 返回 0-4,数字越大解锁越多
  */
-export function getPreviewProgress(text: string): number {
+export function getPreviewProgress(text: string, mode: Mode = 'hexagram'): number {
+  const sectionsDef = getSectionsForMode(mode);
+  const titles = sectionsDef.map((s) => s.title);
   let count = 0;
-  for (const title of SECTION_TITLES) {
+  for (const title of titles) {
     if (text.includes(title)) count++;
   }
   return count;

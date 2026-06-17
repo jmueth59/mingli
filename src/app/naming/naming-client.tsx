@@ -1,0 +1,265 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
+import { HOURS_LIST } from "@/lib/bazi/bazi";
+
+interface Wuge {
+  tianGe: number; renGe: number; diGe: number; waiGe: number; zongGe: number;
+  tianEl: string; renEl: string; diEl: string; sancai: string;
+}
+
+interface Candidate {
+  name: string;
+  pinyin: string;
+  meaning: string;
+  wuge: Wuge;
+  useCase: string;
+  score: number;
+}
+
+export function NamingClient() {
+  const [surname, setSurname] = useState('');
+  const [year, setYear] = useState(2024);
+  const [month, setMonth] = useState(6);
+  const [day, setDay] = useState(1);
+  const [hourIdx, setHourIdx] = useState(6);
+  const [gender, setGender] = useState<'male' | 'female'>('male');
+  const [question, setQuestion] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<{
+    candidates: Candidate[];
+    dayMaster: string;
+    useGod: string;
+    dayMasterElement: string;
+    readingId: string;
+  } | null>(null);
+  const [interpretation, setInterpretation] = useState('');
+  const [interpretLoading, setInterpretLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function suggest() {
+    setError(null);
+    if (!surname.trim()) {
+      setError('请输入姓氏');
+      return;
+    }
+    setLoading(true);
+    setResult(null);
+    setInterpretation('');
+    const h = HOURS_LIST[hourIdx].hour;
+    try {
+      const r = await fetch('/api/naming/suggest', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          surname: surname.trim(),
+          year, month, day, hour: h,
+          question: question.trim(),
+        }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || '起名失败');
+      setResult({
+        candidates: data.candidates,
+        dayMaster: data.dayMaster,
+        useGod: data.useGod,
+        dayMasterElement: data.dayMasterElement,
+        readingId: data.readingId,
+      });
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function interpret() {
+    if (!result) return;
+    setInterpretLoading(true);
+    setError(null);
+    try {
+      const r = await fetch('/api/naming/interpret', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          question: question.trim() || '请点评这 3 个候选名字',
+          surname: surname.trim(),
+          birthInfo: { year, month, day, hour: HOURS_LIST[hourIdx].hour },
+          dayMaster: result.dayMaster,
+          useGod: result.useGod,
+          candidates: result.candidates,
+          readingId: result.readingId,
+        }),
+      });
+      if (!r.ok || !r.body) {
+        const data = await r.json().catch(() => ({}));
+        throw new Error(data.error || '解读失败');
+      }
+      const reader = r.body.getReader();
+      const decoder = new TextDecoder();
+      let acc = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        for (const line of chunk.split('\n\n')) {
+          if (!line.startsWith('event: ')) continue;
+          const eventType = line.slice(7, line.indexOf('\n'));
+          const dataLine = line.split('\n').find((l) => l.startsWith('data: '));
+          if (!dataLine) continue;
+          const payload = JSON.parse(dataLine.slice(6));
+          if (eventType === 'chunk') {
+            acc += payload.chunk;
+            setInterpretation(acc);
+          } else if (eventType === 'done') {
+            setInterpretation(payload.full || acc);
+          } else if (eventType === 'error') {
+            throw new Error(payload.message);
+          }
+        }
+      }
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setInterpretLoading(false);
+    }
+  }
+
+  const ELEMENT_COLOR: Record<string, string> = {
+    '木': '#22c55e', '火': '#ef4444', '土': '#eab308', '金': '#f59e0b', '水': '#3b82f6',
+  };
+
+  return (
+    <div className="container mx-auto max-w-3xl px-4 py-8">
+      <div className="text-center mb-8">
+        <h1 className="font-heading text-4xl font-semibold mb-2">智能起名</h1>
+        <p className="text-muted-foreground text-sm">
+          基于生辰八字喜用神 + 三才五格 + 汉字五行 · 给新生儿起一个有根的名字
+        </p>
+      </div>
+
+      <Card className="mb-6">
+        <CardContent className="pt-6 space-y-4">
+          <div>
+            <Label htmlFor="surname" className="text-xs mb-1 block">姓氏</Label>
+            <Input
+              id="surname"
+              placeholder="例: 王 / 李 / 张"
+              value={surname}
+              onChange={(e) => setSurname(e.target.value)}
+              maxLength={4}
+            />
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div>
+              <Label className="text-xs mb-1 block">出生年</Label>
+              <Input type="number" value={year} min={1900} max={2100}
+                onChange={(e) => setYear(parseInt(e.target.value) || 2024)} />
+            </div>
+            <div>
+              <Label className="text-xs mb-1 block">月</Label>
+              <Input type="number" value={month} min={1} max={12}
+                onChange={(e) => setMonth(parseInt(e.target.value) || 1)} />
+            </div>
+            <div>
+              <Label className="text-xs mb-1 block">日</Label>
+              <Input type="number" value={day} min={1} max={31}
+                onChange={(e) => setDay(parseInt(e.target.value) || 1)} />
+            </div>
+            <div>
+              <Label className="text-xs mb-1 block">性别</Label>
+              <select value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm">
+                <option value="male">男</option>
+                <option value="female">女</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs mb-1 block">出生时辰</Label>
+            <select value={hourIdx} onChange={(e) => setHourIdx(parseInt(e.target.value))}
+              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm w-full">
+              {HOURS_LIST.map((h, i) => (
+                <option key={i} value={i}>{h.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <Label className="text-xs mb-1 block">想加的想法 (可选)</Label>
+            <Input placeholder="例: 名字里要有水 / 想避开的字 / 想要 2 个字还是 3 个字"
+              value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} />
+          </div>
+          <Button onClick={suggest} disabled={loading} className="w-full bg-brand text-brand-foreground" size="lg">
+            {loading ? '推算中...' : '起 名'}
+          </Button>
+          {error && <div className="text-sm text-destructive">{error}</div>}
+        </CardContent>
+      </Card>
+
+      {result && (
+        <>
+          {/* 用神提示 */}
+          <Card className="mb-4 bg-gradient-to-r from-brand/10 to-brand/5 border-brand/30">
+            <CardContent className="pt-4 pb-4">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">命主日主</span>
+                <span className="font-semibold" style={{ color: ELEMENT_COLOR[result.dayMasterElement] }}>{result.dayMaster} · {result.dayMasterElement}</span>
+              </div>
+              <div className="flex items-center justify-between text-sm mt-2">
+                <span className="text-muted-foreground">起名用神</span>
+                <span className="font-semibold text-emerald-400">{result.useGod}</span>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 候选名字 */}
+          <div className="grid md:grid-cols-3 gap-3 mb-4">
+            {result.candidates.map((c, i) => (
+              <Card key={i} className="hover:border-brand/50 transition-colors">
+                <CardContent className="pt-4 pb-4 text-center">
+                  <div className="text-xs text-muted-foreground mb-1">第 {i + 1} 候选</div>
+                  <div className="font-heading text-3xl mb-1">
+                    {surname}
+                    <span style={{ color: ELEMENT_COLOR[result.dayMasterElement] }}>{c.name}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground mb-2">{c.pinyin}</div>
+                  <div className="text-xs text-foreground/80 leading-relaxed">{c.meaning}</div>
+                  <div className="mt-3 pt-3 border-t border-border/30 text-[10px] text-muted-foreground space-y-1">
+                    <div>三才: {c.wuge.sancai}</div>
+                    <div>总格: {c.wuge.zongGe} · 评分: {c.score}</div>
+                    <div>{c.useCase}</div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          {!interpretation && !interpretLoading && (
+            <Button onClick={interpret} className="w-full bg-brand text-brand-foreground mb-4" size="lg">
+              ✨ AI 深度点评
+            </Button>
+          )}
+
+          {interpretLoading && !interpretation && (
+            <div className="text-center py-4 text-muted-foreground text-sm mb-4">点评生成中...</div>
+          )}
+
+          {interpretation && (
+            <Card className="mb-4">
+              <CardContent className="pt-6">
+                <div className="text-xs text-muted-foreground mb-2">AI 点评</div>
+                <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap font-serif leading-relaxed">
+                  {interpretation}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

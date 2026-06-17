@@ -1,0 +1,284 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
+import { HOURS_LIST, type BaziResult } from "@/lib/bazi/bazi";
+
+const ELEMENT_BG: Record<string, string> = {
+  '木': 'bg-green-500/15 text-green-400 border-green-500/30',
+  '火': 'bg-red-500/15 text-red-400 border-red-500/30',
+  '土': 'bg-yellow-500/15 text-yellow-400 border-yellow-500/30',
+  '金': 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  '水': 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+};
+
+const ELEMENT_COLOR: Record<string, string> = {
+  '木': '#22c55e',
+  '火': '#ef4444',
+  '土': '#eab308',
+  '金': '#f59e0b',
+  '水': '#3b82f6',
+};
+
+export function BaziClient() {
+  const [year, setYear] = useState(1990);
+  const [month, setMonth] = useState(6);
+  const [day, setDay] = useState(15);
+  const [hourIdx, setHourIdx] = useState(6);
+  const [gender, setGender] = useState<'male' | 'female'>('male');
+  const [question, setQuestion] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [bazi, setBazi] = useState<BaziResult | null>(null);
+  const [readingId, setReadingId] = useState<string | null>(null);
+  const [interpretation, setInterpretation] = useState('');
+  const [interpretLoading, setInterpretLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function cast() {
+    setError(null);
+    setBazi(null);
+    setInterpretation('');
+    setReadingId(null);
+    setLoading(true);
+    const h = HOURS_LIST[hourIdx].hour;
+    try {
+      const r = await fetch('/api/bazi/cast', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ year, month, day, hour: h, question: question.trim(), gender }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || '排盘失败');
+      setBazi(data.bazi);
+      setReadingId(data.readingId);
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function interpret() {
+    if (!bazi || !readingId) return;
+    setInterpretLoading(true);
+    setError(null);
+    try {
+      const r = await fetch('/api/bazi/interpret', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          question: question.trim() || '请分析我的四柱命盘',
+          bazi,
+          gender,
+          readingId,
+        }),
+      });
+      if (!r.ok || !r.body) {
+        const data = await r.json().catch(() => ({}));
+        throw new Error(data.error || '解读失败');
+      }
+      const reader = r.body.getReader();
+      const decoder = new TextDecoder();
+      let acc = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        for (const line of chunk.split('\n\n')) {
+          if (!line.startsWith('event: ')) continue;
+          const eventType = line.slice(7, line.indexOf('\n'));
+          const dataLine = line.split('\n').find((l) => l.startsWith('data: '));
+          if (!dataLine) continue;
+          const payload = JSON.parse(dataLine.slice(6));
+          if (eventType === 'chunk') {
+            acc += payload.chunk;
+            setInterpretation(acc);
+          } else if (eventType === 'done') {
+            setInterpretation(payload.full || acc);
+          } else if (eventType === 'error') {
+            throw new Error(payload.message);
+          }
+        }
+      }
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setInterpretLoading(false);
+    }
+  }
+
+  return (
+    <div className="container mx-auto max-w-3xl px-4 py-8">
+      <div className="text-center mb-8">
+        <h1 className="font-heading text-4xl font-semibold mb-2">八字命盘</h1>
+        <p className="text-muted-foreground text-sm">
+          基于出生年月日时排四柱 · 含大运流年 · AI 智能解盘
+        </p>
+      </div>
+
+      <Card className="mb-6">
+        <CardContent className="pt-6 space-y-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div>
+              <Label htmlFor="year" className="text-xs mb-1 block">年</Label>
+              <Input id="year" type="number" value={year} min={1900} max={2100}
+                onChange={(e) => setYear(parseInt(e.target.value) || 1990)} />
+            </div>
+            <div>
+              <Label htmlFor="month" className="text-xs mb-1 block">月</Label>
+              <Input id="month" type="number" value={month} min={1} max={12}
+                onChange={(e) => setMonth(parseInt(e.target.value) || 1)} />
+            </div>
+            <div>
+              <Label htmlFor="day" className="text-xs mb-1 block">日</Label>
+              <Input id="day" type="number" value={day} min={1} max={31}
+                onChange={(e) => setDay(parseInt(e.target.value) || 1)} />
+            </div>
+            <div>
+              <Label htmlFor="gender" className="text-xs mb-1 block">性别</Label>
+              <select id="gender" value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
+                <option value="male">男</option>
+                <option value="female">女</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="hour" className="text-xs mb-1 block">时辰</Label>
+            <select id="hour" value={hourIdx} onChange={(e) => setHourIdx(parseInt(e.target.value))}
+              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
+              {HOURS_LIST.map((h, i) => (
+                <option key={i} value={i}>{h.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <Label htmlFor="q" className="text-xs mb-1 block">想问的事 (可选)</Label>
+            <Input id="q" placeholder="例:近期财运如何? / 适合换工作吗?"
+              value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} />
+          </div>
+          <Button onClick={cast} disabled={loading} className="w-full bg-brand text-brand-foreground" size="lg">
+            {loading ? '排盘中...' : '排 四 柱'}
+          </Button>
+          {error && <div className="text-sm text-destructive">{error}</div>}
+        </CardContent>
+      </Card>
+
+      {bazi && (
+        <>
+          {/* 命盘 - 四柱竖排 */}
+          <Card className="mb-6">
+            <CardContent className="pt-6">
+              <div className="text-center mb-4">
+                <div className="text-xs text-muted-foreground">{bazi.lunar.yearInChinese}年生</div>
+                <div className="font-heading text-2xl mt-1">
+                  {bazi.fourPillars.year.ganzhi} · {bazi.fourPillars.month.ganzhi} · {bazi.fourPillars.day.ganzhi} · {bazi.fourPillars.hour.ganzhi}
+                </div>
+                <div className="text-sm text-muted-foreground mt-1">
+                  纳音: {bazi.yearNayin}
+                </div>
+              </div>
+
+              {/* 四柱网格 */}
+              <div className="grid grid-cols-4 gap-2 text-center">
+                {(['year','month','day','hour'] as const).map((k) => {
+                  const p = bazi.fourPillars[k];
+                  const el = ELEMENT_COLOR[
+                    ({ '甲': '木', '乙': '木', '丙': '火', '丁': '火', '戊': '土', '己': '土', '庚': '金', '辛': '金', '壬': '水', '癸': '水' } as any)[p.gan]
+                  ] || '#fff';
+                  return (
+                    <div key={k} className="border border-border/40 rounded-lg p-2">
+                      <div className="text-[10px] text-muted-foreground mb-1">
+                        {k === 'year' ? '年柱' : k === 'month' ? '月柱' : k === 'day' ? '日柱' : '时柱'}
+                      </div>
+                      <div className="font-heading text-lg" style={{ color: el }}>{p.gan}</div>
+                      <div className="font-heading text-lg" style={{ color: el }}>{p.zhi}</div>
+                      <div className="text-[10px] text-muted-foreground mt-1 truncate">{p.mainStar}</div>
+                      <div className="text-[10px] text-muted-foreground truncate">{p.hiddenStars.map(h => h.star).join('·')}</div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* 日主 + 旺衰 + 用神 */}
+              <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-2 text-center text-xs">
+                <div className="bg-muted/40 rounded p-2">
+                  <div className="text-muted-foreground">日主</div>
+                  <div className="font-semibold mt-1" style={{ color: ELEMENT_COLOR[bazi.dayMasterElement] }}>{bazi.dayMaster}·{bazi.dayMasterElement}</div>
+                </div>
+                <div className="bg-muted/40 rounded p-2">
+                  <div className="text-muted-foreground">旺衰</div>
+                  <div className="font-semibold mt-1">{bazi.strongWeak}</div>
+                </div>
+                <div className="bg-muted/40 rounded p-2">
+                  <div className="text-muted-foreground">用神</div>
+                  <div className="font-semibold mt-1 text-emerald-400">{bazi.useGod}</div>
+                </div>
+                <div className="bg-muted/40 rounded p-2">
+                  <div className="text-muted-foreground">忌神</div>
+                  <div className="font-semibold mt-1 text-red-400">{bazi.avoidGod}</div>
+                </div>
+              </div>
+
+              {/* 五行 */}
+              <div className="mt-4">
+                <div className="text-xs text-muted-foreground mb-2 text-center">五行分布</div>
+                <div className="grid grid-cols-5 gap-1 text-center text-xs">
+                  {(['木','火','土','金','水'] as const).map((el) => (
+                    <div key={el} className="border border-border/40 rounded p-2">
+                      <div style={{ color: ELEMENT_COLOR[el] }} className="font-semibold">{el}</div>
+                      <div className="text-lg font-bold mt-1">{bazi.elementCount[el]}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 大运 */}
+              <div className="mt-4">
+                <div className="text-xs text-muted-foreground mb-2 text-center">大运 (前 8 步)</div>
+                <div className="grid grid-cols-4 md:grid-cols-8 gap-1 text-center text-[11px]">
+                  {bazi.dayun.map((d) => {
+                    const el = ELEMENT_COLOR[
+                      ({ '甲': '木', '乙': '木', '丙': '火', '丁': '火', '戊': '土', '己': '土', '庚': '金', '辛': '金', '壬': '水', '癸': '水' } as any)[d.gan]
+                    ] || '#fff';
+                    return (
+                      <div key={d.age} className="border border-border/40 rounded p-1.5">
+                        <div className="text-muted-foreground">{d.age}岁</div>
+                        <div className="font-heading text-base" style={{ color: el }}>{d.ganzhi}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* 解读按钮 */}
+          {!interpretation && !interpretLoading && (
+            <Button onClick={interpret} className="w-full bg-brand text-brand-foreground mb-6" size="lg">
+              ✨ AI 智能解盘
+            </Button>
+          )}
+
+          {interpretLoading && !interpretation && (
+            <div className="text-center py-4 text-muted-foreground text-sm mb-6">解盘生成中...</div>
+          )}
+
+          {interpretation && (
+            <Card className="mb-6">
+              <CardContent className="pt-6">
+                <div className="text-xs text-muted-foreground mb-2">AI 解读</div>
+                <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap font-serif leading-relaxed">
+                  {interpretation}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

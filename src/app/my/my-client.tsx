@@ -66,9 +66,12 @@ export function MyClient({ user, readings: initial }: Props) {
             {user.nickname || user.email} · 共 {readings.length} 条
           </p>
         </div>
-        <div className="flex gap-2">
-          <Link href="/hexagram"><Button variant="outline" size="sm">新起卦</Button></Link>
-          <Link href="/ziwei"><Button variant="outline" size="sm">排紫微</Button></Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/hexagram"><Button variant="outline" size="sm">周易</Button></Link>
+          <Link href="/qian"><Button variant="outline" size="sm">灵签</Button></Link>
+          <Link href="/ziwei"><Button variant="outline" size="sm">紫微</Button></Link>
+          <Link href="/bazi"><Button variant="outline" size="sm">八字</Button></Link>
+          <Link href="/naming"><Button variant="outline" size="sm">起名</Button></Link>
         </div>
       </div>
 

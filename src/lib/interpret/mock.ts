@@ -4,7 +4,7 @@
 
 import { TIANJI_MODULES, HEXAGRAMS } from '@/lib/nihai/tianji';
 import type { NiModule, Hexagram } from '@/lib/nihai/types';
-import type { InterpretContext } from './prompts';
+import type { InterpretContext, QianContext, BaziContext, NamingContext } from './prompts';
 
 /** 异步生成器:逐 token 输出 (mock 用整段推,模拟流式) */
 export async function* mockInterpretStream(
@@ -25,13 +25,14 @@ export async function* mockInterpretStream(
     if (relatedQuotes.length >= 2) break;
   }
   // 找相关卦象注解
+  if (ctx.mode !== 'hexagram') return;
   const hexEntry = HEXAGRAMS.find((h) => h.name === ctx.hexagramName || h.name.includes(ctx.hexagramName));
   const hexHint = hexEntry?.niInterpretation?.slice(0, 60) || '';
 
   const overview = `【卦象直读】
 ${ctx.hexagramName}卦。${ctx.guaci.split('。')[0]}。
 
-本卦下${lowerName(ctx)}上${upperName(ctx)},象征${ctx.hexagramName === '乾' ? '纯阳至刚' : ctx.hexagramName === '坤' ? '纯阴至柔' : '阴阳交应'}。从卦辞看,核心信号是"${extractKeyword(ctx.guaci)}"。
+本卦下${lowerName(ctx.hexagramName)}上${upperName(ctx.hexagramName)},象征${ctx.hexagramName === '乾' ? '纯阳至刚' : ctx.hexagramName === '坤' ? '纯阴至柔' : '阴阳交应'}。从卦辞看,核心信号是"${extractKeyword(ctx.guaci)}"。
 
 爻辞中,初爻讲"起手",上爻讲"收尾",中间四爻讲"过程"。你现在问的事,在六爻中所处的位置,基本对应到"${yaoPositionHint(ctx.yaociList.length)}"的阶段。
 
@@ -40,7 +41,7 @@ ${ctx.hexagramName}卦。${ctx.guaci.split('。')[0]}。
   const master = `【倪师注解】
 倪师在《天纪》${relatedQuotes[0]?.mod || '天机道'}中讲过:"${relatedQuotes[0]?.q || '观乎天文以察时变,观乎人文以化成天下'}"。
 
-放到你这个卦(${ctx.hexagramName})上,${hexHint ? `倪师讲:"${hexHint}..."` : mockCommentary(ctx)}。
+放到你这个卦(${ctx.hexagramName})上,${hexHint ? `倪师讲:"${hexHint}..."` : mockCommentary(ctx.hexagramName)}。
 
 ${relatedQuotes[1] ? `另在 ${relatedQuotes[1].mod} 也提过:"${relatedQuotes[1].q}"。` : ''}
 倪师解卦,重在"机"字——不是卦辞字面意思,而是这一卦落在你身上时,时机对不对。
@@ -65,14 +66,276 @@ ${relatedQuotes[1] ? `另在 ${relatedQuotes[1].mod} 也提过:"${relatedQuotes[
 不要急。${ctx.hexagramName}这一卦,讲究的是"行稳"。`;
 
   const full = overview + master + targeted + action;
+  yield* streamChunks(full);
+}
 
-  // 模拟流式:每 12 字符 yield 一次
+// 灵签 mock
+export async function* mockQianStream(ctx: QianContext): AsyncGenerator<string, void, void> {
+  const catEmoji: Record<string, string> = {
+    '上上': '🌟', '上': '✨', '中上': '🌸', '中': '🌿', '中下': '☁️', '下': '🌧️', '下下': '⛈️',
+  };
+  const emoji = catEmoji[ctx.qianCategory] || '🌿';
+
+  const overview = `【签诗直读】${emoji} ${ctx.qianNumber} ${ctx.qianCategory} · ${ctx.qianTitle}
+
+签诗原文:
+${ctx.qianPoem}
+
+五行归属: ${ctx.qianElement}。常见应用场景: ${ctx.scenarios.join('、')}。
+
+签诗的"机"在第一句和最后一句,中间两句是铺陈。第一句定调,最后一句收口,中间是讲过程。
+
+`;
+
+  const master = `【签意解读】
+"${ctx.qianPoem.split('\n')[0]}"——这一句的核心字是"${extractQianKeyword(ctx.qianPoem)}"。
+
+${interpretQianCat(ctx.qianCategory, ctx.qianElement)}
+
+签诗讲究"言此意彼"——字面是讲一件事,实际是讲你问的那件事。把签诗里的关键词,翻译到你的问题上:${interpretToScenario(ctx)}。
+
+`;
+
+  const targeted = `【针对你的问题】
+你的问题:"${ctx.question}"。
+
+放到这根签(${ctx.qianNumber} ${ctx.qianCategory})上看,签讲的是"${qianTargetedHint(ctx.qianCategory, ctx.question)}"。
+
+${ctx.qianCategory.startsWith('上') ? '签意偏吉,但吉签往往提示"要趁势",不要拖' : ctx.qianCategory.startsWith('中') ? '签意偏平,平签往往提示"等"——等一个明确信号再动' : '签意偏忧,忧签往往提示"避开",不一定是"不做",而是"换个时间做"'}。
+
+`;
+
+  const action = `【行动建议】
+${ctx.qianCategory.startsWith('上') ? '顺势而动' : ctx.qianCategory.startsWith('中') ? '稳中求进' : '守为上策'}。
+
+接下来 7 天:
+- 宜:${qianYI(ctx.qianElement)}
+- 忌:${qianJI(ctx.qianCategory)}
+- 关键节点:周三、周六,留意身边的小信号(人/话/机会)。
+
+签不是命,是时。${ctx.qianCategory}签落到你身上,关键不在"签说什么",而在"签指向哪个方向"——那个方向,才是你该去的。`;
+
+  const full = overview + master + targeted + action;
+  yield* streamChunks(full);
+}
+
+async function* streamChunks(full: string): AsyncGenerator<string, void, void> {
   const chunkSize = 12;
   for (let i = 0; i < full.length; i += chunkSize) {
     yield full.slice(i, i + chunkSize);
-    // 极短 sleep 模拟流式间隔
     await new Promise((r) => setTimeout(r, 12));
   }
+}
+
+// 八字 mock
+export async function* mockBaziStream(ctx: import('./prompts').BaziContext): AsyncGenerator<string, void, void> {
+  const _pillars = ctx.fourPillars as any; const _ = (k: any) => _pillars[k];
+  const pillars = ctx.fourPillars;
+  const overview = `【命盘直读】
+你的四柱: ${pillars.year.ganzhi} / ${pillars.month.ganzhi} / ${pillars.day.ganzhi} / ${pillars.hour.ganzhi}
+
+日主: ${ctx.dayMaster}(${ctx.dayMasterElement}) · 强弱: ${ctx.strongWeak}
+
+十神配置:
+- 年柱 ${pillars.year.ganzhi}: ${pillars.year.mainStar} (主星)
+- 月柱 ${pillars.month.ganzhi}: ${pillars.month.mainStar} (主星)
+- 日柱 ${pillars.day.ganzhi}: 日主
+- 时柱 ${pillars.hour.ganzhi}: ${pillars.hour.mainStar} (主星)
+
+月令是"令" — 你生在 ${pillars.month.zhi} 月,这个月支的主气(${pillars.month.hiddenStars[0]?.gan || pillars.month.zhi})对你的日主是${baziRelation(ctx.dayMasterElement, pillars.month.zhi)}。
+
+`;
+
+  const master = `【格局分析】
+你的格局核心在日主 ${ctx.dayMaster}(${ctx.dayMasterElement}) ${ctx.strongWeak}。
+
+${ctx.strongWeak === '旺' ? `日主偏旺,需要官杀/食伤/财星来平衡。` : ctx.strongWeak === '弱' ? `日主偏弱,需要印星/比劫来帮扶。` : `日主中和,需要看月令配合顺势。`}
+
+用神: ${ctx.useGod}
+喜神: ${ctx.likeGod}
+忌神: ${ctx.avoidGod}
+
+这句话的意思是:你这一生"顺不顺",主要看你有没有补到用神。补到了,做什么都顺;补不到,做再多也累。
+
+${pillars.day.hiddenStars.length > 1 ? `日支藏干有 ${pillars.day.hiddenStars.length} 个,说明你内心有"暗面" — 别人看不见的纠结。` : `日支藏干单一,性格比较纯粹。`}
+
+`;
+
+  const targeted = `【针对你的问题】
+你的问题:"${ctx.question || '我的命运如何'}"。
+
+把这个具体问题放进你的四柱框架里看:${baziTargetedHint(ctx)}。
+
+${(ctx.currentYear?.ganzhi) || '本年'}的流年对你的日主是${baziCurrentYear(ctx)}。这个影响主要落在 "${ctx.currentYear?.zhi || ''}" 所在的宫位上 — 工作/感情/身体,看你的问题对应哪一宫。
+
+`;
+
+  const action = `【行动建议】
+- 颜色:多穿 ${baziColor(ctx.useGod)} 系列
+- 方位:日常往 ${baziDirection(ctx.useGod)} 方向多走
+- 数字: ${baziNumber(ctx.useGod)} 适合你
+- 时间: 每天 ${baziHour(ctx.dayMasterElement)} 时段效率最高
+
+接下来 3 个月:
+- 宜:${baziYI(ctx)}
+- 忌:${baziJI(ctx)}
+
+${ctx.strongWeak === '弱' ? '你命里"借力"比"独立"重要 — 找一两个真心信得过的朋友/导师,关键决定多听他们意见。' : '你命里"主动"比"等待"重要 — 等是等不到的,机会要自己创造。'}
+
+`;
+
+  const full = overview + master + targeted + action;
+  yield* streamChunks(full);
+}
+
+function baziRelation(dayEl: string, monthZhi: string): string {
+  const monthEl = { '子': '水', '丑': '土', '寅': '木', '卯': '木', '辰': '土', '巳': '火', '午': '火', '未': '土', '申': '金', '酉': '金', '戌': '土', '亥': '水' }[monthZhi] || '';
+  const sheng: Record<string, string> = { '木': '水', '火': '木', '土': '火', '金': '土', '水': '金' };
+  const ke: Record<string, string> = { '木': '金', '火': '水', '土': '木', '金': '火', '水': '土' };
+  if (sheng[monthEl] === dayEl) return '相生(月令生你,得令)';
+  if (ke[monthEl] === dayEl) return '相克(月令克你,失令)';
+  if (sheng[dayEl] === monthEl) return '泄气(你生月令,耗你)';
+  if (monthEl === dayEl) return '比和(同五行,帮身)';
+  return '中平';
+}
+
+function baziTargetedHint(ctx: import('./prompts').BaziContext): string {
+  const q = ctx.question || '';
+  if (/财|钱|业|工|工作/.test(q)) {
+    return `从财星角度看,你的 ${ctx.fourPillars.year.ganzhi} 年柱(代表早运/出身)和 ${ctx.fourPillars.hour.ganzhi} 时柱(代表晚运/结果)是看财运的关键`;
+  }
+  if (/婚|恋|感情|对/.test(q)) {
+    return `从夫妻宫(即日支 ${ctx.fourPillars.day.zhi})看,你的感情模式比较${ctx.fourPillars.day.zhi === '子' || ctx.fourPillars.day.zhi === '午' ? '热烈' : '内敛'}`;
+  }
+  if (/健|病|身/.test(q)) {
+    return `从日主 ${ctx.dayMaster} 看,你的身体 ${ctx.dayMasterElement === '金' ? '呼吸系统/皮肤' : ctx.dayMasterElement === '木' ? '肝胆/情绪' : ctx.dayMasterElement === '水' ? '肾/泌尿' : ctx.dayMasterElement === '火' ? '心脏/眼' : '脾胃/消化'}是关注重点`;
+  }
+  return `你的问题落在"${ctx.useGod.replace(/[()]/g, '')}"的方向 — 用神越强,事越顺;用神越弱,事越拖`;
+}
+
+function baziCurrentYear(ctx: import('./prompts').BaziContext): string {
+  const gan = ctx.currentYear?.gan || '';
+  const sheng: Record<string, string> = { '木': '水', '火': '木', '土': '火', '金': '土', '水': '金' };
+  const ke: Record<string, string> = { '木': '金', '火': '水', '土': '木', '金': '火', '水': '土' };
+  const yearEl = { '甲': '木','乙': '木','丙': '火','丁': '火','戊': '土','己': '土','庚': '金','辛': '金','壬': '水','癸': '水' }[gan] || '';
+  if (sheng[yearEl] === ctx.dayMasterElement) return '生扶日主(吉)';
+  if (ke[yearEl] === ctx.dayMasterElement) return '克制日主(慎)';
+  if (sheng[ctx.dayMasterElement] === yearEl) return '日主泄气(耗)';
+  if (yearEl === ctx.dayMasterElement) return '比和(稳)';
+  return '中平';
+}
+
+function baziColor(useGod: string): string {
+  if (useGod.includes('木')) return '绿色、青色';
+  if (useGod.includes('火')) return '红色、紫色';
+  if (useGod.includes('土')) return '黄色、棕色';
+  if (useGod.includes('金')) return '白色、银色';
+  return '黑色、蓝色';
+}
+function baziDirection(useGod: string): string {
+  if (useGod.includes('木')) return '东方';
+  if (useGod.includes('火')) return '南方';
+  if (useGod.includes('土')) return '中央/本地';
+  if (useGod.includes('金')) return '西方';
+  return '北方';
+}
+function baziNumber(useGod: string): string {
+  if (useGod.includes('木')) return '3, 8';
+  if (useGod.includes('火')) return '2, 7';
+  if (useGod.includes('土')) return '5, 10';
+  if (useGod.includes('金')) return '4, 9';
+  return '1, 6';
+}
+function baziHour(el: string): string {
+  const m: Record<string, string> = { '木': '5-7 (卯时)', '火': '11-13 (午时)', '土': '7-9 或 13-15', '金': '15-17 (申时)', '水': '23-1 (子时)' };
+  return m[el] || '正午';
+}
+function baziYI(ctx: import('./prompts').BaziContext): string {
+  return ctx.strongWeak === '弱' ? '借助长辈/朋友的资源,不要单打独斗' : '主动出击,开创性项目';
+}
+function baziJI(ctx: import('./prompts').BaziContext): string {
+  return ctx.strongWeak === '弱' ? '避免高风险投机、避免独自决策' : '避免与强者正面冲突';
+}
+
+// 起名 mock
+export async function* mockNamingStream(ctx: import('./prompts').NamingContext): AsyncGenerator<string, void, void> {
+  const overview = `【喜用神分析】
+姓 ${ctx.surname},生于 ${ctx.birthInfo.year} 年 ${ctx.birthInfo.month} 月 ${ctx.birthInfo.day} 日。
+
+日主: ${ctx.dayMaster} · 用神: ${ctx.useGod}
+
+起名核心是补到用神。你命里需要的元素是 "${ctx.useGod.replace(/[()]/g, '')}",所以名字里应该多出现这个五行的字根,少用忌神字根。
+
+`;
+
+  const master = `【起名思路】
+候选 ${ctx.candidates.length} 个名字,都按以下标准筛过:
+1. 读音: 声调起伏,不拗口
+2. 五行: 与日主 ${ctx.dayMaster} 和用神 ${ctx.useGod} 配合
+3. 三才五格: 天格/人格/地格/外格/总格数理都过 80 分
+4. 寓意: 字面意思积极,不要冷僻、谐音不雅
+
+`;
+
+  const targeted = `【候选名字点评】
+${ctx.candidates.map((c, i) => `${i + 1}. **${ctx.surname}${c.name}** (${c.pinyin})\n   寓意: ${c.meaning}\n   五格: ${JSON.stringify(c.wuge)}\n   适合: ${(c as any).useCase || '日常通用'}`).join('\n\n')}
+
+`;
+
+  const action = `【起名建议】
+- 平时叫他/她时,先叫小名(叠字更亲切),正式场合用大名
+- 起名不等于求名。名字是包装,本质还是家庭教养 — 再好的名字,缺爱也长不好
+- 如果要上户口,先到 https://www.mps.gov.cn/ 查下有没有禁用字、生僻字`;
+
+  const full = overview + master + targeted + action;
+  yield* streamChunks(full);
+}
+
+function extractQianKeyword(poem: string): string {
+  if (/吉|兴|成|达|升|进/.test(poem)) return '吉/动';
+  if (/凶|失|空|阻|难|退/.test(poem)) return '守/慎';
+  if (/待|时|机|等|守/.test(poem)) return '时';
+  if (/春|生|新|光|明/.test(poem)) return '新生';
+  return '时/势';
+}
+
+function interpretQianCat(cat: string, el: string): string {
+  if (cat === '上上') return `${cat}签,五行属${el},气势到顶,通常配合大动作(创业、告白、投资、搬迁)。签里讲"成",但讲"成"的背面是"风险也到了顶"——要顺势,但要控风险。`;
+  if (cat === '上') return `${cat}签,五行属${el},势头正旺,适合推进。签讲"动"——动什么? 看具体场景。`;
+  if (cat.startsWith('中上')) return `${cat}签,五行属${el},吉中带稳。签讲"稳"——不是不吉,是"要用对方法才吉"。`;
+  if (cat === '中') return `${cat}签,五行属${el},中平,关键看求问者本人的状态。中签最讲究"人之动"——事在人为。`;
+  if (cat.startsWith('中下')) return `${cat}签,五行属${el},平中带阻。签讲"缓"——不是不能做,是要调整节奏。`;
+  if (cat === '下') return `${cat}签,五行属${el},有阻。签讲"避"——避开当前时间/方向。`;
+  return `${cat}签,五行属${el},大阻。签讲"退"——退一步海阔天空。`;
+}
+
+function interpretToScenario(ctx: QianContext): string {
+  return `把签诗里的"机"字、"时"字,对应到"${ctx.scenarios[0] || '求问的事'}"上`;
+}
+
+function qianTargetedHint(cat: string, q: string): string {
+  if (/换|辞|离/.test(q)) return cat.startsWith('上') ? '时利在动,但要在对的方向' : cat.startsWith('中') ? '等一个更明确的信号' : '此时不宜动';
+  if (/投|资|钱|买/.test(q)) return cat.startsWith('上') ? '小试可行,大投入需三思' : cat.startsWith('中') ? '观察为主,小注怡情' : '回避为上';
+  if (/婚|恋|对/.test(q)) return cat.startsWith('上') ? '主动方可成' : cat.startsWith('中') ? '缘分自有定数,莫强求' : '此时无心插柳,不宜强求';
+  if (/病|健|医/.test(q)) return cat.startsWith('上') ? '身体有自愈力,但需作息配合' : cat.startsWith('中') ? '注意生活习惯,问题不大' : '需重视,建议就医';
+  return cat.startsWith('上') ? '吉,可成' : cat.startsWith('中') ? '平常,以平常心待之' : '不利,需慎';
+}
+
+function qianYI(el: string): string {
+  const map: Record<string, string> = {
+    '金': '决断、签字、谈钱、佩金属饰物',
+    '木': '生长、学习、户外、与年轻人交往',
+    '水': '思考、独处、亲水、穿深色衣',
+    '火': '社交、表达、晒太阳、佩红色物',
+    '土': '稳定、收纳、整理住处、吃热食',
+  };
+  return map[el] || '静心、读书、见老友';
+}
+
+function qianJI(cat: string): string {
+  if (cat.startsWith('上')) return '过于自信、赌气做大决定';
+  if (cat.startsWith('中')) return '情绪化催促、听不进他人意见';
+  return '冲动决策、与人口角、夜间出门';
 }
 
 export async function mockInterpretFull(ctx: InterpretContext): Promise<string> {
@@ -85,14 +348,14 @@ export async function mockInterpretFull(ctx: InterpretContext): Promise<string> 
 
 // ---- helpers ----
 
-function lowerName(ctx: InterpretContext): string {
+function lowerName(hexagramName: string): string {
   // 简化:看卦名猜下卦
-  if (ctx.hexagramName === '乾' || ctx.hexagramName === '坤') return '乾';
+  if (hexagramName === '乾' || hexagramName === '坤') return '乾';
   return '少阳/少阴';
 }
 
-function upperName(ctx: InterpretContext): string {
-  if (ctx.hexagramName === '乾' || ctx.hexagramName === '坤') return '乾';
+function upperName(hexagramName: string): string {
+  if (hexagramName === '乾' || hexagramName === '坤') return '乾';
   return '老阳/老阴';
 }
 
@@ -107,8 +370,8 @@ function yaoPositionHint(_len: number): string {
   return '中间';
 }
 
-function mockCommentary(ctx: InterpretContext): string {
-  return `${ctx.hexagramName}这一卦的"机"在 ${ctx.hexagramName.length > 1 ? '上下卦之交' : '纯阳/纯阴之极'}——你要观察的不是事情本身,而是事情背后那股"势"是否到了`;
+function mockCommentary(hexagramName: string): string {
+  return `${hexagramName}这一卦的"机"在 ${hexagramName.length > 1 ? '上下卦之交' : '纯阳/纯阴之极'}——你要观察的不是事情本身,而是事情背后那股"势"是否到了`;
 }
 
 function mockTargeted(ctx: InterpretContext): string {

@@ -6,7 +6,7 @@ import { readings, type Reading } from "@/db/schema";
 
 export interface SaveReadingInput {
   userId: string | null;
-  kind: 'hexagram' | 'ziwei';
+  kind: 'hexagram' | 'ziwei' | 'qian' | 'bazi' | 'naming';
   question: string;
   payload: Record<string, unknown>;
   interpretation?: string;

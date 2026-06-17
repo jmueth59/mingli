@@ -1,0 +1,283 @@
+// 八字计算 — 基于 lunar-javascript
+// 排出: 四柱 (年月日时) + 大运 + 流年 + 十神 + 用神
+
+import * as lunar from 'lunar-javascript';
+const { Solar, Lunar } = lunar as any;
+
+export interface BaziPillar {
+  /** 干支, 如 "甲子" */
+  ganzhi: string;
+  /** 天干 */
+  gan: string;
+  /** 地支 */
+  zhi: string;
+  /** 纳音 */
+  nayin: string;
+  /** 主星 (天干十神) */
+  mainStar: string;
+  /** 地支藏干 + 十神 */
+  hiddenStars: { gan: string; star: string }[];
+  /** 地支十神 (本气) */
+  branchStar: string;
+}
+
+export interface BaziResult {
+  solar: { year: number; month: number; day: number; hour: number; minute: number };
+  lunar: { year: number; month: number; day: number; hour: number; isLeapMonth: boolean; yearInChinese: string };
+  fourPillars: {
+    year: BaziPillar;
+    month: BaziPillar;
+    day: BaziPillar;
+    hour: BaziPillar;
+  };
+  dayMaster: string;             // 日主天干, e.g. "甲"
+  dayMasterElement: '木' | '火' | '土' | '金' | '水';
+  /** 旺 / 弱 / 中和 */
+  strongWeak: '旺' | '弱' | '中和';
+  /** 用神 (基于日主强弱推) */
+  useGod: string;
+  /** 喜神 (次要补益) */
+  likeGod: string;
+  /** 忌神 (要避免) */
+  avoidGod: string;
+  /** 大运列表 (前 8 步) */
+  dayun: { age: number; year: number; ganzhi: string; gan: string; zhi: string }[];
+  /** 当前流年 */
+  currentYear: { year: number; ganzhi: string; gan: string; zhi: string };
+  /** 五行计数 */
+  elementCount: Record<'木' | '火' | '土' | '金' | '水', number>;
+  /** 纳音 (年柱) */
+  yearNayin: string;
+}
+
+/** 0-11 时辰支, 跟 iztro 一致 (lunar-javascript 期望 0-23 但能接受 0-12) */
+const HOUR_ZHI_MAP: { name: string; start: number; end: number; zhi: string }[] = [
+  { name: '子时 (23-01)', start: 23, end: 24, zhi: '子' },
+  { name: '丑时 (01-03)', start: 1, end: 3, zhi: '丑' },
+  { name: '寅时 (03-05)', start: 3, end: 5, zhi: '寅' },
+  { name: '卯时 (05-07)', start: 5, end: 7, zhi: '卯' },
+  { name: '辰时 (07-09)', start: 7, end: 9, zhi: '辰' },
+  { name: '巳时 (09-11)', start: 9, end: 11, zhi: '巳' },
+  { name: '午时 (11-13)', start: 11, end: 13, zhi: '午' },
+  { name: '未时 (13-15)', start: 13, end: 15, zhi: '未' },
+  { name: '申时 (15-17)', start: 15, end: 17, zhi: '申' },
+  { name: '酉时 (17-19)', start: 17, end: 19, zhi: '酉' },
+  { name: '戌时 (19-21)', start: 19, end: 21, zhi: '戌' },
+  { name: '亥时 (21-23)', start: 21, end: 23, zhi: '亥' },
+];
+
+/** 时辰支 → 0-23 钟点 (取中间) */
+export function zhiToHour(zhiIndex: number): number {
+  const map = [23, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21];
+  return map[zhiIndex] ?? 12;
+}
+
+const GAN_ELEMENT: Record<string, '木' | '火' | '土' | '金' | '水'> = {
+  '甲': '木', '乙': '木', '丙': '火', '丁': '火', '戊': '土', '己': '土', '庚': '金', '辛': '金', '壬': '水', '癸': '水',
+};
+const ZHI_ELEMENT: Record<string, '木' | '火' | '土' | '金' | '水'> = {
+  '子': '水', '丑': '土', '寅': '木', '卯': '木', '辰': '土', '巳': '火', '午': '火', '未': '土', '申': '金', '酉': '金', '戌': '土', '亥': '水',
+};
+const ZHI_HIDDEN: Record<string, string[]> = {
+  '子': ['癸'], '丑': ['己', '癸', '辛'], '寅': ['甲', '丙', '戊'], '卯': ['乙'],
+  '辰': ['戊', '乙', '癸'], '巳': ['丙', '戊', '庚'], '午': ['丁', '己'], '未': ['己', '丁', '乙'],
+  '申': ['庚', '壬', '戊'], '酉': ['辛'], '戌': ['戊', '辛', '丁'], '亥': ['壬', '甲'],
+};
+
+/** 十神 — 相对日主 */
+const SHEN_MAP: Record<string, Record<string, string>> = {
+  // 日主 五行 -> 不同天干 的十神
+  '木': { '甲': '比肩', '乙': '劫财', '丙': '食神', '丁': '伤官', '戊': '偏财', '己': '正财', '庚': '七杀', '辛': '正官', '壬': '偏印', '癸': '正印' },
+  '火': { '甲': '正印', '乙': '偏印', '丙': '比肩', '丁': '劫财', '戊': '食神', '己': '伤官', '庚': '偏财', '辛': '正财', '壬': '七杀', '癸': '正官' },
+  '土': { '甲': '七杀', '乙': '正官', '丙': '偏印', '丁': '正印', '戊': '比肩', '己': '劫财', '庚': '食神', '辛': '伤官', '壬': '偏财', '癸': '正财' },
+  '金': { '甲': '偏财', '乙': '正财', '丙': '七杀', '丁': '正官', '戊': '偏印', '己': '正印', '庚': '比肩', '辛': '劫财', '壬': '食神', '癸': '伤官' },
+  '水': { '甲': '食神', '乙': '伤官', '丙': '偏财', '丁': '正财', '戊': '七杀', '己': '正官', '庚': '偏印', '辛': '正印', '壬': '比肩', '癸': '劫财' },
+};
+
+function tenShen(dayMaster: string, other: string): string {
+  const el = GAN_ELEMENT[dayMaster];
+  if (!el) return '';
+  return SHEN_MAP[el]?.[other] || '';
+}
+
+/** 排八字 */
+export function calcBazi(
+  year: number, month: number, day: number, hour: number, _minute = 0
+): BaziResult {
+  const solar = (Solar as any).fromYmdHms(year, month, day, hour, _minute, 0);
+  const lunar = solar.getLunar();
+  const ec: any = lunar.getEightChar();
+
+  // 四柱干支
+  const yz = ec.getYear();
+  const mz = ec.getMonth();
+  const dz = ec.getDay();
+  const hz = ec.getTime();
+
+  const dayGan = dz[0]; // 日主
+  const dayElement = GAN_ELEMENT[dayGan] || '木';
+
+  const pillars: BaziResult['fourPillars'] = {
+    year: buildPillar(yz, dayGan),
+    month: buildPillar(mz, dayGan),
+    day: buildPillar(dz, dayGan),
+    hour: buildPillar(hz, dayGan),
+  };
+
+  // 五行计数
+  const elementCount: BaziResult['elementCount'] = { 木: 0, 火: 0, 土: 0, 金: 0, 水: 0 };
+  for (const p of Object.values(pillars)) {
+    elementCount[GAN_ELEMENT[p.gan] || '土']++;
+    for (const h of p.hiddenStars) {
+      elementCount[GAN_ELEMENT[h.gan] || '土']++;
+    }
+  }
+
+  // 旺衰: 月令主气 + 日主同类 vs 异类
+  const monthBranch = mz[1];
+  const monthElement = ZHI_ELEMENT[monthBranch];
+  const monthStrongElement = monthElement;
+
+  const myCount = elementCount[dayElement];
+  const totalHidden = Object.values(pillars).reduce((s, p) => s + p.hiddenStars.length, 0);
+  const total = 4 + totalHidden; // 4 干 + 所有藏干
+
+  let strongWeak: '旺' | '弱' | '中和';
+  if (myCount >= total * 0.4) strongWeak = '旺';
+  else if (myCount <= total * 0.2) strongWeak = '弱';
+  else strongWeak = '中和';
+
+  // 用神推断: 旺则克泄 (用官杀 / 食伤), 弱则生扶 (用印比)
+  const shengElement: Record<string, string> = { 木: '水', 火: '木', 土: '火', 金: '土', 水: '金' };
+  const keElement: Record<string, string> = { 木: '金', 火: '水', 土: '木', 金: '火', 水: '土' };
+  const shengMe: Record<string, string> = shengElement;
+  // 反: 水生木, 我是木, 生我者水
+  const isGeneratingMe: Record<string, string> = { 木: '水', 火: '木', 土: '火', 金: '土', 水: '金' };
+  const sameAsMe = dayElement;
+  const isWeakeningMe = keElement[dayElement]; // 我克
+
+  let useGod = '';
+  let likeGod = '';
+  let avoidGod = '';
+
+  if (strongWeak === '旺') {
+    // 旺: 用官杀 (克我) + 食伤 (泄我) + 财 (耗我)
+    useGod = `${keElement[dayElement]} (克)`; // 我克 -> 财
+    likeGod = `${isWeakeningMe} (克)`;
+    avoidGod = `${isGeneratingMe[dayElement]} (生) + ${sameAsMe} (比劫)`; // 忌印比
+  } else if (strongWeak === '弱') {
+    // 弱: 用印 (生我) + 比劫 (助我)
+    useGod = `${isGeneratingMe[dayElement]} (生)`;
+    likeGod = `${sameAsMe} (比劫)`;
+    avoidGod = `${keElement[dayElement]} (克) + ${shengElement[dayElement]} (泄)`;
+  } else {
+    // 中和: 看月令,顺势
+    useGod = `${monthStrongElement} (顺势)`;
+    likeGod = isGeneratingMe[dayElement] === monthStrongElement ? sameAsMe : isGeneratingMe[dayElement];
+    avoidGod = keElement[dayElement];
+  }
+
+  // 大运手算: 阳年男 / 阴年女 顺排, 阴年男 / 阳年女 逆排
+  // 起运岁数: 简化用 3 岁起 (通用值)
+  const yearGan2 = pillars.year.gan;
+  const isYangYear = '甲丙戊庚壬'.includes(yearGan2);
+  const isMale = true;
+  const forward = (isYangYear && isMale) || (!isYangYear && !isMale);
+  const startAge = 3;
+  const dayun: BaziResult['dayun'] = [];
+  const monthGZ = pillars.month.ganzhi;
+  // 60 甲子序列
+  const GAN_LIST = ['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'];
+  const ZHI_LIST = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
+  const jiaZi: string[] = [];
+  for (let i = 0; i < 60; i++) {
+    jiaZi.push(GAN_LIST[i % 10] + ZHI_LIST[i % 12]);
+  }
+  const startIdx = jiaZi.indexOf(monthGZ);
+  for (let i = 1; i <= 8; i++) {
+    const idx = forward ? ((startIdx + i) % 60) : ((startIdx - i + 60 * 10) % 60);
+    const gz = jiaZi[idx];
+    const year = solar.getYear() + startAge + (i - 1) * 10;
+    dayun.push({
+      age: startAge + (i - 1) * 10,
+      year,
+      ganzhi: gz,
+      gan: gz[0],
+      zhi: gz[1] || '',
+    });
+  }
+
+  // 当前流年
+  const now = new Date();
+  const curYearSolar = Solar.fromYmd(now.getFullYear(), 1, 1);
+  const curYearLunar = curYearSolar.getLunar();
+  const curYearGZ = (curYearLunar as any).getYearInGanZhi?.() || (curYearLunar as any).getYearInGanZhi;
+
+  return {
+    solar: { year, month, day, hour, minute: _minute },
+    lunar: {
+      year: lunar.getYear(),
+      month: lunar.getMonth(),
+      day: lunar.getDay(),
+      hour: hour,
+      isLeapMonth: (lunar as any).isLeapMonth?.() || false,
+      yearInChinese: lunar.getYearInChinese(),
+    },
+    fourPillars: pillars,
+    dayMaster: dayGan,
+    dayMasterElement: dayElement,
+    strongWeak,
+    useGod,
+    likeGod,
+    avoidGod,
+    dayun,
+    currentYear: {
+      year: now.getFullYear(),
+      ganzhi: curYearGZ,
+      gan: curYearGZ[0],
+      zhi: curYearGZ[1] || '',
+    },
+    elementCount,
+    yearNayin: pillars.year.nayin,
+  };
+}
+
+function buildPillar(ganzhi: string, dayGan: string): BaziPillar {
+  const gan = ganzhi[0];
+  const zhi = ganzhi[1] || '';
+  const hidden = ZHI_HIDDEN[zhi] || [];
+  return {
+    ganzhi,
+    gan,
+    zhi,
+    nayin: getNayin(ganzhi),
+    mainStar: tenShen(dayGan, gan),
+    hiddenStars: hidden.map((g) => ({ gan: g, star: tenShen(dayGan, g) })),
+    branchStar: tenShen(dayGan, hidden[0] || ''),
+  };
+}
+
+/** 纳音 (60 甲子) */
+const NAYIN_60: Record<string, string> = {
+  '甲子': '海中金', '乙丑': '海中金', '丙寅': '炉中火', '丁卯': '炉中火', '戊辰': '大林木', '己巳': '大林木',
+  '庚午': '路旁土', '辛未': '路旁土', '壬申': '剑锋金', '癸酉': '剑锋金', '甲戌': '山头火', '乙亥': '山头火',
+  '丙子': '涧下水', '丁丑': '涧下水', '戊寅': '城头土', '己卯': '城头土', '庚辰': '白蜡金', '辛巳': '白蜡金',
+  '壬午': '杨柳木', '癸未': '杨柳木', '甲申': '泉中水', '乙酉': '泉中水', '丙戌': '屋上土', '丁亥': '屋上土',
+  '戊子': '霹雳火', '己丑': '霹雳火', '庚寅': '松柏木', '辛卯': '松柏木', '壬辰': '长流水', '癸巳': '长流水',
+  '甲午': '沙中金', '乙未': '沙中金', '丙申': '山下火', '丁酉': '山下火', '戊戌': '平地木', '己亥': '平地木',
+  '庚子': '壁上土', '辛丑': '壁上土', '壬寅': '金箔金', '癸卯': '金箔金', '甲辰': '覆灯火', '乙巳': '覆灯火',
+  '丙午': '天河水', '丁未': '天河水', '戊申': '大驿土', '己酉': '大驿土', '庚戌': '钗钏金', '辛亥': '钗钏金',
+  '壬子': '桑柘木', '癸丑': '桑柘木', '甲寅': '大溪水', '乙卯': '大溪水', '丙辰': '沙中土', '丁巳': '沙中土',
+  '戊午': '天上火', '己未': '天上火', '庚申': '石榴木', '辛酉': '石榴木', '壬戌': '大海水', '癸亥': '大海水',
+};
+function getNayin(ganzhi: string): string {
+  return NAYIN_60[ganzhi] || '';
+}
+
+/** 12 时辰 name list (前端 select 用) */
+export const HOURS_LIST = HOUR_ZHI_MAP.map((h, idx) => ({
+  index: idx,
+  name: h.name,
+  zhi: h.zhi,
+  hour: zhiToHour(idx),
+}));
