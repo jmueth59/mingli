@@ -6,9 +6,12 @@
 import { NextRequest } from 'next/server';
 import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
 import { parseInterpretSections, getPreviewProgress } from '@/lib/interpret/format';
+import { cookies } from 'next/headers';
 import { HEXAGRAMS } from '@/lib/nihai/tianji';
 import { searchClassics } from '@/lib/classics';
 import type { InterpretContext } from '@/lib/interpret/prompts';
+import { getUserBySession } from '@/lib/auth';
+import { saveReading, getReading } from '@/lib/readings';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,6 +22,8 @@ interface RequestBody {
   guaci: string;
   xiang?: string;
   yaoci: { position: number; text: string }[];
+  readingId?: string;
+  mode?: 'minimax' | 'mock';
 }
 
 export async function POST(req: NextRequest) {
@@ -48,6 +53,16 @@ export async function POST(req: NextRequest) {
   // 拉相关古籍 — 搜卦名 / 卦辞关键词
   const classics = searchClassics(body.hexagramName).slice(0, 2);
   const classicsQuotes = classics.map((c) => c.text);
+
+  // 关联到 reading 记录 (如果传了 readingId) — 用 getReading 验权
+  let readingId = body.readingId;
+  if (readingId) {
+    const cookieStore0 = await cookies();
+    const sid0 = cookieStore0.get('mingli_session')?.value;
+    const user0 = sid0 ? await getUserBySession(sid0) : null;
+    const row = await getReading(readingId, user0?.id || null);
+    if (!row) readingId = undefined; // 不允许看,降级到无 ID 模式
+  }
 
   const ctx: InterpretContext = {
     question: body.question.trim().slice(0, 500),
@@ -87,14 +102,50 @@ export async function POST(req: NextRequest) {
             )
           );
         },
-        onDone: (fullText) => {
+        onDone: async (fullText) => {
           const parsed = parseInterpretSections(fullText);
+          // 落库:有 readingId 就更新,没有就新建
+          try {
+            if (readingId) {
+              const { db } = await import('@/db');
+              const { readings: t } = await import('@/db/schema');
+              const { eq } = await import('drizzle-orm');
+              await db.update(t)
+                .set({ interpretation: fullText, interpretationMode: isAIEnabled() ? 'minimax' : 'mock' })
+                .where(eq(t.id, readingId));
+            } else {
+              // 没传 readingId 也要存(匿名+ IP 限流)
+              const cookieStore1 = await cookies();
+              const sid1 = cookieStore1.get('mingli_session')?.value;
+              const user1 = sid1 ? await getUserBySession(sid1) : null;
+              const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null;
+              const saved = await saveReading({
+                userId: user1?.id || null,
+                kind: 'hexagram',
+                question: body.question.trim(),
+                payload: {
+                  hexagramName: body.hexagramName,
+                  guaci: body.guaci,
+                  xiang: body.xiang,
+                  yaoci: body.yaoci,
+                },
+                interpretation: fullText,
+                interpretationMode: isAIEnabled() ? 'minimax' : 'mock',
+                ip,
+                userAgent: req.headers.get('user-agent'),
+              });
+              readingId = saved.id;
+            }
+          } catch (e) {
+            console.error('Save interpretation failed:', e);
+          }
           controller.enqueue(
             encoder.encode(
               `event: done\ndata: ${JSON.stringify({
                 full: fullText,
                 sections: parsed.sections,
                 preview: parsed.preview,
+                readingId,
               })}\n\n`
             )
           );

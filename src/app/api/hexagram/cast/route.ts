@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { coinsToHexagram, getHexagramBySequence } from "@/lib/zhouyi/hexagram";
 import hexagramsEnriched from "@/lib/zhouyi/hexagrams-enriched.json";
+import { getUserBySession } from "@/lib/auth";
+import { saveReading } from "@/lib/readings";
 
 const TRIGRAM_NAMES = ["坤", "震", "坎", "艮", "巽", "离", "兑", "乾"];
 
@@ -18,11 +21,9 @@ export async function POST(req: Request) {
     const coins = Array.from({ length: 6 }, () => (Math.random() < 0.5 ? 0 : 1));
     const hex = coinsToHexagram(coins);
 
-    // 从 enriched data 查卦辞 + 爻辞
-    // enriched key = id 0-63
     const enriched = (hexagramsEnriched as Record<string, any>)[String(hex.id)];
 
-    return NextResponse.json({
+    const result = {
       id: hex.id,
       name: hex.name,
       lowerTrigram: hex.lowerTrigram,
@@ -41,6 +42,26 @@ export async function POST(req: Request) {
         : [],
       question,
       castAt: new Date().toISOString(),
+    };
+
+    // 存档 (登录用户)
+    const cookieStore = await cookies();
+    const sid = cookieStore.get('mingli_session')?.value;
+    const user = sid ? await getUserBySession(sid) : null;
+    const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null;
+
+    const saved = await saveReading({
+      userId: user?.id || null,
+      kind: 'hexagram',
+      question: question.trim(),
+      payload: result as unknown as Record<string, unknown>,
+      ip,
+      userAgent: req.headers.get('user-agent'),
+    });
+
+    return NextResponse.json({
+      ...result,
+      readingId: saved.id,
     });
   } catch (e) {
     return NextResponse.json(

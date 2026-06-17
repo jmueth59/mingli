@@ -1,0 +1,187 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+interface ReadingItem {
+  id: string;
+  kind: string;
+  question: string;
+  unlocked: boolean;
+  hasInterpretation: boolean;
+  createdAt: string;
+  summary: string;
+}
+
+interface Props {
+  user: { nickname: string | null; email: string | null };
+  readings: ReadingItem[];
+}
+
+export function MyClient({ user, readings: initial }: Props) {
+  const [readings, setReadings] = useState(initial);
+  const [selected, setSelected] = useState<ReadingItem | null>(null);
+  const [detail, setDetail] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+
+  async function openDetail(item: ReadingItem) {
+    setSelected(item);
+    setDetail(null);
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/readings/${item.id}`);
+      const data = await r.json();
+      if (r.ok) setDetail(data);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function unlock() {
+    if (!selected) return;
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/readings/${selected.id}?action=unlock`, { method: 'POST' });
+      if (r.ok) {
+        setReadings((rs) => rs.map((x) => x.id === selected.id ? { ...x, unlocked: true } : x));
+        setSelected({ ...selected, unlocked: true });
+        // 重新拉详情
+        const r2 = await fetch(`/api/readings/${selected.id}`);
+        const data = await r2.json();
+        if (r2.ok) setDetail(data);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="container mx-auto max-w-5xl px-4 py-8">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="font-heading text-3xl">我的解读</h1>
+          <p className="text-sm text-muted-foreground">
+            {user.nickname || user.email} · 共 {readings.length} 条
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Link href="/hexagram"><Button variant="outline" size="sm">新起卦</Button></Link>
+          <Link href="/ziwei"><Button variant="outline" size="sm">排紫微</Button></Link>
+        </div>
+      </div>
+
+      {readings.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <p className="text-muted-foreground mb-4">还没有任何解读记录</p>
+            <Link href="/hexagram"><Button>开始第一次起卦</Button></Link>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4">
+          {readings.map((r) => (
+            <Card key={r.id} className="hover:border-brand/50 transition-colors cursor-pointer" onClick={() => openDetail(r)}>
+              <CardHeader>
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-brand/15 text-brand">
+                        {r.kind === 'hexagram' ? '周易' : '紫微'}
+                      </span>
+                      {r.unlocked ? (
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-green-500/15 text-green-500">已解锁</span>
+                      ) : r.hasInterpretation ? (
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/15 text-yellow-500">未解锁</span>
+                      ) : null}
+                    </div>
+                    <CardTitle className="text-base truncate">{r.summary || r.question}</CardTitle>
+                    <CardDescription className="line-clamp-1 mt-1">{r.question}</CardDescription>
+                  </div>
+                  <div className="text-xs text-muted-foreground whitespace-nowrap">
+                    {new Date(r.createdAt).toLocaleDateString('zh-CN')}
+                  </div>
+                </div>
+              </CardHeader>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {selected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setSelected(null)}>
+          <div className="bg-card border border-border/60 rounded-lg shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="p-6 border-b border-border/40 flex items-start justify-between gap-4">
+              <div className="flex-1 min-w-0">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-brand/15 text-brand mb-2 inline-block">
+                  {selected.kind === 'hexagram' ? '周易' : '紫微'}
+                </span>
+                <h3 className="font-heading text-lg font-semibold truncate">{selected.question}</h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {new Date(selected.createdAt).toLocaleString('zh-CN')}
+                </p>
+              </div>
+              <button onClick={() => setSelected(null)} className="text-muted-foreground hover:text-foreground text-2xl leading-none">×</button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6">
+              {loading ? (
+                <div className="text-center py-8 text-muted-foreground">加载中...</div>
+              ) : detail ? (
+                <div className="space-y-4 text-sm leading-relaxed">
+                  {selected.kind === 'hexagram' && (
+                    <>
+                      {detail.payload?.guaci && (
+                        <div>
+                          <div className="text-xs text-muted-foreground mb-1">卦辞</div>
+                          <div className="font-serif">{detail.payload.guaci}</div>
+                        </div>
+                      )}
+                      {detail.payload?.yaoci && detail.payload.yaoci.length > 0 && (
+                        <div>
+                          <div className="text-xs text-muted-foreground mb-2">爻辞</div>
+                          <div className="space-y-1">
+                            {detail.payload.yaoci.map((y: any, i: number) => (
+                              <div key={i} className="text-xs">
+                                <span className="text-muted-foreground mr-2">第{y.position + 1}爻:</span>
+                                {y.text}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {detail.interpretation && (
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-2">AI 解读</div>
+                      <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap font-serif">
+                        {detail.interpretation}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">加载失败</div>
+              )}
+            </div>
+
+            {detail && !selected.unlocked && detail.interpretation && (
+              <div className="p-4 border-t border-border/40 bg-muted/30">
+                <div className="flex items-center justify-between gap-4">
+                  <p className="text-xs text-muted-foreground">
+                    完整解读已生成 · 解锁后查看全部内容
+                  </p>
+                  <Button onClick={unlock} size="sm" className="bg-brand text-brand-foreground">
+                    解锁 ¥29.9
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
