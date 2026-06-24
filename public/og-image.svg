@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0a0a"/>
+      <stop offset="50%" stop-color="#1a0808"/>
+      <stop offset="100%" stop-color="#2a0e0a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#dc2626" stop-opacity="0.4"/>
+      <stop offset="60%" stop-color="#7f1d1d" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="textGold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="50%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#fef3c7"/>
+    </linearGradient>
+    <filter id="blur">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+  </defs>
+
+  <!-- 背景 -->
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+
+  <!-- 卦象装饰 - 三个卦 -->
+  <g transform="translate(900, 100)" opacity="0.18">
+    <g fill="#dc2626" stroke="#fbbf24" stroke-width="2">
+      <!-- 乾卦 (天) -->
+      <rect x="0" y="0" width="180" height="14" rx="2"/>
+      <rect x="0" y="30" width="180" height="14" rx="2"/>
+      <rect x="0" y="60" width="180" height="14" rx="2"/>
+    </g>
+    <g transform="translate(0, 120)" fill="#dc2626" stroke="#fbbf24" stroke-width="2" opacity="0.7">
+      <!-- 坎卦 (水) -->
+      <rect x="0" y="0" width="180" height="14" rx="2"/>
+      <rect x="60" y="30" width="60" height="14" rx="2"/>
+      <rect x="0" y="60" width="180" height="14" rx="2"/>
+    </g>
+    <g transform="translate(0, 240)" fill="#dc2626" stroke="#fbbf24" stroke-width="2" opacity="0.5">
+      <!-- 离卦 (火) -->
+      <rect x="60" y="0" width="60" height="14" rx="2"/>
+      <rect x="0" y="30" width="180" height="14" rx="2"/>
+      <rect x="60" y="60" width="60" height="14" rx="2"/>
+    </g>
+  </g>
+
+  <!-- 圆形八卦背景 -->
+  <g transform="translate(150, 315)" opacity="0.06">
+    <circle cx="0" cy="0" r="200" fill="none" stroke="#fbbf24" stroke-width="1"/>
+    <circle cx="0" cy="0" r="160" fill="none" stroke="#fbbf24" stroke-width="1"/>
+    <g fill="#fbbf24">
+      <!-- 阴阳鱼简化 -->
+      <path d="M -80,-80 A 80,80 0 1,1 80,-80 A 40,40 0 1,0 0,0 A 40,40 0 1,1 -80,-80 Z"/>
+    </g>
+  </g>
+
+  <!-- 主体文字 -->
+  <g transform="translate(420, 200)">
+    <!-- Logo 卦字符号 -->
+    <g transform="translate(0, -60)">
+      <rect x="20" y="0" width="80" height="8" rx="2" fill="#fbbf24"/>
+      <rect x="20" y="14" width="80" height="8" rx="2" fill="#fbbf24"/>
+      <rect x="20" y="28" width="80" height="8" rx="2" fill="#fbbf24"/>
+      <rect x="0" y="-15" width="120" height="3" fill="#dc2626" opacity="0.5"/>
+      <rect x="0" y="42" width="120" height="3" fill="#dc2626" opacity="0.5"/>
+    </g>
+  </g>
+
+  <!-- 主标题 -->
+  <text x="420" y="230" font-family="Songti SC, SimSun, Noto Serif SC, serif" font-size="90" font-weight="700" fill="url(#textGold)" letter-spacing="8">问卦</text>
+  <text x="600" y="230" font-family="Georgia, serif" font-size="40" font-weight="300" fill="#fbbf24" opacity="0.7">mingli</text>
+
+  <!-- 副标题 -->
+  <text x="420" y="290" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="32" font-weight="500" fill="#fef3c7" opacity="0.95">命理 AI 解读师</text>
+
+  <!-- 5 大工具 -->
+  <g transform="translate(420, 350)">
+    <text x="0" y="0" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="22" fill="#fbbf24" opacity="0.85">周易 · 紫微 · 八字 · 灵签 · 起名</text>
+  </g>
+
+  <!-- 描述 -->
+  <g transform="translate(420, 420)">
+    <text x="0" y="0" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="18" fill="#fef3c7" opacity="0.7">基于倪海厦《天纪》体系 · 海外华人专业命理平台</text>
+    <text x="0" y="32" font-family="Georgia, serif" font-size="14" font-style="italic" fill="#fbbf24" opacity="0.5">"问一卦,知进退"</text>
+  </g>
+
+  <!-- 底部 URL -->
+  <g transform="translate(420, 540)">
+    <text font-family="Georgia, monospace" font-size="16" fill="#dc2626" opacity="0.7">wengua.ai</text>
+  </g>
+</svg>

@@ -1,9 +1,7 @@
 import { BaziClient } from "./bazi-client";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata = {
-  title: "八字命盘 — 问卦 mingli",
-  description: "四柱八字排盘 · 大运流年 · AI 智能解盘",
-};
+export const metadata = pageMetadata("bazi");
 
 export default function BaziPage() {
   return <BaziClient />;

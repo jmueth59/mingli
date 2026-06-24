@@ -3,11 +3,9 @@ import { cookies } from "next/headers";
 import { getUserBySession } from "@/lib/auth";
 import { listUserReadings } from "@/lib/readings";
 import { MyClient } from "./my-client";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata = {
-  title: "我的解读 — 问卦 mingli",
-  description: "查看你的周易、紫微历史解读",
-};
+export const metadata = pageMetadata("my");
 
 export default async function MyPage() {
   const cookieStore = await cookies();

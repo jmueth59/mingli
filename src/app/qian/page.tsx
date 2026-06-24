@@ -1,9 +1,7 @@
 import { QianClient } from "./qian-client";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata = {
-  title: "灵签 — 问卦 mingli",
-  description: "传统灵签 + AI 智能解签 · 心诚则灵",
-};
+export const metadata = pageMetadata("qian");
 
 export default function QianPage() {
   return <QianClient />;
