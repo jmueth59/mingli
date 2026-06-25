@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { HOURS_LIST, type BaziResult } from "@/lib/bazi/bazi";
+import { useLang, t } from "@/lib/i18n";
 
 const ELEMENT_BG: Record<string, string> = {
   '木': 'bg-green-500/15 text-green-400 border-green-500/30',
@@ -24,6 +25,7 @@ const ELEMENT_COLOR: Record<string, string> = {
 };
 
 export function BaziClient() {
+  const lang = useLang();
   const [year, setYear] = useState(1990);
   const [month, setMonth] = useState(6);
   const [day, setDay] = useState(15);
@@ -113,9 +115,9 @@ export function BaziClient() {
   return (
     <div className="container mx-auto max-w-3xl px-4 py-8">
       <div className="text-center mb-8">
-        <h1 className="font-heading text-4xl font-semibold mb-2">八字命盘</h1>
+        <h1 className="font-heading text-4xl font-semibold mb-2">{t(lang, "page.bazi.title")}</h1>
         <p className="text-muted-foreground text-sm">
-          基于出生年月日时排四柱 · 含大运流年 · AI 智能解盘
+          {t(lang, "page.bazi.subtitle")}
         </p>
       </div>
 
@@ -128,21 +130,21 @@ export function BaziClient() {
                 onChange={(e) => setYear(parseInt(e.target.value) || 1990)} />
             </div>
             <div>
-              <Label htmlFor="month" className="text-xs mb-1 block">月</Label>
+              <Label htmlFor="month" className="text-xs mb-1 block">{t(lang, "form.month")}</Label>
               <Input id="month" type="number" value={month} min={1} max={12}
                 onChange={(e) => setMonth(parseInt(e.target.value) || 1)} />
             </div>
             <div>
-              <Label htmlFor="day" className="text-xs mb-1 block">日</Label>
+              <Label htmlFor="day" className="text-xs mb-1 block">{t(lang, "form.day")}</Label>
               <Input id="day" type="number" value={day} min={1} max={31}
                 onChange={(e) => setDay(parseInt(e.target.value) || 1)} />
             </div>
             <div>
-              <Label htmlFor="gender" className="text-xs mb-1 block">性别</Label>
+              <Label htmlFor="gender" className="text-xs mb-1 block">{t(lang, "form.gender")}</Label>
               <select id="gender" value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}
                 className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
-                <option value="male">男</option>
-                <option value="female">女</option>
+                <option value="male">{t(lang, "form.male")}</option>
+                <option value="female">{t(lang, "form.female")}</option>
               </select>
             </div>
           </div>
@@ -156,12 +158,12 @@ export function BaziClient() {
             </select>
           </div>
           <div>
-            <Label htmlFor="q" className="text-xs mb-1 block">想问的事 (可选)</Label>
-            <Input id="q" placeholder="例:近期财运如何? / 适合换工作吗?"
+            <Label htmlFor="q" className="text-xs mb-1 block">{t(lang, "form.question")}</Label>
+            <Input id="q" placeholder={t(lang, "page.bazi.qPlaceholder")}
               value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} />
           </div>
           <Button onClick={cast} disabled={loading} className="w-full bg-brand text-brand-foreground" size="lg">
-            {loading ? '排盘中...' : '排 四 柱'}
+            {loading ? t(lang, 'common.loading') : t(lang, 'page.bazi.castBtn')}
           </Button>
           {error && <div className="text-sm text-destructive">{error}</div>}
         </CardContent>
@@ -259,7 +261,7 @@ export function BaziClient() {
           {/* 解读按钮 */}
           {!interpretation && !interpretLoading && (
             <Button onClick={interpret} className="w-full bg-brand text-brand-foreground mb-6" size="lg">
-              ✨ AI 智能解盘
+              {t(lang, "page.bazi.aiBtn")}
             </Button>
           )}
 

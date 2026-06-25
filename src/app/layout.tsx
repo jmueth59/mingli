@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Noto_Serif_SC } from "next/font/google";
 import { AuthProvider } from "@/components/auth-context";
 import { SiteHeader } from "@/components/site-header";
+import { LangFooter } from "@/components/lang-footer";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -81,6 +82,10 @@ export const metadata: Metadata = {
   },
   alternates: {
     canonical: SITE_URL,
+    languages: {
+      "zh-CN": SITE_URL,
+      "en": SITE_URL,
+    },
   },
   icons: {
     icon: [
@@ -131,11 +136,7 @@ export default function RootLayout({
         <AuthProvider>
           <SiteHeader />
           <main className="flex-1">{children}</main>
-          <footer className="border-t border-border/40 py-6 text-center text-xs text-muted-foreground">
-            <div className="container mx-auto max-w-5xl px-4">
-              <p>问卦 mingli · 基于倪海厦《天纪》体系 · 仅供文化研究与娱乐参考</p>
-            </div>
-          </footer>
+          <LangFooter />
         </AuthProvider>
       </body>
     </html>

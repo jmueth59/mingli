@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { HOURS_LIST } from "@/lib/bazi/bazi";
+import { useLang, t } from "@/lib/i18n";
 
 interface Wuge {
   tianGe: number; renGe: number; diGe: number; waiGe: number; zongGe: number;
@@ -22,6 +23,7 @@ interface Candidate {
 }
 
 export function NamingClient() {
+  const lang = useLang();
   const [surname, setSurname] = useState('');
   const [year, setYear] = useState(2024);
   const [month, setMonth] = useState(6);
@@ -136,19 +138,19 @@ export function NamingClient() {
   return (
     <div className="container mx-auto max-w-3xl px-4 py-8">
       <div className="text-center mb-8">
-        <h1 className="font-heading text-4xl font-semibold mb-2">智能起名</h1>
+        <h1 className="font-heading text-4xl font-semibold mb-2">{t(lang, "page.naming.title")}</h1>
         <p className="text-muted-foreground text-sm">
-          基于生辰八字喜用神 + 三才五格 + 汉字五行 · 给新生儿起一个有根的名字
+          {t(lang, "page.naming.subtitle")}
         </p>
       </div>
 
       <Card className="mb-6">
         <CardContent className="pt-6 space-y-4">
           <div>
-            <Label htmlFor="surname" className="text-xs mb-1 block">姓氏</Label>
+            <Label htmlFor="surname" className="text-xs mb-1 block">{t(lang, "page.naming.surnameLabel")}</Label>
             <Input
               id="surname"
-              placeholder="例: 王 / 李 / 张"
+              placeholder={t(lang, "page.naming.surnamePh")}
               value={surname}
               onChange={(e) => setSurname(e.target.value)}
               maxLength={4}
@@ -156,31 +158,31 @@ export function NamingClient() {
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div>
-              <Label className="text-xs mb-1 block">出生年</Label>
+              <Label className="text-xs mb-1 block">{t(lang, "form.year")}</Label>
               <Input type="number" value={year} min={1900} max={2100}
                 onChange={(e) => setYear(parseInt(e.target.value) || 2024)} />
             </div>
             <div>
-              <Label className="text-xs mb-1 block">月</Label>
+              <Label className="text-xs mb-1 block">{t(lang, "form.month")}</Label>
               <Input type="number" value={month} min={1} max={12}
                 onChange={(e) => setMonth(parseInt(e.target.value) || 1)} />
             </div>
             <div>
-              <Label className="text-xs mb-1 block">日</Label>
+              <Label className="text-xs mb-1 block">{t(lang, "form.day")}</Label>
               <Input type="number" value={day} min={1} max={31}
                 onChange={(e) => setDay(parseInt(e.target.value) || 1)} />
             </div>
             <div>
-              <Label className="text-xs mb-1 block">性别</Label>
+              <Label className="text-xs mb-1 block">{t(lang, "form.gender")}</Label>
               <select value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}
                 className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm">
-                <option value="male">男</option>
-                <option value="female">女</option>
+                <option value="male">{t(lang, "form.male")}</option>
+                <option value="female">{t(lang, "form.female")}</option>
               </select>
             </div>
           </div>
           <div>
-            <Label className="text-xs mb-1 block">出生时辰</Label>
+            <Label className="text-xs mb-1 block">{t(lang, "form.hour")}</Label>
             <select value={hourIdx} onChange={(e) => setHourIdx(parseInt(e.target.value))}
               className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm w-full">
               {HOURS_LIST.map((h, i) => (
@@ -189,12 +191,12 @@ export function NamingClient() {
             </select>
           </div>
           <div>
-            <Label className="text-xs mb-1 block">想加的想法 (可选)</Label>
-            <Input placeholder="例: 名字里要有水 / 想避开的字 / 想要 2 个字还是 3 个字"
+            <Label className="text-xs mb-1 block">{t(lang, "form.question")}</Label>
+            <Input placeholder={t(lang, "page.naming.qPlaceholder")}
               value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} />
           </div>
           <Button onClick={suggest} disabled={loading} className="w-full bg-brand text-brand-foreground" size="lg">
-            {loading ? '推算中...' : '起 名'}
+            {loading ? t(lang, 'common.loading') : t(lang, 'page.naming.suggestBtn')}
           </Button>
           {error && <div className="text-sm text-destructive">{error}</div>}
         </CardContent>

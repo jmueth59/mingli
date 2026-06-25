@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useLang, t } from "@/lib/i18n";
 import { Card, CardContent } from "@/components/ui/card";
 
 interface Qian {
@@ -24,6 +25,7 @@ interface QianState {
 }
 
 export function QianClient() {
+  const lang = useLang();
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [shaking, setShaking] = useState(false);
@@ -140,19 +142,19 @@ export function QianClient() {
   return (
     <div className="container mx-auto max-w-3xl px-4 py-8">
       <div className="text-center mb-8">
-        <h1 className="font-heading text-4xl font-semibold mb-2">灵签</h1>
+        <h1 className="font-heading text-4xl font-semibold mb-2">{t(lang, "page.qian.title")}</h1>
         <p className="text-muted-foreground text-sm">
-          心中默念问题,摇动签筒,求得一签 · 基于传统签诗文化 + AI 解签
+          {t(lang, "page.qian.subtitle")}
         </p>
       </div>
 
       <Card className="mb-6">
         <CardContent className="pt-6 space-y-4">
           <div>
-            <Label htmlFor="q" className="text-sm mb-2 block">你的问题</Label>
+            <Label htmlFor="q" className="text-sm mb-2 block">{t(lang, "form.question")}</Label>
             <Input
               id="q"
-              placeholder="例:近期事业运势如何? / 这段感情要不要继续?"
+              placeholder={t(lang, "page.qian.qPlaceholder")}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               maxLength={200}
@@ -167,7 +169,7 @@ export function QianClient() {
             className="w-full bg-gradient-to-r from-brand to-brand/70 hover:from-brand/90 hover:to-brand text-white font-heading"
             size="lg"
           >
-            {loading ? (shaking ? "摇签中..." : "抽签中...") : "🙏 心诚则灵 · 求签"}
+            {loading ? (shaking ? t(lang, "page.qian.shaking") : t(lang, "common.loading")) : t(lang, "page.qian.drawBtn")}
           </Button>
 
           {error && <div className="text-sm text-destructive">{error}</div>}

@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "./auth-context";
 import { LoginDialog } from "./login-dialog";
+import { LangSwitcher } from "./lang-switcher";
 import { Button } from "./ui/button";
+import { useLang, t } from "@/lib/i18n";
 
 export function SiteHeader() {
   const { user, loading, logout } = useAuth();
   const [loginOpen, setLoginOpen] = useState(false);
+  const lang = useLang();
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/40 bg-background/80 backdrop-blur-md">
@@ -18,34 +21,35 @@ export function SiteHeader() {
             卦
           </div>
           <div className="flex flex-col">
-            <span className="font-heading text-lg font-semibold tracking-wide">问卦 mingli</span>
-            <span className="text-[10px] text-muted-foreground -mt-1">专业 AI 解读师</span>
+            <span className="font-heading text-lg font-semibold tracking-wide">{t(lang, "common.brand")}</span>
+            <span className="text-[10px] text-muted-foreground -mt-1">{t(lang, "common.tagline")}</span>
           </div>
         </Link>
 
         <nav className="hidden md:flex items-center gap-1">
-          <Link href="/hexagram" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">周易</Link>
-          <Link href="/qian" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">灵签</Link>
-          <Link href="/ziwei" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">紫微</Link>
-          <Link href="/bazi" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">八字</Link>
-          <Link href="/naming" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">起名</Link>
-          <Link href="/my" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">我的</Link>
+          <Link href="/hexagram" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">{t(lang, "nav.hexagram")}</Link>
+          <Link href="/qian" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">{t(lang, "nav.qian")}</Link>
+          <Link href="/ziwei" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">{t(lang, "nav.ziwei")}</Link>
+          <Link href="/bazi" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">{t(lang, "nav.bazi")}</Link>
+          <Link href="/naming" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">{t(lang, "nav.naming")}</Link>
+          <Link href="/my" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">{t(lang, "nav.my")}</Link>
         </nav>
 
         <div className="flex items-center gap-2">
+          <LangSwitcher />
           {loading ? (
             <div className="w-20 h-8" />
           ) : user ? (
             <div className="flex items-center gap-2">
               <div className="hidden sm:flex flex-col items-end">
-                <span className="text-sm font-medium">{user.nickname || user.email || "用户"}</span>
-                <span className="text-[10px] text-muted-foreground">{user.email ? "邮箱" : "微信"}</span>
+                <span className="text-sm font-medium">{user.nickname || user.email || t(lang, "common.myReadings")}</span>
+                <span className="text-[10px] text-muted-foreground">{user.email ? (lang === "en" ? "Email" : "邮箱") : (lang === "en" ? "WeChat" : "微信")}</span>
               </div>
-              <Button onClick={logout} variant="ghost" size="sm">退出</Button>
+              <Button onClick={logout} variant="ghost" size="sm">{t(lang, "common.logout")}</Button>
             </div>
           ) : (
             <Button onClick={() => setLoginOpen(true)} size="sm" className="bg-brand text-brand-foreground hover:bg-brand/90">
-              登录
+              {t(lang, "common.login")}
             </Button>
           )}
         </div>
@@ -55,7 +59,6 @@ export function SiteHeader() {
         open={loginOpen}
         onClose={() => setLoginOpen(false)}
         onLogin={(u) => {
-          // 简单同步
           window.location.reload();
         }}
       />

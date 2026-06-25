@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useLang, t } from "@/lib/i18n";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
@@ -50,6 +51,7 @@ interface ChartResult {
 }
 
 export default function ZiweiClient() {
+  const lang = useLang();
   const [year, setYear] = useState(1990);
   const [month, setMonth] = useState(6);
   const [day, setDay] = useState(15);
@@ -89,38 +91,38 @@ export default function ZiweiClient() {
     <div className="container mx-auto max-w-5xl px-4 py-8 md:py-12">
       <div className="text-center mb-8">
         <div className="text-5xl mb-3 text-brand">☷</div>
-        <h1 className="font-heading text-3xl md:text-4xl font-bold mb-2">紫微命盘</h1>
-        <p className="text-muted-foreground text-sm">十二宫位 · 十四主星 · 四化飞星</p>
+        <h1 className="font-heading text-3xl md:text-4xl font-bold mb-2">{t(lang, "page.ziwei.title")}</h1>
+        <p className="text-muted-foreground text-sm">{t(lang, "page.ziwei.subtitle")}</p>
       </div>
 
       <Card className="p-6 md:p-8 mb-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
           <div>
-            <Label htmlFor="year" className="text-xs">年</Label>
+            <Label htmlFor="year" className="text-xs">{t(lang, "form.year")}</Label>
             <Input id="year" type="number" min={1900} max={2100} value={year} onChange={(e) => setYear(parseInt(e.target.value) || 1990)} />
           </div>
           <div>
-            <Label htmlFor="month" className="text-xs">月</Label>
+            <Label htmlFor="month" className="text-xs">{t(lang, "form.month")}</Label>
             <Input id="month" type="number" min={1} max={12} value={month} onChange={(e) => setMonth(parseInt(e.target.value) || 1)} />
           </div>
           <div>
-            <Label htmlFor="day" className="text-xs">日</Label>
+            <Label htmlFor="day" className="text-xs">{t(lang, "form.day")}</Label>
             <Input id="day" type="number" min={1} max={31} value={day} onChange={(e) => setDay(parseInt(e.target.value) || 1)} />
           </div>
           <div>
-            <Label htmlFor="gender" className="text-xs">性别</Label>
+            <Label htmlFor="gender" className="text-xs">{t(lang, "form.gender")}</Label>
             <Select value={gender === "male" ? "男" : "女"} onValueChange={(v) => setGender(v === "男" ? "male" : "female")}>
               <SelectTrigger id="gender"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="男">男</SelectItem>
-                <SelectItem value="女">女</SelectItem>
+                <SelectItem value="男">{t(lang, "form.male")}</SelectItem>
+                <SelectItem value="女">{t(lang, "form.female")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div>
-            <Label htmlFor="hour" className="text-xs">出生时辰</Label>
+            <Label htmlFor="hour" className="text-xs">{t(lang, "form.hour")}</Label>
             <Select value={HOURS.find(h => String(h.branch) === hour)?.name || "未时"} onValueChange={(v) => {
               const found = HOURS.find(h => h.name === v);
               if (found) setHour(String(found.branch));
@@ -136,12 +138,12 @@ export default function ZiweiClient() {
             </Select>
           </div>
           <div>
-            <Label htmlFor="lon" className="text-xs">出生地经度 (真太阳时校正)</Label>
+            <Label htmlFor="lon" className="text-xs">{t(lang, "form.hour")} (longitude)</Label>
             <Input id="lon" type="number" min={70} max={140} step={0.1} value={longitude} onChange={(e) => setLongitude(parseFloat(e.target.value) || 120)} />
           </div>
         </div>
         <Button onClick={cast} disabled={loading} className="w-full font-heading" size="lg">
-          {loading ? "排盘中..." : "☷ 排出命盘"}
+          {loading ? t(lang, "common.loading") : t(lang, "page.ziwei.castBtn")}
         </Button>
         {error && <div className="mt-3 text-sm text-destructive">{error}</div>}
       </Card>
@@ -155,6 +157,7 @@ function ChartDisplay({ chart }: { chart: ChartResult }) {
   // 紫微盘 4x4 布局: 4 个角 + 12 宫
   // 顺序(传统): 寅 卯 辰 / 巳  午 未 / 申 酉 戌 / 亥  子 丑 (逆时针)
   // 简化: 用 branch 排序展示
+  const lang = useLang();
 
   const branchName = (b: number) => BRANCHES[b] + "宫";
   const stemName = (s: number) => STEMS[s];
@@ -181,7 +184,7 @@ function ChartDisplay({ chart }: { chart: ChartResult }) {
       </Card>
 
       <div className="text-center text-xs text-muted-foreground/70 py-4">
-        AI 深度解读 · 即将上线
+        {t(lang, "page.ziwei.aiComing")}
       </div>
     </div>
   );

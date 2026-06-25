@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useLang, t } from "@/lib/i18n";
 import { HexagramSVG, HexagramShareButton } from "@/components/hexagram-svg";
 
 interface HexagramResult {
@@ -39,6 +40,7 @@ const SECTION_LABELS: { key: string; title: string }[] = [
 ];
 
 export default function HexagramClient() {
+  const lang = useLang();
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<HexagramResult | null>(null);
@@ -142,15 +144,15 @@ export default function HexagramClient() {
     <div className="container mx-auto max-w-3xl px-4 py-8 md:py-12">
       <div className="text-center mb-8">
         <div className="text-5xl mb-3 text-brand">☰</div>
-        <h1 className="font-heading text-3xl md:text-4xl font-bold mb-2">周易六爻</h1>
-        <p className="text-muted-foreground text-sm">三枚铜钱 · 一问吉凶</p>
+        <h1 className="font-heading text-3xl md:text-4xl font-bold mb-2">{t(lang, "page.hexagram.title")}</h1>
+        <p className="text-muted-foreground text-sm">{t(lang, "page.hexagram.subtitle")}</p>
       </div>
 
       <Card className="p-6 md:p-8 mb-6">
-        <label className="block text-sm font-medium mb-2">所问何事</label>
+        <label className="block text-sm font-medium mb-2">{t(lang, "form.question")}</label>
         <textarea
           className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-          placeholder="例如:这份工作是否应该接受? / 这段关系该不该继续?"
+          placeholder={t(lang, "page.hexagram.qPlaceholder")}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           maxLength={500}

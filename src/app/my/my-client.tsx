@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useLang, t } from "@/lib/i18n";
 
 interface ReadingItem {
   id: string;
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export function MyClient({ user, readings: initial }: Props) {
+  const lang = useLang();
   const [readings, setReadings] = useState(initial);
   const [selected, setSelected] = useState<ReadingItem | null>(null);
   const [detail, setDetail] = useState<any>(null);
@@ -61,7 +63,7 @@ export function MyClient({ user, readings: initial }: Props) {
     <div className="container mx-auto max-w-5xl px-4 py-8">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="font-heading text-3xl">我的解读</h1>
+          <h1 className="font-heading text-3xl">{t(lang, "page.my.title")}</h1>
           <p className="text-sm text-muted-foreground">
             {user.nickname || user.email} · 共 {readings.length} 条
           </p>
@@ -78,8 +80,8 @@ export function MyClient({ user, readings: initial }: Props) {
       {readings.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <p className="text-muted-foreground mb-4">还没有任何解读记录</p>
-            <Link href="/hexagram"><Button>开始第一次起卦</Button></Link>
+            <p className="text-muted-foreground mb-4">{t(lang, "page.my.empty")}</p>
+            <Link href="/hexagram"><Button>{t(lang, "page.my.firstCast")}</Button></Link>
           </CardContent>
         </Card>
       ) : (
@@ -94,9 +96,9 @@ export function MyClient({ user, readings: initial }: Props) {
                         {r.kind === 'hexagram' ? '周易' : '紫微'}
                       </span>
                       {r.unlocked ? (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-green-500/15 text-green-500">已解锁</span>
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-green-500/15 text-green-500">{t(lang, "page.my.unlocked")}</span>
                       ) : r.hasInterpretation ? (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/15 text-yellow-500">未解锁</span>
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/15 text-yellow-500">{t(lang, "page.my.locked")}</span>
                       ) : null}
                     </div>
                     <CardTitle className="text-base truncate">{r.summary || r.question}</CardTitle>
@@ -130,7 +132,7 @@ export function MyClient({ user, readings: initial }: Props) {
 
             <div className="flex-1 overflow-y-auto p-6">
               {loading ? (
-                <div className="text-center py-8 text-muted-foreground">加载中...</div>
+                <div className="text-center py-8 text-muted-foreground">{t(lang, "common.loading")}</div>
               ) : detail ? (
                 <div className="space-y-4 text-sm leading-relaxed">
                   {selected.kind === 'hexagram' && (
@@ -166,7 +168,7 @@ export function MyClient({ user, readings: initial }: Props) {
                   )}
                 </div>
               ) : (
-                <div className="text-center py-8 text-muted-foreground">加载失败</div>
+                <div className="text-center py-8 text-muted-foreground">{t(lang, "common.error")}</div>
               )}
             </div>
 
@@ -174,10 +176,10 @@ export function MyClient({ user, readings: initial }: Props) {
               <div className="p-4 border-t border-border/40 bg-muted/30">
                 <div className="flex items-center justify-between gap-4">
                   <p className="text-xs text-muted-foreground">
-                    完整解读已生成 · 解锁后查看全部内容
+                    {t(lang, "page.my.previewHint")}
                   </p>
                   <Button onClick={unlock} size="sm" className="bg-brand text-brand-foreground">
-                    解锁 ¥29.9
+                    {t(lang, "page.my.unlockBtn")}
                   </Button>
                 </div>
               </div>
