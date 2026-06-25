@@ -7,13 +7,14 @@ import { useLang, t } from "@/lib/i18n";
 import { DailyQianCard } from "@/components/daily-qian-card";
 import { getTodayQian } from "@/lib/qian/qian-list";
 
-const TOOL_KEYS: { key: "hexagram" | "qian" | "ziwei" | "bazi" | "naming" | "daily" | "my"; href: string; emoji: string; color: string; badge?: "hot" | "new" | "free" }[] = [
-  { key: "hexagram", href: "/hexagram", emoji: "☰", color: "from-amber-500/20 to-amber-600/5", badge: "hot" },
-  { key: "qian",     href: "/qian",     emoji: "🥢", color: "from-rose-500/20 to-rose-600/5",   badge: "new" },
+const TOOL_KEYS: { key: "hexagram" | "qian" | "ziwei" | "bazi" | "naming" | "huangli" | "daily" | "my"; href: string; emoji: string; color: string; badge?: "hot" | "new" | "free" }[] = [
+  { key: "hexagram", href: "/hexagram", emoji: "☰", color: "from-amber-500/20 to-amber-600/5",     badge: "hot" },
+  { key: "qian",     href: "/qian",     emoji: "🥢", color: "from-rose-500/20 to-rose-600/5",       badge: "new" },
   { key: "ziwei",    href: "/ziwei",    emoji: "✨", color: "from-purple-500/20 to-purple-600/5" },
   { key: "bazi",     href: "/bazi",     emoji: "☯", color: "from-emerald-500/20 to-emerald-600/5", badge: "new" },
-  { key: "naming",   href: "/naming",   emoji: "名", color: "from-pink-500/20 to-pink-600/5",     badge: "new" },
-  { key: "daily",    href: "/daily",    emoji: "☀", color: "from-yellow-500/20 to-yellow-600/5", badge: "free" },
+  { key: "naming",   href: "/naming",   emoji: "名", color: "from-pink-500/20 to-pink-600/5",       badge: "new" },
+  { key: "huangli",  href: "/huangli",  emoji: "📅", color: "from-amber-500/20 to-amber-600/5",      badge: "free" },
+  { key: "daily",    href: "/daily",    emoji: "☀", color: "from-yellow-500/20 to-yellow-600/5",   badge: "free" },
   { key: "my",       href: "/my",       emoji: "📚", color: "from-zinc-500/20 to-zinc-600/5" },
 ];
 

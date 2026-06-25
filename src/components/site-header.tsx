@@ -32,6 +32,7 @@ export function SiteHeader() {
           <Link href="/ziwei" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">{t(lang, "nav.ziwei")}</Link>
           <Link href="/bazi" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">{t(lang, "nav.bazi")}</Link>
           <Link href="/naming" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">{t(lang, "nav.naming")}</Link>
+          <Link href="/huangli" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">{t(lang, "nav.huangli")}</Link>
           <Link href="/daily" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">{t(lang, "nav.daily")}</Link>
           <Link href="/my" className="px-3 py-1.5 text-sm hover:text-brand transition-colors">{t(lang, "nav.my")}</Link>
         </nav>

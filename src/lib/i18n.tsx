@@ -52,6 +52,7 @@ const DICT = {
   "nav.ziwei": { zh: "紫微", en: "Zi Wei" },
   "nav.bazi": { zh: "八字", en: "Ba Zi" },
   "nav.naming": { zh: "起名", en: "Naming" },
+  "nav.huangli": { zh: "黄历", en: "Almanac" },
   "nav.daily": { zh: "每日", en: "Daily" },
   "nav.my": { zh: "我的", en: "My" },
 
@@ -117,6 +118,12 @@ const DICT = {
   "tool.naming.desc": {
     zh: "基于生辰八字喜用神 + 三才五格 + 汉字五行库,给新生儿起一个有根的名字。",
     en: "Based on baby's Ba Zi + three talents & five grids + five-element character database.",
+  },
+  "tool.huangli.title": { zh: "今日黄历", en: "Daily Almanac" },
+  "tool.huangli.subtitle": { zh: "免费查宜忌", en: "Free Daily Lookup" },
+  "tool.huangli.desc": {
+    zh: "今日黄历查询 · 宜忌 + 时辰 + 冲煞 + 28 宿 + 彭祖百忌。",
+    en: "Today's Chinese almanac. Yiji, time luck, clashes, 28 lunar mansions, Pengzu taboos.",
   },
   "tool.daily.title": { zh: "每日一签", en: "Daily Fortune" },
   "tool.daily.subtitle": { zh: "免费每日运势", en: "Free Daily Reading" },

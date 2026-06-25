@@ -62,6 +62,12 @@ const PAGES: Record<string, PageSEO> = {
     keywords: ["历史记录", "我的解读", "命理记录", "账号中心"],
     path: "/my",
   },
+  huangli: {
+    title: "今日黄历 · 宜忌查询",
+    description: "今日黄历查询 · 每日宜忌 + 12 时辰吉凶 + 冲煞 + 28 宿 + 彭祖百忌。基于传统老黄历算法,免费查询。",
+    keywords: ["黄历", "老黄历", "今日黄历", "宜忌", "时辰吉凶", "冲煞", "28 宿", "彭祖百忌", "胎神", "Chinese almanac", "huangli", "daily yi ji"],
+    path: "/huangli",
+  },
   daily: {
     title: "今日一签 · 每日运势",
     description: "每天一签,问卦 mingli 给你今日的运势。50 经典签诗 + 每日解读,免费查看。",
