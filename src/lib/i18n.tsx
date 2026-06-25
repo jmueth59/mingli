@@ -52,6 +52,7 @@ const DICT = {
   "nav.ziwei": { zh: "紫微", en: "Zi Wei" },
   "nav.bazi": { zh: "八字", en: "Ba Zi" },
   "nav.naming": { zh: "起名", en: "Naming" },
+  "nav.daily": { zh: "每日", en: "Daily" },
   "nav.my": { zh: "我的", en: "My" },
 
   // ----- 首页 -----
@@ -116,6 +117,12 @@ const DICT = {
   "tool.naming.desc": {
     zh: "基于生辰八字喜用神 + 三才五格 + 汉字五行库,给新生儿起一个有根的名字。",
     en: "Based on baby's Ba Zi + three talents & five grids + five-element character database.",
+  },
+  "tool.daily.title": { zh: "每日一签", en: "Daily Fortune" },
+  "tool.daily.subtitle": { zh: "免费每日运势", en: "Free Daily Reading" },
+  "tool.daily.desc": {
+    zh: "每天一签,问卦 mingli 给你今日的运势。50 经典签诗 + 每日解读,免费查看。",
+    en: "A new stick every day. Free daily reading from 50 classic stick poems.",
   },
   "tool.my.title": { zh: "我的解读", en: "My Readings" },
   "tool.my.subtitle": { zh: "历史记录", en: "History" },
@@ -188,6 +195,11 @@ const DICT = {
     en: "e.g. include water element / avoid a character / 2 vs 3 characters",
   },
 
+  "page.daily.title": { zh: "今日一签", en: "Today's Fortune" },
+  "page.daily.subtitle": { zh: "问卦 mingli 每日运势", en: "Your daily luck from the Mingli oracle" },
+  "page.daily.viewFull": { zh: "查看完整解读", en: "View full reading" },
+  "page.daily.drawOwn": { zh: "🎋 自己摇一签", en: "🎋 Draw your own" },
+  "page.daily.castHex": { zh: "☰ 起一卦", en: "☰ Cast hexagram" },
   "page.my.title": { zh: "我的解读", en: "My Readings" },
   "page.my.loginHint": {
     zh: "登录后可查看历史记录",

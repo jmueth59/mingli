@@ -441,3 +441,20 @@ export const QIAN_CATEGORY_COUNT = QIAN_LIST.reduce((acc, q) => {
   acc[q.category] = (acc[q.category] || 0) + 1;
   return acc;
 }, {} as Record<string, number>);
+
+/** 根据日期取一签 (同一天固定) — 用日期字符串 hash */
+export function getQianByDate(dateStr: string): Qian {
+  // 简单 hash: charCode 累加 mod length
+  let hash = 0;
+  for (let i = 0; i < dateStr.length; i++) {
+    hash = (hash * 31 + dateStr.charCodeAt(i)) >>> 0;
+  }
+  return QIAN_LIST[hash % QIAN_LIST.length];
+}
+
+/** 今日签 */
+export function getTodayQian(): Qian {
+  const today = new Date();
+  const ymd = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
+  return getQianByDate(ymd);
+}

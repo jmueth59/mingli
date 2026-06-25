@@ -4,18 +4,22 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLang, t } from "@/lib/i18n";
+import { DailyQianCard } from "@/components/daily-qian-card";
+import { getTodayQian } from "@/lib/qian/qian-list";
 
-const TOOL_KEYS: { key: "hexagram" | "qian" | "ziwei" | "bazi" | "naming" | "my"; href: string; emoji: string; color: string; badge?: "hot" | "new" }[] = [
+const TOOL_KEYS: { key: "hexagram" | "qian" | "ziwei" | "bazi" | "naming" | "daily" | "my"; href: string; emoji: string; color: string; badge?: "hot" | "new" | "free" }[] = [
   { key: "hexagram", href: "/hexagram", emoji: "☰", color: "from-amber-500/20 to-amber-600/5", badge: "hot" },
   { key: "qian",     href: "/qian",     emoji: "🥢", color: "from-rose-500/20 to-rose-600/5",   badge: "new" },
   { key: "ziwei",    href: "/ziwei",    emoji: "✨", color: "from-purple-500/20 to-purple-600/5" },
   { key: "bazi",     href: "/bazi",     emoji: "☯", color: "from-emerald-500/20 to-emerald-600/5", badge: "new" },
   { key: "naming",   href: "/naming",   emoji: "名", color: "from-pink-500/20 to-pink-600/5",     badge: "new" },
+  { key: "daily",    href: "/daily",    emoji: "☀", color: "from-yellow-500/20 to-yellow-600/5", badge: "free" },
   { key: "my",       href: "/my",       emoji: "📚", color: "from-zinc-500/20 to-zinc-600/5" },
 ];
 
 export function HomeClient() {
   const lang = useLang();
+  const todayQian = getTodayQian();
 
   return (
     <div className="container mx-auto max-w-6xl px-4 py-12 md:py-20">
@@ -44,6 +48,11 @@ export function HomeClient() {
         </div>
       </section>
 
+      {/* 今日一签 */}
+      <section className="mb-12 max-w-md mx-auto">
+        <DailyQianCard qian={todayQian} variant="compact" />
+      </section>
+
       {/* 6 工具卡 */}
       <section className="mb-16">
         <h2 className="font-heading text-2xl font-semibold mb-6 text-center">{t(lang, "home.toolsTitle")}</h2>
@@ -55,7 +64,7 @@ export function HomeClient() {
                   <div className="text-3xl md:text-4xl text-brand">{tk.emoji}</div>
                   {tk.badge && (
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand/20 text-brand font-medium">
-                      {t(lang, tk.badge === "hot" ? "common.hot" : "common.new")}
+                      {tk.badge === "free" ? t(lang, "common.free") : t(lang, tk.badge === "hot" ? "common.hot" : "common.new")}
                     </span>
                   )}
                 </div>

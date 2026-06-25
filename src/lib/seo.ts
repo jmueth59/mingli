@@ -62,6 +62,12 @@ const PAGES: Record<string, PageSEO> = {
     keywords: ["历史记录", "我的解读", "命理记录", "账号中心"],
     path: "/my",
   },
+  daily: {
+    title: "今日一签 · 每日运势",
+    description: "每天一签,问卦 mingli 给你今日的运势。50 经典签诗 + 每日解读,免费查看。",
+    keywords: ["今日一签", "每日运势", "每日抽签", "今日运势", "每日一签", "今日抽签", "free daily fortune", "today's fortune"],
+    path: "/daily",
+  },
 };
 
 export function pageMetadata(key: keyof typeof PAGES): Metadata {
