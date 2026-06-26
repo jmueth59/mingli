@@ -62,6 +62,12 @@ const PAGES: Record<string, PageSEO> = {
     keywords: ["历史记录", "我的解读", "命理记录", "账号中心"],
     path: "/my",
   },
+  dream: {
+    title: "周公解梦 · AI 梦境解读",
+    description: "传统周公解梦 + 现代心理学 AI 解读。输入你做的梦,获取 800-1200 字深度解读:梦境直读 / 传统解梦 / 针对你的疑问 / 行动建议。",
+    keywords: ["解梦", "周公解梦", "梦境解读", "AI 解梦", "梦的解析", "dream interpretation", "dream analysis", "梦境"],
+    path: "/dream",
+  },
   huangli: {
     title: "今日黄历 · 宜忌查询",
     description: "今日黄历查询 · 每日宜忌 + 12 时辰吉凶 + 冲煞 + 28 宿 + 彭祖百忌。基于传统老黄历算法,免费查询。",

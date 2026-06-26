@@ -52,6 +52,7 @@ const DICT = {
   "nav.ziwei": { zh: "紫微", en: "Zi Wei" },
   "nav.bazi": { zh: "八字", en: "Ba Zi" },
   "nav.naming": { zh: "起名", en: "Naming" },
+  "nav.dream": { zh: "解梦", en: "Dream" },
   "nav.huangli": { zh: "黄历", en: "Almanac" },
   "nav.daily": { zh: "每日", en: "Daily" },
   "nav.my": { zh: "我的", en: "My" },
@@ -118,6 +119,12 @@ const DICT = {
   "tool.naming.desc": {
     zh: "基于生辰八字喜用神 + 三才五格 + 汉字五行库,给新生儿起一个有根的名字。",
     en: "Based on baby's Ba Zi + three talents & five grids + five-element character database.",
+  },
+  "tool.dream.title": { zh: "周公解梦", en: "Dream Interpretation" },
+  "tool.dream.subtitle": { zh: "AI 梦境解读", en: "AI Dream Analysis" },
+  "tool.dream.desc": {
+    zh: "传统周公解梦 + 现代心理学 AI 解读。输入梦境,获取 800-1200 字深度解读。",
+    en: "Traditional Zhou Gong + modern psychology. Type your dream, get 800-1200 word deep reading.",
   },
   "tool.huangli.title": { zh: "今日黄历", en: "Daily Almanac" },
   "tool.huangli.subtitle": { zh: "免费查宜忌", en: "Free Daily Lookup" },

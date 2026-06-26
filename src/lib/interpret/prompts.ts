@@ -51,7 +51,14 @@ export interface NamingContext {
   candidates: { name: string; wuge: any; pinyin: string; meaning: string }[];
 }
 
-export type InterpretContext = HexagramContext | QianContext | BaziContext | NamingContext;
+export interface DreamContext {
+  mode: 'dream';
+  question: string;
+  dreamText: string;
+  matchedEntry: { keywords: string[]; category: string; meaning: string; modern: string } | null;
+}
+
+export type InterpretContext = HexagramContext | QianContext | BaziContext | NamingContext | DreamContext;
 
 const HEXAGRAM_SYSTEM = `你是问卦 mingli 的命理解读师,基于倪海厦《天纪》体系为用户解读周易六爻。
 
@@ -129,23 +136,6 @@ const SECTION_HEADERS = ['【卦象直读】', '【倪师注解】', '【针对�
 const QIAN_SECTIONS = ['【签诗直读】', '【签意解读】', '【针对你的问题】', '【行动建议】'];
 const BAZI_SECTIONS = ['【命盘直读】', '【格局分析】', '【针对你的问题】', '行动建议'];
 const NAMING_SECTIONS = ['【喜用神分析】', '【起名思路】', '【候选名字点评】', '【起名建议】'];
-
-export function buildInterpretPrompt(ctx: InterpretContext): { system: string; user: string } {
-  if (ctx.mode === 'hexagram') {
-    return buildHexagramPrompt(ctx);
-  }
-  if (ctx.mode === 'qian') {
-    return buildQianPrompt(ctx);
-  }
-  if (ctx.mode === 'bazi') {
-    return buildBaziPrompt(ctx);
-  }
-  if (ctx.mode === 'naming') {
-    return buildNamingPrompt(ctx);
-  }
-  // fallback
-  return { system: '', user: '' };
-}
 
 function buildHexagramPrompt(ctx: HexagramContext) {
   const yaociText = ctx.yaociList
@@ -231,9 +221,65 @@ ${candidatesText}
   return { system: NAMING_SYSTEM, user };
 }
 
+const DREAM_SYSTEM = `你是问卦 mingli 的解梦师,基于传统周公解梦和现代心理学为用户解析梦境。
+
+写作要求:
+- 用现代白话,不要堆砌古文术语
+- 总长 800-1200 字
+- 必须分 4 段,用 "【】" 标记段落标题:【梦境直读】【传统解梦】【针对你的疑问】【行动建议】
+- 引经据典时,直接引用原文并加书名号《》
+- 心理学视角与传统解读结合,不偏执玄学
+- 不要说"AI"、"模型"等元信息
+- 不要给"也许"、"可能"这种模糊话,要明确指向
+- 行动建议要具体到"今天/这周/这个月"的执行项
+- 鼓励但不夸张,允许指出风险
+
+禁止:
+- 编造古籍引文(没引文时写"古籍未明示",不要瞎编)
+- 用"凶"、"死"、"破产"等极端词吓用户
+- 承诺具体的数字
+- 把解读写成玄学鸡汤`;
+
+const DREAM_SECTIONS = [
+  { key: 'overview', title: '【梦境直读】', label: '梦境直读' },
+  { key: 'master', title: '【传统解梦】', label: '传统解梦' },
+  { key: 'targeted', title: '【针对你的疑问】', label: '针对你的疑问' },
+  { key: 'action', title: '【行动建议】', label: '行动建议' },
+] as const;
+
+function buildDreamPrompt(ctx: DreamContext) {
+  const matchText = ctx.matchedEntry
+    ? `根据周公解梦传统,这个梦的关键符号是"${ctx.matchedEntry.keywords.join('、')}",传统解读: ${ctx.matchedEntry.meaning}
+现代解读: ${ctx.matchedEntry.modern}`
+    : '这个梦的关键符号在周公解梦中没有明确对应,需要基于体系推断。';
+
+  const user = `【用户描述的梦境】
+${ctx.dreamText.slice(0, 500)}
+
+【用户的问题】
+${ctx.question}
+
+【已知线索】
+${matchText}
+
+请按 4 段式输出解梦解读,每段之间用空行分隔。`;
+
+  return { system: DREAM_SYSTEM, user };
+}
+
+export function buildInterpretPrompt(ctx: InterpretContext): { system: string; user: string } {
+  if (ctx.mode === 'hexagram') return buildHexagramPrompt(ctx);
+  if (ctx.mode === 'qian') return buildQianPrompt(ctx);
+  if (ctx.mode === 'bazi') return buildBaziPrompt(ctx);
+  if (ctx.mode === 'naming') return buildNamingPrompt(ctx);
+  if (ctx.mode === 'dream') return buildDreamPrompt(ctx);
+  return { system: '', user: '' };
+}
+
 export {
   SECTION_HEADERS,
   QIAN_SECTIONS,
   BAZI_SECTIONS,
   NAMING_SECTIONS,
+  DREAM_SECTIONS,
 };

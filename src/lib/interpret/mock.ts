@@ -4,7 +4,8 @@
 
 import { TIANJI_MODULES, HEXAGRAMS } from '@/lib/nihai/tianji';
 import type { NiModule, Hexagram } from '@/lib/nihai/types';
-import type { InterpretContext, QianContext, BaziContext, NamingContext } from './prompts';
+import type { InterpretContext, QianContext, BaziContext, NamingContext, DreamContext } from './prompts';
+import { findDreamEntry } from '../dream/dream-list';
 
 /** 异步生成器:逐 token 输出 (mock 用整段推,模拟流式) */
 export async function* mockInterpretStream(
@@ -286,6 +287,61 @@ ${ctx.candidates.map((c, i) => `${i + 1}. **${ctx.surname}${c.name}** (${c.pinyi
 - 平时叫他/她时,先叫小名(叠字更亲切),正式场合用大名
 - 起名不等于求名。名字是包装,本质还是家庭教养 — 再好的名字,缺爱也长不好
 - 如果要上户口,先到 https://www.mps.gov.cn/ 查下有没有禁用字、生僻字`;
+
+  const full = overview + master + targeted + action;
+  yield* streamChunks(full);
+}
+
+// 周公解梦 mock
+export async function* mockDreamStream(ctx: DreamContext): AsyncGenerator<string, void, void> {
+  const match = ctx.matchedEntry;
+  const cat = match?.category || '中';
+
+  const overview = `【梦境直读】
+你描述的梦:${ctx.dreamText.slice(0, 200)}。
+
+这个梦的场景可以拆解成几个关键符号:
+- 核心物体/生物:${match?.keywords?.join('、') || '未识别'}
+- 情绪基调:${cat === '吉' ? '积极、光明' : cat === '凶' ? '压抑、不安' : '中性、复杂'}
+- 整体氛围:由你的描述决定
+
+梦境不是字面意义的预测,而是潜意识的"压缩文件"——把醒着时的不安、期待、压抑都打包成一个画面。所以解梦的关键不是"梦到什么=发生什么",而是"这个梦反映了你的什么情绪"。
+
+`;
+
+  const master = `【传统解梦】
+${match
+  ? `根据周公解梦传统,"${match.keywords.join('、')}"的典型解读: ${match.meaning}
+
+现代心理学视角: ${match.modern}`
+  : `这个梦的关键符号在周公解梦中没有直接对应,我们需要推断。
+
+古人解梦讲究"取象比类"——看见什么,想到什么,对应生活中的什么。看见水,对应情感;看见火,对应焦虑;看见蛇,对应欲望或恐惧。`}
+
+传统解梦不是迷信,是古人把生活经验编码成符号,方便后人对照。今天我们用现代心理学重新读它,但传统的智慧仍然有效——因为人性几千年没变。
+
+`;
+
+  const targeted = `【针对你的疑问】
+你的问题:"${ctx.question || `这个梦什么意思?`}"。
+
+${cat === '吉'
+  ? '你的梦整体偏吉,通常反映你内心有积极期待。问事业/财运/感情,大概率是你内心想"动一动"——别浪费这个信号。'
+  : cat === '凶'
+  ? '你的梦整体偏"忧",但"忧"在心理学上是"自我保护机制"——你的潜意识在提前演练最坏情况,反而让你能提前准备。不是预言,是预警。'
+  : '你的梦偏中性,反映你内心比较平衡。但既然你问,说明某件事在你心里没放下。'}
+
+把梦境和你的问题放在一起看,梦境在提示你"这件事你比嘴上说的更在意"。这种在意,值得你认真对待。
+
+`;
+
+  const action = `【行动建议】
+- 本周内:花 15 分钟把梦境写下来(用纸笔,不要打字),写出你"看见"了什么、"感觉到"了什么
+- 把你的问题"具体化"——不是"我要不要换工作",而是"换工作这件事,我具体在怕什么 / 期待什么"
+- 连续 3 天早起记梦——刚醒那 30 秒记得最清
+- 不要"验证"——不要看了周公解梦就去跟现实对照,让梦自己消化
+
+解梦不是占卜,是给自己的潜意识一个表达空间。`;
 
   const full = overview + master + targeted + action;
   yield* streamChunks(full);

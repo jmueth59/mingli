@@ -30,9 +30,16 @@ export const NAMING_SECTIONS = [
   { key: 'action', title: '【起名建议】', label: '起名建议' },
 ] as const;
 
+export const DREAM_SECTIONS = [
+  { key: 'overview', title: '【梦境直读】', label: '梦境直读' },
+  { key: 'master', title: '【传统解梦】', label: '传统解梦' },
+  { key: 'targeted', title: '【针对你的疑问】', label: '针对你的疑问' },
+  { key: 'action', title: '【行动建议】', label: '行动建议' },
+] as const;
+
 export type SectionKey = 'overview' | 'master' | 'targeted' | 'action';
 
-export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming';
+export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming' | 'dream';
 
 export interface SectionDef {
   key: SectionKey;
@@ -44,6 +51,7 @@ export function getSectionsForMode(mode: Mode): readonly SectionDef[] {
   if (mode === 'qian') return QIAN_SECTIONS;
   if (mode === 'bazi') return BAZI_SECTIONS;
   if (mode === 'naming') return NAMING_SECTIONS;
+  if (mode === 'dream') return DREAM_SECTIONS;
   return SECTIONS;
 }
 
