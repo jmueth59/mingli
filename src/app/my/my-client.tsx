@@ -45,15 +45,18 @@ export function MyClient({ user, readings: initial }: Props) {
     if (!selected) return;
     setLoading(true);
     try {
-      const r = await fetch(`/api/readings/${selected.id}?action=unlock`, { method: 'POST' });
-      if (r.ok) {
-        setReadings((rs) => rs.map((x) => x.id === selected.id ? { ...x, unlocked: true } : x));
-        setSelected({ ...selected, unlocked: true });
-        // 重新拉详情
-        const r2 = await fetch(`/api/readings/${selected.id}`);
-        const data = await r2.json();
-        if (r2.ok) setDetail(data);
+      // 走真 checkout 流程 (Day 9d): 创本地订单 → 跳 /pay/[orderId] → 模拟支付 → 解锁
+      const r = await fetch('/api/payment/local-checkout', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ readingId: selected.id }),
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        alert(data.error || '创建订单失败');
+        return;
       }
+      window.location.href = data.url;
     } finally {
       setLoading(false);
     }

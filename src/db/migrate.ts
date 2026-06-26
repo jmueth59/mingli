@@ -52,6 +52,23 @@ CREATE TABLE IF NOT EXISTS otps (
   created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 CREATE INDEX IF NOT EXISTS otps_email_idx ON otps(email);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id TEXT PRIMARY KEY,
+  reading_id TEXT NOT NULL REFERENCES readings(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plan TEXT NOT NULL DEFAULT 'full',
+  amount INTEGER NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'CNY',
+  status TEXT NOT NULL DEFAULT 'pending',
+  provider TEXT NOT NULL DEFAULT 'local',
+  provider_ref TEXT,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+  paid_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS orders_user_idx ON orders(user_id);
+CREATE INDEX IF NOT EXISTS orders_reading_idx ON orders(reading_id);
+CREATE INDEX IF NOT EXISTS orders_status_idx ON orders(status);
 `;
 
 let initialized = false;

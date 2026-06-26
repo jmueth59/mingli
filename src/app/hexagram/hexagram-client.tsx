@@ -17,6 +17,7 @@ interface HexagramResult {
   guaci?: string;
   xiang?: string;
   yaoci?: { position: number; text: string }[];
+  readingId?: string;  // Day 9d: cast API 返回, 用于触发支付
 }
 
 interface AIState {
@@ -140,6 +141,24 @@ export default function HexagramClient() {
     }
   }
 
+  async function startCheckout(readingId: string) {
+    try {
+      const r = await fetch('/api/payment/local-checkout', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ readingId }),
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        alert(data.error || '创建订单失败');
+        return;
+      }
+      window.location.href = data.url;
+    } catch (e) {
+      alert('网络错误,请重试');
+    }
+  }
+
   return (
     <div className="container mx-auto max-w-3xl px-4 py-8 md:py-12">
       <div className="text-center mb-8">
@@ -174,6 +193,7 @@ export default function HexagramClient() {
           <HexagramDisplay hex={result} question={question} />
           <AIInterpretationDisplay
             ai={ai}
+            onCheckout={() => startCheckout(result.readingId || '')}
             onUnlock={() => setAI((s) => ({ ...s, unlocked: true }))}
           />
         </div>
@@ -240,9 +260,11 @@ function HexagramDisplay({ hex, question }: { hex: HexagramResult; question: str
 
 function AIInterpretationDisplay({
   ai,
+  onCheckout,
   onUnlock,
 }: {
   ai: AIState;
+  onCheckout: () => void;
   onUnlock: () => void;
 }) {
   if (ai.status === 'idle') return null;
@@ -269,7 +291,7 @@ function AIInterpretationDisplay({
       )}
 
       {ai.status === 'done' && (
-        <DoneView ai={ai} onUnlock={onUnlock} />
+        <DoneView ai={ai} onCheckout={onCheckout} onUnlock={onUnlock} />
       )}
 
       {ai.status === 'error' && (
@@ -307,7 +329,7 @@ function StreamingText({ text, unlocked }: { text: string; unlocked: boolean }) 
   );
 }
 
-function DoneView({ ai, onUnlock }: { ai: AIState; onUnlock: () => void }) {
+function DoneView({ ai, onCheckout, onUnlock }: { ai: AIState; onCheckout: () => void; onUnlock: () => void }) {
   const sections = ai.sections;
   const preview = ai.preview;
   const isUnlocked = ai.unlocked;
@@ -325,7 +347,7 @@ function DoneView({ ai, onUnlock }: { ai: AIState; onUnlock: () => void }) {
             <div className="whitespace-pre-wrap">
               {showText}
               {!isUnlocked && s.key === 'master' && fullText && fullText.length > (previewText?.length || 0) && (
-                <PaywallFade onUnlock={onUnlock} />
+                <PaywallFade onCheckout={onCheckout} />
               )}
             </div>
           </div>
@@ -333,7 +355,7 @@ function DoneView({ ai, onUnlock }: { ai: AIState; onUnlock: () => void }) {
       })}
 
       {!isUnlocked && (
-        <PaywallBlock onUnlock={onUnlock} />
+        <PaywallBlock onCheckout={onCheckout} />
       )}
 
       {isUnlocked && (
@@ -345,11 +367,11 @@ function DoneView({ ai, onUnlock }: { ai: AIState; onUnlock: () => void }) {
   );
 }
 
-function PaywallFade({ onUnlock }: { onUnlock: () => void }) {
+function PaywallFade({ onCheckout }: { onCheckout: () => void }) {
   return (
     <div className="relative -mt-12 h-16 bg-gradient-to-b from-transparent to-background pointer-events-none">
       <div className="absolute inset-x-0 bottom-0 pointer-events-auto">
-        <Button onClick={onUnlock} size="sm" className="font-heading mx-auto block">
+        <Button onClick={onCheckout} size="sm" className="font-heading mx-auto block">
           解锁完整解读 ¥29.9
         </Button>
       </div>
@@ -357,7 +379,7 @@ function PaywallFade({ onUnlock }: { onUnlock: () => void }) {
   );
 }
 
-function PaywallBlock({ onUnlock }: { onUnlock: () => void }) {
+function PaywallBlock({ onCheckout }: { onCheckout: () => void }) {
   return (
     <div className="mt-4 p-4 rounded-lg border border-brand/30 bg-brand/5 text-center">
       <div className="text-sm text-muted-foreground mb-3">
@@ -368,11 +390,11 @@ function PaywallBlock({ onUnlock }: { onUnlock: () => void }) {
         <span className="text-2xl font-heading font-bold text-brand">¥29.9</span>
         <span className="text-xs text-muted-foreground">/ 次</span>
       </div>
-      <Button onClick={onUnlock} className="font-heading" size="lg">
+      <Button onClick={onCheckout} className="font-heading" size="lg">
         解锁完整解读
       </Button>
       <div className="text-[10px] text-muted-foreground/60 mt-2">
-        支付功能即将上线 · 试读版已含卦象+卦辞+爻辞
+        本地测试环境 · 模拟支付 · 真 Stripe 切上后此按钮跳 Stripe Checkout
       </div>
     </div>
   );

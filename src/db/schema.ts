@@ -63,6 +63,29 @@ export const otps = sqliteTable('otps', {
   emailIdx: index('otps_email_idx').on(t.email),
 }));
 
+// 订单 (Day 9d 付费墙)
+// plan: 'full' ¥29.9 | 'tier' ¥9.9 (试读, 预留)
+// status: 'pending' | 'paid' | 'failed' | 'refunded'
+// provider: 'local' (mock) | 'stripe' (live)
+export const orders = sqliteTable('orders', {
+  id: text('id').primaryKey(),                          // uuid
+  readingId: text('reading_id').notNull().references(() => readings.id, { onDelete: 'cascade' }),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  plan: text('plan').notNull().default('full'),         // 'full' | 'tier'
+  amount: integer('amount').notNull(),                  // 分 (¥29.9 = 2990)
+  currency: text('currency').notNull().default('CNY'),
+  status: text('status').notNull().default('pending'),
+  provider: text('provider').notNull().default('local'),
+  providerRef: text('provider_ref'),                   // Stripe session id, 预留
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+  paidAt: integer('paid_at', { mode: 'timestamp' }),
+}, (t) => ({
+  userIdx: index('orders_user_idx').on(t.userId),
+  readingIdx: index('orders_reading_idx').on(t.readingId),
+  statusIdx: index('orders_status_idx').on(t.status),
+}));
+
 export type User = typeof users.$inferSelect;
 export type Reading = typeof readings.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
+export type Order = typeof orders.$inferSelect;
