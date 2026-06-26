@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { coinsToHexagram, getHexagramBySequence } from "@/lib/zhouyi/hexagram";
+import { coinsToHexagram } from "@/lib/zhouyi/hexagram";
 import hexagramsEnriched from "@/lib/zhouyi/hexagrams-enriched.json";
 import { getUserBySession } from "@/lib/auth";
 import { saveReading } from "@/lib/readings";

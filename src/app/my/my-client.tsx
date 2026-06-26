@@ -23,7 +23,7 @@ interface Props {
 
 export function MyClient({ user, readings: initial }: Props) {
   const lang = useLang();
-  const [readings, setReadings] = useState(initial);
+  const [readings] = useState(initial);
   const [selected, setSelected] = useState<ReadingItem | null>(null);
   const [detail, setDetail] = useState<any>(null);
   const [loading, setLoading] = useState(false);

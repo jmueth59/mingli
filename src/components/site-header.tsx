@@ -61,7 +61,7 @@ export function SiteHeader() {
       <LoginDialog
         open={loginOpen}
         onClose={() => setLoginOpen(false)}
-        onLogin={(u) => {
+        onLogin={() => {
           window.location.reload();
         }}
       />

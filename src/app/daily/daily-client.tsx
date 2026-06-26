@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { DailyQianCard } from "@/components/daily-qian-card";
 import { Button } from "@/components/ui/button";
-import { useLang, t } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
 import type { Qian } from "@/lib/qian/qian-list";
 
 interface Props {

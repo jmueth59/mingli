@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
-import { useLang, t } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
 import type { Qian } from "@/lib/qian/qian-list";
 
 interface Props {

@@ -3,9 +3,7 @@
 // 用户点"AI 解读"先看到 mock,有 key 时无缝切换到 Claude
 
 import { TIANJI_MODULES, HEXAGRAMS } from '@/lib/nihai/tianji';
-import type { NiModule, Hexagram } from '@/lib/nihai/types';
-import type { InterpretContext, QianContext, BaziContext, NamingContext, DreamContext } from './prompts';
-import { findDreamEntry } from '../dream/dream-list';
+import type { InterpretContext, QianContext, DreamContext } from './prompts';
 
 /** 异步生成器:逐 token 输出 (mock 用整段推,模拟流式) */
 export async function* mockInterpretStream(
@@ -130,7 +128,6 @@ async function* streamChunks(full: string): AsyncGenerator<string, void, void> {
 
 // 八字 mock
 export async function* mockBaziStream(ctx: import('./prompts').BaziContext): AsyncGenerator<string, void, void> {
-  const _pillars = ctx.fourPillars as any; const _ = (k: any) => _pillars[k];
   const pillars = ctx.fourPillars;
   const overview = `【命盘直读】
 你的四柱: ${pillars.year.ganzhi} / ${pillars.month.ganzhi} / ${pillars.day.ganzhi} / ${pillars.hour.ganzhi}

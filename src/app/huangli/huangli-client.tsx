@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useLang, t } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
 import type { HuangliResult } from "@/lib/huangli/huangli";
 
 interface Props {
@@ -63,9 +63,9 @@ export function HuangliClient({ initial, initialDate }: Props) {
           {lang === 'en' ? '宜忌 · 时辰 · 冲煞 · 彭祖百忌' : '宜忌 · 时辰 · 冲煞 · 彭祖百忌'}
         </p>
         <div className="mt-3 flex items-center justify-center gap-2">
-          <Button onClick={() => shiftDay(-1)} variant="ghost" size="sm">← 昨天</Button>
-          <Button onClick={today} variant="outline" size="sm">{lang === 'en' ? 'Today' : '今日'}</Button>
-          <Button onClick={() => shiftDay(1)} variant="ghost" size="sm">明天 →</Button>
+          <Button onClick={() => shiftDay(-1)} disabled={loading} variant="ghost" size="sm">← 昨天</Button>
+          <Button onClick={today} disabled={loading} variant="outline" size="sm">{lang === 'en' ? 'Today' : '今日'}</Button>
+          <Button onClick={() => shiftDay(1)} disabled={loading} variant="ghost" size="sm">明天 →</Button>
         </div>
       </div>
 

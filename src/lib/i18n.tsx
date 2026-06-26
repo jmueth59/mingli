@@ -259,7 +259,7 @@ export function t(lang: Lang, key: DictKey): string {
 
 // ===== Hook =====
 
-let listeners: Set<() => void> = new Set();
+const listeners: Set<() => void> = new Set();
 
 function notifyChange() {
   for (const l of listeners) l();

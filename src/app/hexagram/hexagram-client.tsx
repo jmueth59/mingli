@@ -31,7 +31,6 @@ interface AIState {
 }
 
 const TRIGRAM_NAMES = ["坤", "震", "坎", "艮", "巽", "离", "兑", "乾"];
-const TRIGRAM_SYMBOLS = ["☷", "☳", "☵", "☶", "☴", "☲", "☱", "☰"];
 
 const SECTION_LABELS: { key: string; title: string }[] = [
   { key: 'overview', title: '卦象直读' },
@@ -154,7 +153,7 @@ export default function HexagramClient() {
         return;
       }
       window.location.href = data.url;
-    } catch (e) {
+    } catch (_e) {
       alert('网络错误,请重试');
     }
   }
@@ -227,7 +226,7 @@ function HexagramDisplay({ hex, question }: { hex: HexagramResult; question: str
 
       <div className="mt-6 pt-6 border-t border-border/40">
         <div className="text-xs text-muted-foreground mb-1">所问</div>
-        <div className="text-sm italic">"{question}"</div>
+        <div className="text-sm italic">「{question}」</div>
       </div>
 
       {hex.guaci && (
@@ -303,7 +302,7 @@ function AIInterpretationDisplay({
   );
 }
 
-function StreamingText({ text, unlocked }: { text: string; unlocked: boolean }) {
+function StreamingText({ text, unlocked: _unlocked }: { text: string; unlocked: boolean }) {
   // 流式时只显示已经"完整出现"的前 1.5 段 + 第 2 段前缀
   const previewEnd = SECTION_LABELS.findIndex((s) => text.indexOf(`【${s.title}】`) < 0);
   const cutAt = previewEnd === -1 ? SECTION_LABELS.length : previewEnd;
@@ -329,7 +328,7 @@ function StreamingText({ text, unlocked }: { text: string; unlocked: boolean }) 
   );
 }
 
-function DoneView({ ai, onCheckout, onUnlock }: { ai: AIState; onCheckout: () => void; onUnlock: () => void }) {
+function DoneView({ ai, onCheckout, onUnlock: _onUnlock }: { ai: AIState; onCheckout: () => void; onUnlock: () => void }) {
   const sections = ai.sections;
   const preview = ai.preview;
   const isUnlocked = ai.unlocked;

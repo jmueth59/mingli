@@ -79,7 +79,6 @@ export function calculateFiveElementStrength(ganzhiObject: {
 
   // 2. 地支含藏天干（每个含藏天干 +0.5）
   for (const [dizhi, hancangs] of Object.entries(DIZHI_HANCANG)) {
-    const weight = dizhi === month.zhi ? TIME_WEIGHTS.month : TIME_WEIGHTS.year;
     if (year.zhi === dizhi) {
       for (const tg of hancangs) {
         scores[TIANGAN[tg]] += 0.5 * TIME_WEIGHTS.year;
@@ -117,8 +116,6 @@ export function getCurrentGanZhi(date: Date = new Date()): {
   // 简化实现：使用固定映射
   // 完整实现需要查表或调用历法库
   const year = date.getFullYear();
-  const month = date.getMonth() + 1;
-  const day = date.getDate();
   const hour = date.getHours();
 
   // 年干支简化计算（以1984年为甲子年基准）

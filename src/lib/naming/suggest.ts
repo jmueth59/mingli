@@ -138,7 +138,6 @@ function wuge(surname: string, char1: string, char2: string) {
 
   // 三才: 天格人格地格对应的五行
   const elMap: Record<number, string> = { 1: '木', 2: '木', 3: '火', 4: '火', 5: '土', 6: '土', 7: '金', 8: '金', 9: '水', 0: '水' };
-  function elOf(n: number): string { return elMap[((n - 1) % 10 + 10) % 10 + 1] || elMap[((n - 1) % 10 + 10) % 10] || '木'; }
   // 简化: 取个位
   const tianEl = elMap[(tianGe) % 10] || '木';
   const renEl = elMap[(renGe) % 10] || '木';

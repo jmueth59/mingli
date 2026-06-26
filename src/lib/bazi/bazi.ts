@@ -2,7 +2,7 @@
 // 排出: 四柱 (年月日时) + 大运 + 流年 + 十神 + 用神
 
 import * as lunar from 'lunar-javascript';
-const { Solar, Lunar } = lunar as any;
+const { Solar } = lunar as any;
 
 export interface BaziPillar {
   /** 干支, 如 "甲子" */
@@ -150,7 +150,6 @@ export function calcBazi(
   // 用神推断: 旺则克泄 (用官杀 / 食伤), 弱则生扶 (用印比)
   const shengElement: Record<string, string> = { 木: '水', 火: '木', 土: '火', 金: '土', 水: '金' };
   const keElement: Record<string, string> = { 木: '金', 火: '水', 土: '木', 金: '火', 水: '土' };
-  const shengMe: Record<string, string> = shengElement;
   // 反: 水生木, 我是木, 生我者水
   const isGeneratingMe: Record<string, string> = { 木: '水', 火: '木', 土: '火', 金: '土', 水: '金' };
   const sameAsMe = dayElement;

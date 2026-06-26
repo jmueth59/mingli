@@ -67,7 +67,7 @@ export function getHuangli(year: number, month: number, day: number): HuangliRes
     try {
       hYi = l1.getTimeYi ? (l1.getTimeYi(i) || []) : [];
       hJi = l1.getTimeJi ? (l1.getTimeJi(i) || []) : [];
-    } catch (e) {
+    } catch (_e) {
       hYi = [];
       hJi = [];
     }

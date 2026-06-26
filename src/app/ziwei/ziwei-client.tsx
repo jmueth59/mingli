@@ -160,7 +160,6 @@ function ChartDisplay({ chart }: { chart: ChartResult }) {
   const lang = useLang();
 
   const branchName = (b: number) => BRANCHES[b] + "宫";
-  const stemName = (s: number) => STEMS[s];
 
   return (
     <div className="space-y-6">
