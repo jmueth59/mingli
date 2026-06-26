@@ -138,7 +138,7 @@ export default function ZiweiClient() {
             </Select>
           </div>
           <div>
-            <Label htmlFor="lon" className="text-xs">{t(lang, "form.hour")} (longitude)</Label>
+            <Label htmlFor="lon" className="text-xs">{t(lang, "form.longitude")}</Label>
             <Input id="lon" type="number" min={70} max={140} step={0.1} value={longitude} onChange={(e) => setLongitude(parseFloat(e.target.value) || 120)} />
           </div>
         </div>

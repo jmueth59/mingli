@@ -238,6 +238,7 @@ const DICT = {
   "form.male": { zh: "男", en: "Male" },
   "form.female": { zh: "女", en: "Female" },
   "form.hour": { zh: "出生时辰", en: "Birth Hour" },
+  "form.longitude": { zh: "出生经度 (用于真太阳时)", en: "Birth Longitude (for true solar time)" },
   "form.question": { zh: "想问的事 (可选)", en: "Your question (optional)" },
   "form.castBtn": { zh: "排盘", en: "Cast" },
 
