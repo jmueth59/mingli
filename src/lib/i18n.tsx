@@ -52,6 +52,7 @@ const DICT = {
   "nav.ziwei": { zh: "紫微", en: "Zi Wei" },
   "nav.bazi": { zh: "八字", en: "Ba Zi" },
   "nav.naming": { zh: "起名", en: "Naming" },
+  "nav.yinyuan": { zh: "姻缘", en: "Love" },
   "nav.dream": { zh: "解梦", en: "Dream" },
   "nav.huangli": { zh: "黄历", en: "Almanac" },
   "nav.daily": { zh: "每日", en: "Daily" },
@@ -119,6 +120,12 @@ const DICT = {
   "tool.naming.desc": {
     zh: "基于生辰八字喜用神 + 三才五格 + 汉字五行库,给新生儿起一个有根的名字。",
     en: "Based on baby's Ba Zi + three talents & five grids + five-element character database.",
+  },
+  "tool.yinyuan.title": { zh: "红线测算", en: "Red Line Reading" },
+  "tool.yinyuan.subtitle": { zh: "你的正缘画像", en: "Your Destined Match" },
+  "tool.yinyuan.desc": {
+    zh: "八字 + 五行 + 流年 → AI 解读你的正缘长什么样、何时相遇、如何把握。",
+    en: "Bazi + Five Element + yearly fortune → AI reads your destined match, when you'll meet, how to invite luck.",
   },
   "tool.dream.title": { zh: "周公解梦", en: "Dream Interpretation" },
   "tool.dream.subtitle": { zh: "AI 梦境解读", en: "AI Dream Analysis" },

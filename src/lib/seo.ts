@@ -80,6 +80,12 @@ const PAGES: Record<string, PageSEO> = {
     keywords: ["今日一签", "每日运势", "每日抽签", "今日运势", "每日一签", "今日抽签", "free daily fortune", "today's fortune"],
     path: "/daily",
   },
+  yinyuan: {
+    title: "红线测算 · 你的正缘画像 AI 解读",
+    description: "你的正缘长什么样 · 何时相遇 · 如何把握。基于八字 + 五行 + 流年推算,AI 生成 4 段深度报告(姻缘画像/正缘特征/时间窗口/月老寄语)。海外华人的东方姻缘解读。",
+    keywords: ["红线测算", "姻缘", "正缘", "桃花", "八字合婚", "生肖配对", "红线", "月老", "脱单", "测算姻缘", "destined match", "red line reading", "Chinese astrology love"],
+    path: "/yinyuan",
+  },
 };
 
 export function pageMetadata(key: keyof typeof PAGES): Metadata {

@@ -428,13 +428,14 @@ function mockCommentary(hexagramName: string): string {
 }
 
 function mockTargeted(ctx: InterpretContext): string {
-  if (/换|辞|离/.test(ctx.question)) {
+  const q = ctx.question || '';
+  if (/换|辞|离/.test(q)) {
     return '你已经在心里打草稿了。卦里没说"立刻动",也没说"绝对不动"——它说的是"动之前,把外部环境摸清楚"';
   }
-  if (/投|资|钱|买/.test(ctx.question)) {
+  if (/投|资|钱|买/.test(q)) {
     return '卦对"投入"这件事偏保守,意思是"这周不要做大决定,先小金额试水"';
   }
-  if (/婚|恋|对/.test(ctx.question)) {
+  if (/婚|恋|对/.test(q)) {
     return '卦在中间四爻反复讲"诚"字,意思是"不要算计,先把对方当人看"';
   }
   return '卦象在提醒你,不要只看表面,要看第三层意思';
@@ -446,4 +447,70 @@ function mockYI(): string {
 
 function mockJI(): string {
   return '情绪化决定、签长期合约、对陌生人承诺';
+}
+
+// ============================================================================
+// 红线测算 mock — 基于结构化数据展开 4 段报告
+// ============================================================================
+
+export async function* mockYinyuanRedStream(
+  ctx: import('@/lib/yinyuan/red-prompts').RedContext
+): AsyncGenerator<string, void, void> {
+  const r = ctx.result;
+  const gender = ctx.input.gender === 'male' ? '你' : '你';
+  const elementName = { '木': '木', '火': '火', '土': '土', '金': '金', '水': '水' }[r.bazi.dayMasterElement];
+
+  // 第一段: 姻缘画像 (~200 字)
+  const overview = `【姻缘画像】
+${gender}是${r.bazi.dayMaster}(${elementName})日主,日支落在${r.bazi.dayZhi},配偶宫坐${r.bazi.dayZhi === '子' ? '桃花位' : r.bazi.dayZhi === '午' ? '离火位' : r.bazi.dayZhi === '卯' ? '纯木位' : '平常位'},整体姻缘格局属于"${r.bazi.strongWeak === '旺' ? '主动型 — 缘分来找你' : r.bazi.strongWeak === '弱' ? '被动型 — 你要主动迈出一步' : '平稳型 — 来了就接住'}"。
+
+从五行角度看,${elementName}日主的人在感情里有这样的倾向:不会太急,但一旦认定就很认真。关键不是"什么时候遇到",而是"你准备好成为什么样的人"。今年是${r.currentYear.ganzhi}年,${r.currentYear.intensity >= 4 ? '流年桃花指数偏高,值得多出门、多参加社交活动' : r.currentYear.intensity >= 3 ? '桃花平稳,适合专注自我成长' : '桃花偏淡,把精力放在自己身上'}。
+
+`;
+
+  // 第二段: 正缘特征 (~300 字)
+  const master = `【正缘特征】
+${r.portrait.personality}
+
+职业上,你最容易在"${r.portrait.career}"这类场合遇到对的人。不是说 ta 一定做这个工作,而是说 ta 对工作的态度、生活方式,会带有这类行业的特质 — 务实、有自己的节奏、不太会被外界带着跑。
+
+外貌上,${r.portrait.appearance}。当然,这是"倾向",不是"标准"。你最该看的不是 ta 长什么样,而是 ta 看你的眼神 — 是否稳定、是否有光。
+
+最容易相遇的场景:${r.portrait.meetingScene}。你不需要刻意去"找",但需要让自己在对的场合出现得频繁一些。
+
+`;
+
+  // 第三段: 时间窗口 (~300 字)
+  const yearsList = r.yearlyFortune.map((y) => {
+    const dot = '⭐'.repeat(y.intensity);
+    return `  · ${y.year} ${y.ganzhi}:${dot} ${y.hint}`;
+  }).join('\n');
+  const targeted = `【时间窗口】
+未来 5 年的桃花走势(⭐ 多 = 强):
+
+${yearsList}
+
+${r.currentYear.intensity >= 4 ? `重点关注 ${r.currentYear.year} 年 — 这是你的桃花年,但别因为"被喜欢"就乱了节奏。` : `今年桃花偏稳,不必焦虑。`}
+${r.taohua.trait}。在 ${r.taohua.direction}方(可大致参考城市方位)增加活动频率,效果会更好。
+
+季节上,春(2-4 月)和秋(8-10 月)通常是桃花节点最集中的时段 — 这跟万物生发和收获的气场有关。
+
+`;
+
+  // 第四段: 月老寄语 (~150 字)
+  const action = `【月老寄语】
+姻缘这件事,从来不是"算出来的",而是"活出来的"。你的正缘画像告诉你 ta 可能是什么样,但 ta 出现的时机、相遇的方式,取决于你现在是不是"准备好了"。
+
+具体建议:这周去做一件一直想做但没做的事 — 学一门课、去一个从没去过的地方、约一个很久没见的朋友聊聊天。你不需要刻意"找对象",你只需要让自己的世界更大一点。
+
+该来的人,正在路上。
+
+`;
+
+  const _full = overview + master + targeted + action;
+  // 模拟流式 — 每 250ms 推一段, 约 1s 完整出
+  for (const part of [overview, master, targeted, action]) {
+    await new Promise((r) => setTimeout(r, 250));
+    yield part;
+  }
 }

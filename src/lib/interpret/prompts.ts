@@ -1,6 +1,8 @@
 // 解读 prompt 模板 — 4 段式结构
 // 多场景通用: 周易 / 灵签 / 紫微 / 八字 / 起名
 
+import { buildRedPrompt, type RedContext } from '@/lib/yinyuan/red-prompts';
+
 export interface HexagramContext {
   mode: 'hexagram';
   question: string;
@@ -58,7 +60,13 @@ export interface DreamContext {
   matchedEntry: { keywords: string[]; category: string; meaning: string; modern: string } | null;
 }
 
-export type InterpretContext = HexagramContext | QianContext | BaziContext | NamingContext | DreamContext;
+export type InterpretContext =
+  | HexagramContext
+  | QianContext
+  | BaziContext
+  | NamingContext
+  | DreamContext
+  | RedContext;
 
 const HEXAGRAM_SYSTEM = `你是问卦 mingli 的命理解读师,基于倪海厦《天纪》体系为用户解读周易六爻。
 
@@ -273,6 +281,10 @@ export function buildInterpretPrompt(ctx: InterpretContext): { system: string; u
   if (ctx.mode === 'bazi') return buildBaziPrompt(ctx);
   if (ctx.mode === 'naming') return buildNamingPrompt(ctx);
   if (ctx.mode === 'dream') return buildDreamPrompt(ctx);
+  if (ctx.mode === 'yinyuan-red') {
+    // 红线测算 prompt 在独立文件 (lib/yinyuan/red-prompts.ts)
+    return buildRedPrompt(ctx);
+  }
   return { system: '', user: '' };
 }
 

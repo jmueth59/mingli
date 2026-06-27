@@ -37,9 +37,16 @@ export const DREAM_SECTIONS = [
   { key: 'action', title: '【行动建议】', label: '行动建议' },
 ] as const;
 
+export const YINYUAN_RED_SECTIONS = [
+  { key: 'overview', title: '【姻缘画像】', label: '姻缘画像' },
+  { key: 'master', title: '【正缘特征】', label: '正缘特征' },
+  { key: 'targeted', title: '【时间窗口】', label: '时间窗口' },
+  { key: 'action', title: '【月老寄语】', label: '月老寄语' },
+] as const;
+
 export type SectionKey = 'overview' | 'master' | 'targeted' | 'action';
 
-export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming' | 'dream';
+export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming' | 'dream' | 'yinyuan-red';
 
 export interface SectionDef {
   key: SectionKey;
@@ -52,6 +59,7 @@ export function getSectionsForMode(mode: Mode): readonly SectionDef[] {
   if (mode === 'bazi') return BAZI_SECTIONS;
   if (mode === 'naming') return NAMING_SECTIONS;
   if (mode === 'dream') return DREAM_SECTIONS;
+  if (mode === 'yinyuan-red') return YINYUAN_RED_SECTIONS;
   return SECTIONS;
 }
 
