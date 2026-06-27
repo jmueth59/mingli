@@ -2,6 +2,8 @@
 // 试读 30% 靠这个实现:返回前 1.5 段
 // 多 mode 通用: 灵签 / 紫微 / 八字 / 起名
 
+import { FENGSHUI_BAZHAI_SECTIONS, FENGSHUI_HOUSE_SECTIONS } from '@/lib/fengshui/prompts';
+
 export const SECTIONS = [
   { key: 'overview', title: '【卦象直读】', label: '卦象直读' },
   { key: 'master', title: '【倪师注解】', label: '倪师注解' },
@@ -44,16 +46,9 @@ export const YINYUAN_RED_SECTIONS = [
   { key: 'action', title: '【月老寄语】', label: '月老寄语' },
 ] as const;
 
-export const FENGSHUI_BAZHAI_SECTIONS = [
-  { key: 'overview', title: '【命卦画像】', label: '命卦画像' },
-  { key: 'master', title: '【宜居方位】', label: '宜居方位' },
-  { key: 'targeted', title: '【四吉四凶】', label: '四吉四凶' },
-  { key: 'action', title: '【堪舆子寄语】', label: '堪舆子寄语' },
-] as const;
-
 export type SectionKey = 'overview' | 'master' | 'targeted' | 'action';
 
-export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming' | 'dream' | 'yinyuan-red' | 'fengshui-bazhai';
+export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming' | 'dream' | 'yinyuan-red' | 'fengshui-bazhai' | 'fengshui-house';
 
 export interface SectionDef {
   key: SectionKey;
@@ -68,6 +63,7 @@ export function getSectionsForMode(mode: Mode): readonly SectionDef[] {
   if (mode === 'dream') return DREAM_SECTIONS;
   if (mode === 'yinyuan-red') return YINYUAN_RED_SECTIONS;
   if (mode === 'fengshui-bazhai') return FENGSHUI_BAZHAI_SECTIONS;
+  if (mode === 'fengshui-house') return FENGSHUI_HOUSE_SECTIONS;
   return SECTIONS;
 }
 

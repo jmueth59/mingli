@@ -585,3 +585,67 @@ export async function* mockFengshuiBazhaiStream(
     yield part;
   }
 }
+
+// ============================================================================
+// 阳宅分析 mock — 玄空飞星 + 八宅游年 + 流年星
+// ============================================================================
+
+export async function* mockFengshuiHouseStream(
+  ctx: import('@/lib/fengshui/prompts').FengshuiHouseContext
+): AsyncGenerator<string, void, void> {
+  const r = ctx.result;
+  const i = ctx.input;
+
+  const overview = `【宅基格局】
+你家是${r.zhaiGua},坐${i.sittingMountain}朝${r.facing},入住年份 ${i.moveInYear} 落在${r.yunPeriod}。这个元运背景下,整体格局属于${r.yun === 9 ? '九运当旺期 — 利南方/文化/科技/创意产业,2024-2043 是你家的核心风水期' : r.yun === 8 ? '八运退气期 — 艮土还有余气,不动产相关运势仍有支撑' : '过渡期,需要看流年配合'}。
+
+山向关系上,你的坐山是${r.board.mountainYinYang === 'yang' ? '阳山' : '阴山'},立向是${r.board.facingYinYang === 'yang' ? '阳向' : '阴向'},${r.board.shanXiangRelation === 'different' ? '阴阳不同,山向配合得当,这种格局相对理想' : '阴阳相同,属于上山下水,要重点关注飞星配合'}。
+
+${i.layoutDescription ? `你提到户型:"${i.layoutDescription}"。这是后续化解和布局的关键参考。` : ''}
+
+`;
+
+  const master = `【当旺财位】
+你家当旺位在 ${r.prosperousDirection}方 (宫位 ${r.prosperousGong})。这是${r.yun === 9 ? '九运 (2024-2043) 最旺的方向 — 离火当令,主文化、科技、女性、名气' : `${r.yunPeriod}最旺的方向`},放在这里的东西最容易"被看见、被重视"。
+
+具体怎么布置:
+- 大门: 如果大门方向能改,优先把门开在 ${r.prosperousDirection}方,这是最直接的纳气方式
+- 玄关/客厅: 这是进门第一眼看到的空间,放山水画/红木家具/暖色调装饰
+- 财位: 保险柜、钱包、贵重物品放这里。如果已经是书房或者主卧,这是好事
+- 办公位: 居家办公的话,书桌朝向 ${r.prosperousDirection}方,做事顺水推舟
+- 厨房: 厨房代表"财库",如果灶台位置接近 ${r.prosperousDirection}方,这家烟火气足,财气自然来
+
+如果以上空间都已经定了不能改 — 也别折腾。重点是把 ${r.prosperousDirection}方 那个角落保持干净、明亮、通风,不要堆杂物。
+
+`;
+
+  const targeted = `【凶煞方位】
+重点关注这 3 个方位:
+
+⚠️ 五黄位 (${r.wuHuangDirection}方): 这是灾病位,本年(2026 丙午年) 尤其忌动土 — 如果你近期要装修或打孔,绝对避开这个方位。如果这个位置恰好是厨房或卧室门,化解:常关此方位的门窗,放一串铜钱或铜器(铜泄五黄土气)。
+
+⚠️ 二黑位 (${r.erHeiDirection}方): 病符位,主疾病 — 老人、妇女、病人特别避开。这里不要做卧室,不要做书房。如果已经是,化解:保持通风,挂一个金属风铃,或者放一个铜葫芦。
+
+⚠️ 七赤位 (${r.decliningDirection}方): 失令位,主口舌是非、破财 — 这里不要放贵重物品,不要做主卧。如果大门在这方位,出门在外要特别注意言行,避免与人冲突。
+
+化解原则:移形易位 > 摆件。能调整家具位置,比任何风水物件都管用。如果你已经定了户型不能大改,放一盆阔叶绿植在凶位,绿色泄金水之煞,有奇效。
+
+`;
+
+  const action = `【堪舆子寄语】
+风水为辅,人为为主。《宅经》云:"地善则苗茂,宅吉则人荣"。地善与宅吉,终究要人去耕去住,才有苗茂人荣。
+
+你家坐${i.sittingMountain}朝${r.facing},${r.yunPeriod}当旺位在${r.prosperousDirection}方 — 这些是基础分。但家里住得舒不舒服、家人关系好不好、事业顺不顺畅,99% 取决于你和家人每天怎么相处、怎么对待彼此、怎么面对选择。
+
+具体建议:这周回家拿指南针,站在你家中心点,实测 8 个方位的实际方向(允许有 5° 误差)。然后把这张分析对号入座 — 哪些已经对齐,哪些需要小调整,一目了然。
+
+该来的运气,在 ${r.prosperousDirection}方 等你。
+
+`;
+
+  const _full3 = overview + master + targeted + action;
+  for (const part of [overview, master, targeted, action]) {
+    await new Promise((r) => setTimeout(r, 250));
+    yield part;
+  }
+}

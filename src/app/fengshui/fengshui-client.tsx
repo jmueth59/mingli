@@ -111,23 +111,7 @@ export function FengshuiClient() {
   const showResults = meta !== null;
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-8">
-      {/* Hero */}
-      <div className="text-center mb-8">
-        <div className="text-5xl mb-3">🏠</div>
-        <h1 className="font-heading text-3xl md:text-4xl font-semibold mb-2">
-          {lang === "en" ? "Bazhai Ming Gua" : "八宅命卦"}
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          {lang === "en"
-            ? "Your destiny gua + ideal home orientation + 4 auspicious + 4 inauspicious directions."
-            : "你的命卦 · 宜居方位 · 四吉四凶。基于传统八宅明镜 + 江南三元世家堪舆子解读。"}
-        </p>
-        <p className="text-xs text-brand mt-2">
-          📍 {lang === "en" ? "Current: 九运 (2024-2043)" : "当前: 九运 (2024-2043) · 当旺 9(离火)"}
-        </p>
-      </div>
-
+    <div>
       {/* Form */}
       {!showResults && (
         <Card className="mb-6">
@@ -281,11 +265,6 @@ export function FengshuiClient() {
         </div>
       )}
 
-      <div className="text-center text-xs text-muted-foreground/60 py-6">
-        {lang === "en"
-          ? "风水为辅, 人为为主. For cultural reference only, not professional advice."
-          : "风水为辅, 人为为主。仅供文化参考, 不作专业决策依据。"}
-      </div>
     </div>
   );
 }
