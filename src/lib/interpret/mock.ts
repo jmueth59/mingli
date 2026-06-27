@@ -649,3 +649,160 @@ ${i.layoutDescription ? `你提到户型:"${i.layoutDescription}"。这是后续
     yield part;
   }
 }
+
+// ============================================================================
+// 择日 mock — 列出吉日凶日 + 入宅方向建议
+// ============================================================================
+
+export async function* mockFengshuiDateStream(
+  ctx: import('@/lib/fengshui/prompts').FengshuiDateContext
+): AsyncGenerator<string, void, void> {
+  const r = ctx.result;
+  const i = ctx.input;
+  const eventNames: Record<string, string> = {
+    moveIn: '入宅/乔迁',
+    open: '开业/开市',
+    marry: '婚嫁',
+    renovate: '装修/动土',
+  };
+  const eventName = eventNames[i.eventType] || i.eventType;
+
+  const topPickLines = r.topPicks.map((d, idx) => `  ${idx + 1}. ${d.date} (${d.ganzhi}日 · ${d.jianXing}) — ${d.level} · 宜${d.yi.join('/') || '一般'}`).join('\n');
+  const avoidLines = r.avoidDays.map((d, idx) => `  ${idx + 1}. ${d.date} (${d.ganzhi}日 · ${d.jianXing}) — ${d.level}${d.isYearBreak ? ' · 岁破' : ''}${d.clashesUser ? ' · 冲生肖' : ''}`).join('\n');
+
+  const overview = `【吉凶概览】
+你${eventName}的时间窗口是 ${i.startDate} 到 ${i.endDate},共 ${r.range.days} 天。今年是 ${i.startDate.slice(0, 4)} 年,太岁在 ${r.taiSuiDirection} 方,三煞在 ${r.sanShaDirection} 方 — 这两个方位今年忌动土,装修时绕开。
+
+${r.userZodiac ? `你属 ${r.userZodiac},看下面的日期时,冲 ${r.userZodiac} 的日子(日支与生肖对冲,如子午冲、丑未冲等)也要避开。` : ''}
+整体来看,这 ${r.range.days} 天里有 ${r.topPicks.length} 天非常适合,也有 ${r.avoidDays.length} 天务必避开。中间的日期属于"平",做不做都行,选吉日更稳。
+
+`;
+
+  const master = `【三日详解】
+按推荐顺序,这 3 天最适合${eventName}:
+
+${topPickLines}
+
+为什么这些日子好:
+- 建星为"成"或"开" — 这是十二建星里最吉的两个,主"成就""开创"
+- 不冲你的生肖${r.userZodiac ? `(属 ${r.userZodiac})` : ''}
+- 不犯岁破 (流年太岁冲突)
+- 综合评分最高
+
+具体操作:
+- 入宅/乔迁: 建议上午 9-11 点 (巳时),阳光最好,先放祖先牌位再放家具
+- 开业: 建议上午 8-10 点开门营业,第一单最好找熟人或回头客
+- 婚嫁: 上午 11-13 点办仪式最佳 (阳气最旺)
+- 装修/动土: 辰时到午时 (7-13 点) — 避开三煞方 ${r.sanShaDirection}
+
+`;
+
+  const targeted = `【避讳指南】
+这两 ${r.avoidDays.length > 1 ? '天务必避开' : '天务必避开'}:
+
+${avoidLines}
+
+为什么这些日子不行:
+- 建星为"破"或"危" — 主破败、损财、伤丁
+${r.avoidDays.some((d) => d.isYearBreak) ? '- 其中有岁破日 — 流年太岁被冲,本年大环境动荡\n' : ''}${r.avoidDays.some((d) => d.clashesUser) ? `- 其中冲你的生肖 — 当天容易有口舌是非、决策失误\n` : ''}
+如果你必须在这段时间内完成 (比如合同/医生/学位已定),化解方案:
+- 提前一天到寺庙拜太岁 (化解岁破)
+- 当天穿红色衣物或佩戴红色配饰 (化解冲煞)
+- 重要决定/签字避开当天上午 9 点前
+
+`;
+
+  const action = `【堪舆子寄语】
+择日不是"哪天一定好",而是"降低风险的概率分布"。你选的吉日,本质上是在 ${r.range.days} 天里挑出风险最低的 — 同样努力,胜算更大一些。
+
+${eventName}是大事,选吉日能让你和家人更安心 — 安心本身就是最好的开始。但日子选得再好,搬家后不维护、开业后不经营,一样留不住运气。
+
+具体建议:先看你工作日程,确定能配合的 1-2 个候选吉日。如果候选里没有合适的,扩大到 ${i.endDate.slice(0, 7)} 整月或者放宽到下个月重新查 — 不必拘泥。
+
+该来的日子,正在路上。
+
+`;
+
+  const _full4 = overview + master + targeted + action;
+  for (const part of [overview, master, targeted, action]) {
+    await new Promise((r) => setTimeout(r, 250));
+    yield part;
+  }
+}
+
+
+// ============================================================================
+// 煞气识别 mock — 基于命中关键词展开 4 段报告
+// ============================================================================
+
+export async function* mockFengshuiShaStream(
+  ctx: import('@/lib/fengshui/prompts').FengshuiShaContext
+): AsyncGenerator<string, void, void> {
+  const r = ctx.result;
+  // const _i = ctx.input; // unused — input is in ctx.input, but not used in mock body
+
+  // 第一段: 煞气概览
+  const hitNames = r.hits.map((h) => h.name).join('、') || '无';
+  const overview = `【煞气概览】
+你描述的户型/环境里, 我识别到 ${r.hitCount} 个常见煞气: ${hitNames}。
+整体严重度: ${r.overallSeverity === 'severe' ? '⚠️ 严重 — 建议尽快处理' : r.overallSeverity === 'moderate' ? '中等 — 留意化解' : '轻微 — 可观察'}
+
+风水讲究"峦头为体, 理气为用" — 你描述的外在环境(楼房/道路/户型)是峦头层面, 这正是最优先看的。识别出来的煞气多数能通过"移形易位"化解, 不需要摆件。
+
+`;
+
+  // 第二段: 煞气详解
+  const detailLines = r.hits.map((h, idx) => {
+    const sev = h.severity === 'severe' ? '⚠️ 严重' : h.severity === 'moderate' ? '中等' : '轻微';
+    return `  ${idx + 1}. [${sev}] ${h.name}
+     形态: ${h.form}
+     命中关键词: ${h.matchedKeywords.join('、')}`;
+  }).join('\n');
+  const master = `【煞气详解】
+按严重度排序, 详情:
+
+${detailLines}
+
+每个煞的解读:
+- 外煞 (来自外部环境): 大多是建筑/道路/地形造成, 不在你的控制范围内, 但化解方案是存在的
+- 内煞 (来自房屋格局): 大多可以通过调整家具位置/门向/隔断解决, 这是最容易见效的
+
+`;
+
+  // 第三段: 化解方案
+  const remedyLines = r.hits.map((h, idx) => {
+    return `  ${idx + 1}. ${h.name}: ${h.remedy.join(' → ')}`;
+  }).join('\n');
+  const targeted = `【化解方案】
+按"移形易位 > 摆件"优先级, 每个煞的化解方案:
+
+${remedyLines}
+
+核心原则:
+- **移形易位**: 能挪家具/改门向/加隔断, 强于任何摆件
+- **凸镜朝外**: 化解路冲/壁刀/反弓时, 凸镜一定要朝外(反射煞气), 不是朝内(反而反射吉气)
+- **铜器**: 化解五黄/二黑, 放铜钱/铜葫芦/铜风铃
+- **屏风**: 化解穿堂风/大门对后门, 玄关处设半高柜+珠帘
+
+如果你已经定了户型不能大改, 放一盆阔叶绿植在凶位(绿色泄金水之煞) + 保持凶位空间明亮通风, 都有效果。
+
+`;
+
+  // 第四段: 堪舆子寄语
+  const action = `【堪舆子寄语】
+风水为辅, 人为为主。《宅经》云:"地善则苗茂, 宅吉则人荣"。地善与宅吉, 终究要人去耕去住, 才有苗茂人荣。
+
+识别到的煞气只是"隐患", 不是"判决"。多数情况下, 你的居住习惯、家庭关系、工作态度比风水重要 10 倍。
+
+具体建议:这周拿指南针重新确认你家大门朝向(允许有 5° 误差), 然后对照上面的化解方案, 选 1-2 个最容易做的(比如挪家具/加屏风), 先试一周。家里感觉"顺"了, 再做下一个。
+
+该顺的时候, 自会顺。
+
+`;
+
+  const _full5 = overview + master + targeted + action;
+  for (const part of [overview, master, targeted, action]) {
+    await new Promise((r) => setTimeout(r, 250));
+    yield part;
+  }
+}

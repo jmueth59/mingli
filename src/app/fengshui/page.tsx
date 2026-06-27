@@ -1,14 +1,16 @@
 "use client";
 
-// 风水板块入口 — 八宅命卦 (主推) + 阳宅分析 (进阶) 双模式
-// 复用 fengshui-client.tsx (八宅) + house-client.tsx (阳宅)
+// 风水板块入口 — 八宅命卦 + 阳宅飞星 + 择日 + 煞气识别 4 模式
+// 复用 fengshui-client.tsx (八宅) + house-client.tsx (阳宅) + date-client.tsx (择日) + sha-client.tsx (煞气)
 
 import { useState } from "react";
 import { FengshuiClient } from "./fengshui-client";
 import { HouseClient } from "./house-client";
+import { DateClient } from "./date-client";
+import { ShaClient } from "./sha-client";
 import { useLang } from "@/lib/i18n";
 
-type Mode = "bazhai" | "house";
+type Mode = "bazhai" | "house" | "date" | "sha";
 
 export default function FengshuiPage() {
   const lang = useLang();
@@ -24,8 +26,8 @@ export default function FengshuiPage() {
         </h1>
         <p className="text-muted-foreground text-sm">
           {lang === "en"
-            ? "Ming gua + house layout analysis. Based on Bazhai Mirror + Flying Star."
-            : "八宅命卦 + 阳宅飞星。基于《八宅明镜》+《沈氏玄空学》+ AI 堪舆解读。"}
+            ? "Bazhai · Flying Star · Date Selection · Sha Qi. Based on Bazhai Mirror + Flying Star + Date Selection + traditional form theory."
+            : "八宅命卦 + 玄空飞星 + 择日 + 煞气识别。基于《八宅明镜》+《沈氏玄空学》+《协纪辨方书》+ 峦头形势 + AI 堪舆解读。"}
         </p>
         <p className="text-xs text-brand mt-2">
           📍 {lang === "en" ? "Current: 九运 (2024-2043) · 当旺 9(离火)" : "当前: 九运 (2024-2043) · 当旺 9(离火)"}
@@ -33,31 +35,51 @@ export default function FengshuiPage() {
       </div>
 
       {/* Tab 切换 */}
-      <div className="flex gap-2 mb-6 border-b border-border/40">
+      <div className="flex gap-1 mb-6 border-b border-border/40 overflow-x-auto">
         <button
           onClick={() => setMode("bazhai")}
-          className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 ${
+          className={`px-3 py-2 text-xs sm:text-sm font-medium transition-colors border-b-2 whitespace-nowrap ${
             mode === "bazhai"
               ? "border-brand text-brand"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
-          {lang === "en" ? "① Bazhai Ming Gua (Personal)" : "① 八宅命卦 (个人)"}
+          {lang === "en" ? "① Bazhai" : "① 八宅命卦"}
         </button>
         <button
           onClick={() => setMode("house")}
-          className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 ${
+          className={`px-3 py-2 text-xs sm:text-sm font-medium transition-colors border-b-2 whitespace-nowrap ${
             mode === "house"
               ? "border-brand text-brand"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
-          {lang === "en" ? "② House Flying Star" : "② 阳宅飞星 (进阶)"}
+          {lang === "en" ? "② Flying Star" : "② 阳宅飞星"}
+        </button>
+        <button
+          onClick={() => setMode("date")}
+          className={`px-3 py-2 text-xs sm:text-sm font-medium transition-colors border-b-2 whitespace-nowrap ${
+            mode === "date"
+              ? "border-brand text-brand"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {lang === "en" ? "③ Date" : "③ 择日"}
+        </button>
+        <button
+          onClick={() => setMode("sha")}
+          className={`px-3 py-2 text-xs sm:text-sm font-medium transition-colors border-b-2 whitespace-nowrap ${
+            mode === "sha"
+              ? "border-brand text-brand"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {lang === "en" ? "④ Sha Qi" : "④ 煞气识别"}
         </button>
       </div>
 
       {/* Tab 内容 */}
-      {mode === "bazhai" ? <FengshuiClient /> : <HouseClient />}
+      {mode === "bazhai" ? <FengshuiClient /> : mode === "house" ? <HouseClient /> : mode === "date" ? <DateClient /> : <ShaClient />}
 
       <div className="text-center text-xs text-muted-foreground/60 py-6">
         {lang === "en"

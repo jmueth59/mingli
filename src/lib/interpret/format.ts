@@ -2,7 +2,7 @@
 // 试读 30% 靠这个实现:返回前 1.5 段
 // 多 mode 通用: 灵签 / 紫微 / 八字 / 起名
 
-import { FENGSHUI_BAZHAI_SECTIONS, FENGSHUI_HOUSE_SECTIONS } from '@/lib/fengshui/prompts';
+import { FENGSHUI_BAZHAI_SECTIONS, FENGSHUI_HOUSE_SECTIONS, FENGSHUI_DATE_SECTIONS, FENGSHUI_SHA_SECTIONS } from '@/lib/fengshui/prompts';
 
 export const SECTIONS = [
   { key: 'overview', title: '【卦象直读】', label: '卦象直读' },
@@ -48,7 +48,7 @@ export const YINYUAN_RED_SECTIONS = [
 
 export type SectionKey = 'overview' | 'master' | 'targeted' | 'action';
 
-export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming' | 'dream' | 'yinyuan-red' | 'fengshui-bazhai' | 'fengshui-house';
+export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming' | 'dream' | 'yinyuan-red' | 'fengshui-bazhai' | 'fengshui-house' | 'fengshui-date' | 'fengshui-sha';
 
 export interface SectionDef {
   key: SectionKey;
@@ -64,6 +64,8 @@ export function getSectionsForMode(mode: Mode): readonly SectionDef[] {
   if (mode === 'yinyuan-red') return YINYUAN_RED_SECTIONS;
   if (mode === 'fengshui-bazhai') return FENGSHUI_BAZHAI_SECTIONS;
   if (mode === 'fengshui-house') return FENGSHUI_HOUSE_SECTIONS;
+  if (mode === 'fengshui-date') return FENGSHUI_DATE_SECTIONS;
+  if (mode === 'fengshui-sha') return FENGSHUI_SHA_SECTIONS;
   return SECTIONS;
 }
 

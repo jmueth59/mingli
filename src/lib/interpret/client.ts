@@ -4,7 +4,7 @@
 import OpenAI from 'openai';
 import type { InterpretContext } from './prompts';
 import { buildInterpretPrompt } from './prompts';
-import { mockInterpretStream, mockQianStream, mockBaziStream, mockNamingStream, mockDreamStream, mockYinyuanRedStream, mockFengshuiBazhaiStream, mockFengshuiHouseStream } from './mock';
+import { mockInterpretStream, mockQianStream, mockBaziStream, mockNamingStream, mockDreamStream, mockYinyuanRedStream, mockFengshuiBazhaiStream, mockFengshuiHouseStream, mockFengshuiDateStream, mockFengshuiShaStream } from './mock';
 
 export interface StreamCallbacks {
   onChunk: (text: string) => void;
@@ -54,6 +54,8 @@ export async function callAIStream(
       else if (ctx.mode === 'yinyuan-red') stream = mockYinyuanRedStream(ctx);
       else if (ctx.mode === 'fengshui-bazhai') stream = mockFengshuiBazhaiStream(ctx);
       else if (ctx.mode === 'fengshui-house') stream = mockFengshuiHouseStream(ctx);
+      else if (ctx.mode === 'fengshui-date') stream = mockFengshuiDateStream(ctx);
+      else if (ctx.mode === 'fengshui-sha') stream = mockFengshuiShaStream(ctx);
       else stream = mockInterpretStream(ctx as any);
       for await (const chunk of stream) {
         acc += chunk;
