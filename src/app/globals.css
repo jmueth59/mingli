@@ -91,3 +91,11 @@
     @apply font-sans;
   }
 }
+
+/* ===== mingli 登录抽屉动画 ===== */
+/* .mingli-fx-on 加在根容器上才动,默认不动 — 用户可控,不依赖系统设置 */
+@keyframes mingli-spin { to { transform: rotate(360deg); } }
+.mingli-bagua-rot,
+.mingli-ring { transform-origin: 50% 50%; }
+.mingli-fx-on .mingli-bagua-rot { animation: mingli-spin 20s linear infinite; }
+.mingli-fx-on .mingli-ring { animation: mingli-spin 3s linear infinite; }
