@@ -2,6 +2,7 @@
 // 多场景通用: 周易 / 灵签 / 紫微 / 八字 / 起名
 
 import { buildRedPrompt, type RedContext } from '@/lib/yinyuan/red-prompts';
+import { buildBazhaiPrompt, type FengshuiBazhaiContext } from '@/lib/fengshui/prompts';
 
 export interface HexagramContext {
   mode: 'hexagram';
@@ -66,7 +67,8 @@ export type InterpretContext =
   | BaziContext
   | NamingContext
   | DreamContext
-  | RedContext;
+  | RedContext
+  | FengshuiBazhaiContext;
 
 const HEXAGRAM_SYSTEM = `你是问卦 mingli 的命理解读师,基于倪海厦《天纪》体系为用户解读周易六爻。
 
@@ -284,6 +286,10 @@ export function buildInterpretPrompt(ctx: InterpretContext): { system: string; u
   if (ctx.mode === 'yinyuan-red') {
     // 红线测算 prompt 在独立文件 (lib/yinyuan/red-prompts.ts)
     return buildRedPrompt(ctx);
+  }
+  if (ctx.mode === 'fengshui-bazhai') {
+    // 八宅命卦 prompt 在独立文件 (lib/fengshui/prompts.ts)
+    return buildBazhaiPrompt(ctx);
   }
   return { system: '', user: '' };
 }

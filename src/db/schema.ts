@@ -31,7 +31,7 @@ export const sessions = sqliteTable('sessions', {
 export const readings = sqliteTable('readings', {
   id: text('id').primaryKey(),                          // uuid
   userId: text('user_id').references(() => users.id, { onDelete: 'set null' }), // null = 匿名
-  kind: text('kind').notNull(),                         // 'hexagram' | 'ziwei' | 'qian' | 'bazi' | 'naming' | 'dream' | 'yinyuan'
+  kind: text('kind').notNull(),                         // 'hexagram' | 'ziwei' | 'qian' | 'bazi' | 'naming' | 'dream' | 'yinyuan' | 'fengshui'
   question: text('question').notNull(),
   // 起卦结果 JSON
   payload: text('payload').notNull(),                   // { hexagram, coins, ... } or { chart }

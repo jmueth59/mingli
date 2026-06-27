@@ -44,9 +44,16 @@ export const YINYUAN_RED_SECTIONS = [
   { key: 'action', title: '【月老寄语】', label: '月老寄语' },
 ] as const;
 
+export const FENGSHUI_BAZHAI_SECTIONS = [
+  { key: 'overview', title: '【命卦画像】', label: '命卦画像' },
+  { key: 'master', title: '【宜居方位】', label: '宜居方位' },
+  { key: 'targeted', title: '【四吉四凶】', label: '四吉四凶' },
+  { key: 'action', title: '【堪舆子寄语】', label: '堪舆子寄语' },
+] as const;
+
 export type SectionKey = 'overview' | 'master' | 'targeted' | 'action';
 
-export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming' | 'dream' | 'yinyuan-red';
+export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming' | 'dream' | 'yinyuan-red' | 'fengshui-bazhai';
 
 export interface SectionDef {
   key: SectionKey;
@@ -60,6 +67,7 @@ export function getSectionsForMode(mode: Mode): readonly SectionDef[] {
   if (mode === 'naming') return NAMING_SECTIONS;
   if (mode === 'dream') return DREAM_SECTIONS;
   if (mode === 'yinyuan-red') return YINYUAN_RED_SECTIONS;
+  if (mode === 'fengshui-bazhai') return FENGSHUI_BAZHAI_SECTIONS;
   return SECTIONS;
 }
 

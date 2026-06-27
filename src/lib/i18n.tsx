@@ -53,6 +53,7 @@ const DICT = {
   "nav.bazi": { zh: "八字", en: "Ba Zi" },
   "nav.naming": { zh: "起名", en: "Naming" },
   "nav.yinyuan": { zh: "姻缘", en: "Love" },
+  "nav.fengshui": { zh: "风水", en: "Feng Shui" },
   "nav.dream": { zh: "解梦", en: "Dream" },
   "nav.huangli": { zh: "黄历", en: "Almanac" },
   "nav.daily": { zh: "每日", en: "Daily" },
@@ -68,7 +69,7 @@ const DICT = {
   },
   "home.hero.cta1": { zh: "🙏 立即起卦", en: "🙏 Cast Hexagram" },
   "home.hero.cta2": { zh: "👶 为孩子起名", en: "👶 Name a Baby" },
-  "home.toolsTitle": { zh: "六大命理工具", en: "Six Tools" },
+  "home.toolsTitle": { zh: "命理工具矩阵", en: "Metaphysics Tools" },
   "home.whyTitle": { zh: "为什么是问卦", en: "Why Mingli" },
   "home.why1Title": { zh: "权威体系", en: "Authoritative" },
   "home.why1Body": {
@@ -126,6 +127,12 @@ const DICT = {
   "tool.yinyuan.desc": {
     zh: "八字 + 五行 + 流年 → AI 解读你的正缘长什么样、何时相遇、如何把握。",
     en: "Bazi + Five Element + yearly fortune → AI reads your destined match, when you'll meet, how to invite luck.",
+  },
+  "tool.fengshui.title": { zh: "家居风水", en: "Home Feng Shui" },
+  "tool.fengshui.subtitle": { zh: "八宅命卦", en: "Bazhai Ming Gua" },
+  "tool.fengshui.desc": {
+    zh: "你的命卦 + 宜居方位 + 四吉四凶方。基于传统八宅明镜 + AI 堪舆解读。",
+    en: "Your ming gua + ideal home orientation + 4 auspicious + 4 inauspicious directions. Based on Bazhai Mirror + AI reading.",
   },
   "tool.dream.title": { zh: "周公解梦", en: "Dream Interpretation" },
   "tool.dream.subtitle": { zh: "AI 梦境解读", en: "AI Dream Analysis" },
