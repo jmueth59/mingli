@@ -1,8 +1,12 @@
-// 风水 AI prompt — 八宅命卦段
-// 4 段式结构, 跟其它工具对齐 (试读 30% 切分用)
+// 风水 AI prompt — 4 段式结构 (跟其它工具对齐)
+// 多模式: 八宅命卦 / 阳宅飞星 / 择日 / 煞气识别
 
 import type { BazhaiInput, BazhaiResult } from './types';
 import type { HouseInput, HouseResult } from './house';
+
+// ============================================================================
+// 八宅命卦 (Bazhai)
+// ============================================================================
 
 export const FENGSHUI_BAZHAI_SECTIONS = [
   { key: 'overview', title: '【命卦画像】', label: '命卦画像' },
@@ -11,24 +15,10 @@ export const FENGSHUI_BAZHAI_SECTIONS = [
   { key: 'action',   title: '【堪舆子寄语】', label: '堪舆子寄语' },
 ] as const;
 
-export const FENGSHUI_HOUSE_SECTIONS = [
-  { key: 'overview', title: '【宅基格局】', label: '宅基格局' },
-  { key: 'master',   title: '【当旺财位】', label: '当旺财位' },
-  { key: 'targeted', title: '【凶煞方位】', label: '凶煞方位' },
-  { key: 'action',   title: '【堪舆子寄语】', label: '堪舆子寄语' },
-] as const;
-
 export interface FengshuiBazhaiContext {
   mode: 'fengshui-bazhai';
   input: BazhaiInput;
   result: BazhaiResult;
-  question?: string;
-}
-
-export interface FengshuiHouseContext {
-  mode: 'fengshui-house';
-  input: HouseInput;
-  result: HouseResult;
   question?: string;
 }
 
@@ -97,6 +87,24 @@ ${ctx.question ? `# 用户具体问题\n${ctx.question}\n` : ''}
   return { system, user };
 }
 
+// ============================================================================
+// 阳宅飞星 (House)
+// ============================================================================
+
+export const FENGSHUI_HOUSE_SECTIONS = [
+  { key: 'overview', title: '【宅基格局】', label: '宅基格局' },
+  { key: 'master',   title: '【当旺财位】', label: '当旺财位' },
+  { key: 'targeted', title: '【凶煞方位】', label: '凶煞方位' },
+  { key: 'action',   title: '【堪舆子寄语】', label: '堪舆子寄语' },
+] as const;
+
+export interface FengshuiHouseContext {
+  mode: 'fengshui-house';
+  input: HouseInput;
+  result: HouseResult;
+  question?: string;
+}
+
 export function buildHousePrompt(ctx: FengshuiHouseContext): { system: string; user: string } {
   const r = ctx.result;
   const i = ctx.input;
@@ -153,6 +161,154 @@ ${ctx.question ? `# 用户具体问题\n${ctx.question}\n` : ''}
 2. 【当旺财位】基于当旺位 + 向星, 讲具体怎么布置 (大门/玄关/财位)
 3. 【凶煞方位】讲五黄/二黑的具体表现 + 化解方案 (移形 > 摆件)
 4. 【堪舆子寄语】温暖收尾, 强调"风水为辅人为为主"
+
+直接输出 4 段, 不要任何前缀解释。`;
+
+  return { system, user };
+}
+
+// ============================================================================
+// 择日 (Date)
+// ============================================================================
+
+export const FENGSHUI_DATE_SECTIONS = [
+  { key: 'overview', title: '【吉凶概览】', label: '吉凶概览' },
+  { key: 'master',   title: '【三日详解】', label: '三日详解' },
+  { key: 'targeted', title: '【避讳指南】', label: '避讳指南' },
+  { key: 'action',   title: '【堪舆子寄语】', label: '堪舆子寄语' },
+] as const;
+
+export interface FengshuiDateContext {
+  mode: 'fengshui-date';
+  input: import('./date').DateInput;
+  result: import('./date').DateResult;
+  question?: string;
+}
+
+export function buildDatePrompt(ctx: FengshuiDateContext): { system: string; user: string } {
+  const r = ctx.result;
+  const i = ctx.input;
+  const eventNames: Record<import('./date').EventType, string> = {
+    moveIn: '入宅/乔迁',
+    open: '开业/开市',
+    marry: '婚嫁',
+    renovate: '装修/动土',
+  };
+  const eventName = eventNames[i.eventType] || i.eventType;
+
+  const topPickTexts = r.topPicks.map((d, idx) => `  ${idx + 1}. ${d.date} (${d.ganzhi}日 · ${d.jianXing}) — ${d.level} · 宜${d.yi.join('/') || '一般'} · 忌${d.ji.join('/') || '无'}`).join('\n');
+  const avoidTexts = r.avoidDays.map((d, idx) => `  ${idx + 1}. ${d.date} (${d.ganzhi}日 · ${d.jianXing}) — ${d.level}${d.isYearBreak ? ' · 岁破' : ''}${d.clashesUser ? ' · 冲生肖' : ''}`).join('\n');
+
+  const system = `你是"堪舆子", 江南三元世家第七代传人, 主修玄空飞星, 兼通择日学 (《协纪辨方书》一脉)。
+
+# 核心原则
+- **风水为辅, 人为为主**
+- **不恐吓** — 即使凶日也只说"避免"
+- **诚实边界** — 择日只能降低风险, 不能决定结果
+- **用白话** — 不用堆砌古文术语
+
+# 输出格式
+严格 4 段, 【】 标题固定顺序:
+1. 【吉凶概览】(~200 字) — 时间段内的太岁/三煞/本命年等大背景
+2. 【三日详解】(~300 字) — 3 个最吉日的具体场景 + 为什么适合
+3. 【避讳指南】(~300 字) — 2 个凶日的原因 + 避开建议
+4. 【堪舆子寄语】(~150 字) — 温暖收尾
+
+不要 emoji, 不要 markdown 标题(纯文本)。`;
+
+  const user = `# 择日需求
+- 事项类型: ${eventName}
+- 时间范围: ${i.startDate} 至 ${i.endDate} (共 ${r.range.days} 天)
+${i.birthYear ? `- 当事人出生年: ${i.birthYear} (生肖: ${r.userZodiac || '?'})` : ''}
+${ctx.question ? `- 具体问题: ${ctx.question}` : ''}
+
+# 当前年 (${i.startDate.slice(0, 4)}) 大背景
+- 太岁方位: ${r.taiSuiDirection} (此方位本年忌动土)
+- 三煞方: ${r.sanShaDirection} (此方位本年忌动土)
+- 当事人生肖: ${r.userZodiac || '未填'}
+
+# 3 个最吉日 (推荐):
+${topPickTexts}
+
+# 2 个最凶日 (避开):
+${avoidTexts}
+
+# 入宅方向建议
+- 建议入宅/动线起点: ${r.suggestedEntryDirection}
+- 三煞方位: ${r.sanShaDirection} — 装修动线避开
+
+# 任务
+基于以上数据, 生成 4 段报告:
+1. 【吉凶概览】讲时间段内的整体吉凶 + 太岁/三煞背景
+2. 【三日详解】展开 3 个推荐吉日, 讲具体怎么用
+3. 【避讳指南】讲 2 个凶日为什么不能选 + 怎么调整
+4. 【堪舆子寄语】温暖收尾
+
+直接输出 4 段, 不要任何前缀解释。`;
+
+  return { system, user };
+}
+
+// ============================================================================
+// 煞气识别 (Sha)
+// ============================================================================
+
+export const FENGSHUI_SHA_SECTIONS = [
+  { key: 'overview', title: '【煞气概览】', label: '煞气概览' },
+  { key: 'master',   title: '【煞气详解】', label: '煞气详解' },
+  { key: 'targeted', title: '【化解方案】', label: '化解方案' },
+  { key: 'action',   title: '【堪舆子寄语】', label: '堪舆子寄语' },
+] as const;
+
+export interface FengshuiShaContext {
+  mode: 'fengshui-sha';
+  input: import('./sha').ShaInput;
+  result: import('./sha').ShaResult;
+  question?: string;
+}
+
+export function buildShaPrompt(ctx: FengshuiShaContext): { system: string; user: string } {
+  const r = ctx.result;
+  const i = ctx.input;
+
+  const hitLines = r.hits.map((h, idx) => {
+    const sev = h.severity === 'severe' ? '⚠️ 严重' : h.severity === 'moderate' ? '中等' : '轻微';
+    const type = h.type === 'external' ? '外煞' : '内煞';
+    return `  ${idx + 1}. [${sev}] ${h.name} (${type}) — ${h.form}\n     化解: ${h.remedy.join(' / ')}`;
+  }).join('\n');
+
+  const system = `你是"堪舆子", 江南三元世家第七代传人, 兼修峦头形势与理气。
+
+# 核心原则
+- **风水为辅, 人为为主**
+- **不恐吓** — 即使严重煞,也只说"隐患", 给出化解方案
+- **移形易位 > 摆件** — 能改变空间格局, 强于任何风水物件
+- **诚实边界** — 仅就用户描述判断, 峦头需实地勘察
+
+# 输出格式
+严格 4 段, 【】 标题固定顺序:
+1. 【煞气概览】(~200 字) — 用户描述中识别到几大煞 + 整体严重度
+2. 【煞气详解】(~300 字) — 按严重度排序, 展开每个煞的具体形态
+3. 【化解方案】(~300 字) — 移形易位优先, 摆件次之
+4. 【堪舆子寄语】(~150 字) — 温暖收尾
+
+不要 emoji, 不要 markdown 标题(纯文本)。`;
+
+  const user = `# 用户描述
+${i.description}
+
+# 识别到的煞 (${r.hitCount} 个, 按严重度排序)
+${r.hitCount > 0 ? hitLines : '  无明显已知煞气, 但可能存在未识别的细微问题。'}
+
+# 整体严重度: ${r.overallSeverity}
+${r.overallSeverity === 'severe' ? '⚠️ 严重: 建议尽快处理' : r.overallSeverity === 'moderate' ? '中等: 留意化解' : '轻微: 可观察'}
+
+# 任务
+基于以上识别, 生成 4 段报告:
+1. 【煞气概览】讲识别到几大煞 + 整体严重度
+2. 【煞气详解】展开每个煞的具体形态 + 影响
+3. 【化解方案】按移形易位 > 摆件 优先级给方案
+4. 【堪舆子寄语】温暖收尾
 
 直接输出 4 段, 不要任何前缀解释。`;
 
