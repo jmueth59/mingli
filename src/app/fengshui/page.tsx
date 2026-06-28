@@ -1,16 +1,18 @@
 "use client";
 
-// 风水板块入口 — 八宅命卦 + 阳宅飞星 + 择日 + 煞气识别 4 模式
-// 复用 fengshui-client.tsx (八宅) + house-client.tsx (阳宅) + date-client.tsx (择日) + sha-client.tsx (煞气)
+// 风水板块入口 — 八宅命卦 + 阳宅飞星 + 择日 + 煞气识别 + 八字配合风水 5 模式
+// 复用 fengshui-client.tsx (八宅) + house-client.tsx (阳宅) + date-client.tsx (择日)
+//     + sha-client.tsx (煞气) + bazi-client.tsx (八字配合风水)
 
 import { useState } from "react";
 import { FengshuiClient } from "./fengshui-client";
 import { HouseClient } from "./house-client";
 import { DateClient } from "./date-client";
 import { ShaClient } from "./sha-client";
+import { BaziFengshuiClient } from "./bazi-client";
 import { useLang } from "@/lib/i18n";
 
-type Mode = "bazhai" | "house" | "date" | "sha";
+type Mode = "bazhai" | "house" | "date" | "sha" | "bazi";
 
 export default function FengshuiPage() {
   const lang = useLang();
@@ -26,8 +28,8 @@ export default function FengshuiPage() {
         </h1>
         <p className="text-muted-foreground text-sm">
           {lang === "en"
-            ? "Bazhai · Flying Star · Date Selection · Sha Qi. Based on Bazhai Mirror + Flying Star + Date Selection + traditional form theory."
-            : "八宅命卦 + 玄空飞星 + 择日 + 煞气识别。基于《八宅明镜》+《沈氏玄空学》+《协纪辨方书》+ 峦头形势 + AI 堪舆解读。"}
+            ? "Bazhai · Flying Star · Date Selection · Sha Qi · Bazi+Fengshui. 5 modes, based on Bazhai Mirror + Flying Star + Date Selection + form theory + Bazi use-god mapping."
+            : "八宅命卦 + 玄空飞星 + 择日 + 煞气识别 + 八字配合风水。5 模式, 基于《八宅明镜》+《沈氏玄空学》+《协纪辨方书》+ 峦头形势 + 用神五行映射 + AI 堪舆解读。"}
         </p>
         <p className="text-xs text-brand mt-2">
           📍 {lang === "en" ? "Current: 九运 (2024-2043) · 当旺 9(离火)" : "当前: 九运 (2024-2043) · 当旺 9(离火)"}
@@ -76,10 +78,20 @@ export default function FengshuiPage() {
         >
           {lang === "en" ? "④ Sha Qi" : "④ 煞气识别"}
         </button>
+        <button
+          onClick={() => setMode("bazi")}
+          className={`px-3 py-2 text-xs sm:text-sm font-medium transition-colors border-b-2 whitespace-nowrap ${
+            mode === "bazi"
+              ? "border-brand text-brand"
+              : "border-transparent text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {lang === "en" ? "⑤ Bazi + Fengshui" : "⑤ 八字配合风水"}
+        </button>
       </div>
 
       {/* Tab 内容 */}
-      {mode === "bazhai" ? <FengshuiClient /> : mode === "house" ? <HouseClient /> : mode === "date" ? <DateClient /> : <ShaClient />}
+      {mode === "bazhai" ? <FengshuiClient /> : mode === "house" ? <HouseClient /> : mode === "date" ? <DateClient /> : mode === "sha" ? <ShaClient /> : <BaziFengshuiClient />}
 
       <div className="text-center text-xs text-muted-foreground/60 py-6">
         {lang === "en"

@@ -2,7 +2,7 @@
 // 多场景通用: 周易 / 灵签 / 紫微 / 八字 / 起名
 
 import { buildRedPrompt, type RedContext } from '@/lib/yinyuan/red-prompts';
-import { buildBazhaiPrompt, buildHousePrompt, buildDatePrompt, buildShaPrompt, type FengshuiBazhaiContext, type FengshuiHouseContext, type FengshuiDateContext, type FengshuiShaContext } from '@/lib/fengshui/prompts';
+import { buildBazhaiPrompt, buildHousePrompt, buildDatePrompt, buildShaPrompt, buildBaziFengshuiPrompt, type FengshuiBazhaiContext, type FengshuiHouseContext, type FengshuiDateContext, type FengshuiShaContext, type FengshuiBaziContext } from '@/lib/fengshui/prompts';
 
 export interface HexagramContext {
   mode: 'hexagram';
@@ -71,7 +71,8 @@ export type InterpretContext =
   | FengshuiBazhaiContext
   | FengshuiHouseContext
   | FengshuiDateContext
-  | FengshuiShaContext;
+  | FengshuiShaContext
+  | FengshuiBaziContext;
 
 const HEXAGRAM_SYSTEM = `你是问卦 mingli 的命理解读师,基于倪海厦《天纪》体系为用户解读周易六爻。
 
@@ -305,6 +306,10 @@ export function buildInterpretPrompt(ctx: InterpretContext): { system: string; u
   if (ctx.mode === 'fengshui-sha') {
     // 煞气识别 prompt 在独立文件 (lib/fengshui/prompts.ts)
     return buildShaPrompt(ctx);
+  }
+  if (ctx.mode === 'fengshui-bazi') {
+    // 八字配合风水 prompt 在独立文件 (lib/fengshui/prompts.ts)
+    return buildBaziFengshuiPrompt(ctx);
   }
   return { system: '', user: '' };
 }

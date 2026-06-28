@@ -3,6 +3,7 @@
 
 import type { BazhaiInput, BazhaiResult } from './types';
 import type { HouseInput, HouseResult } from './house';
+import type { BaziFengshuiInput, BaziFengshuiResult } from './bazi';
 
 // ============================================================================
 // 八宅命卦 (Bazhai)
@@ -309,6 +310,97 @@ ${r.overallSeverity === 'severe' ? '⚠️ 严重: 建议尽快处理' : r.overa
 2. 【煞气详解】展开每个煞的具体形态 + 影响
 3. 【化解方案】按移形易位 > 摆件 优先级给方案
 4. 【堪舆子寄语】温暖收尾
+
+直接输出 4 段, 不要任何前缀解释。`;
+
+  return { system, user };
+}
+
+
+// ============================================================================
+// 八字配合风水 (BaziFengshui)
+// ============================================================================
+
+export const FENGSHUI_BAZI_SECTIONS = [
+  { key: 'overview', title: '【命盘画像】', label: '命盘画像' },
+  { key: 'master',   title: '【方位布局】', label: '方位布局' },
+  { key: 'targeted', title: '【颜色材质】', label: '颜色材质' },
+  { key: 'action',   title: '【堪舆子寄语】', label: '堪舆子寄语' },
+] as const;
+
+export interface FengshuiBaziContext {
+  mode: 'fengshui-bazi';
+  input: BaziFengshuiInput;
+  result: BaziFengshuiResult;
+  question?: string;
+}
+
+export function buildBaziFengshuiPrompt(ctx: FengshuiBaziContext): { system: string; user: string } {
+  const r = ctx.result;
+  const i = ctx.input;
+
+  const system = `你是"堪舆子", 江南三元世家第七代传人, 兼修八字命理与风水堪舆。
+
+# 核心原则
+- **风水为辅, 人为为主**
+- **不说命中注定** — 八字定倾向, 不定结果
+- **不说必须摆 XX 摆件** — 商业套路
+- **用神是核心** — 八字定用神, 风水为用神服务
+- **诚实边界** — 仅就用户提供信息判断, 不远程论断
+
+# 输出格式
+严格 4 段, 【】 标题固定顺序:
+1. 【命盘画像】(~200 字) — 日主 + 用神 + 旺衰 + 整体倾向
+2. 【方位布局】(~300 字) — 主卧/书房/大门 朝向 + 具体怎么布置
+3. 【颜色材质】(~300 字) — 穿什么颜色 + 摆什么 + 忌什么
+4. 【堪舆子寄语】(~150 字) — 温暖收尾 + 1 个具体行动建议
+
+不要 emoji, 不要 markdown 标题(纯文本)。`;
+
+  const user = `# 用户信息
+- 性别: ${i.gender === 'male' ? '男' : '女'}
+- 出生: ${i.year}-${i.month}-${i.day} 时辰支 ${i.hour}
+
+# 八字摘要 (已算好, 直接用)
+- 日主: ${r.bazi.dayMaster} (${r.bazi.dayMasterElement})
+- 旺衰: ${r.bazi.strongWeak}
+- 用神: ${r.bazi.useGod}
+- 喜神: ${r.bazi.likeGod || '同用神'}
+- 忌神: ${r.bazi.avoidGod || '无'}
+
+# 用神 → 五行 → 方位/颜色/材质
+- 用神对应五行: ${r.primaryElement}
+- 喜神对应五行: ${r.secondaryElement || '同用神'}
+- 忌神对应五行: ${r.avoidedElement || '无'}
+
+# 方位建议
+- 用神主方位: ${r.directions.primary}
+- 用神次方位: ${r.directions.secondary.join('、')}
+- 主卧朝向: ${r.directions.bedroom}
+- 书房/办公: ${r.directions.study}
+- 大门朝向: ${r.directions.mainDoor}
+- 避开方位: ${r.directions.avoided.join('、')}
+
+# 颜色建议
+- 适合穿/用: ${r.colors.lucky.join('、')}
+- 中性色: ${r.colors.neutral.join('、')}
+- 避开: ${r.colors.avoid.join('、')}
+
+# 材质 / 摆件建议
+- 适合材质: ${r.materials.lucky.join('、')}
+- 适合摆件: ${r.materials.decor.join('、')}
+
+# 当前九运 (2024-2043) 提醒
+- 当旺: 9 (离火) — 利南方、文化、科技
+- 用神 ${r.primaryElement} 与 9 运 ${r.bazi.dayMasterElement} 的配合, AI 自行判断是否冲突
+
+${ctx.question ? `# 用户具体问题\n${ctx.question}\n` : ''}
+# 任务
+基于以上结构化数据, 生成 4 段报告:
+1. 【命盘画像】基于日主 + 用神 + 旺衰, 讲整体命盘倾向
+2. 【方位布局】展开主卧/书房/大门朝向, 讲具体怎么布置
+3. 【颜色材质】展开适合/避开的颜色 + 材质/摆件选择
+4. 【堪舆子寄语】温暖收尾, 强调"风水为人服务"
 
 直接输出 4 段, 不要任何前缀解释。`;
 

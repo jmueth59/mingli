@@ -806,3 +806,81 @@ ${remedyLines}
     yield part;
   }
 }
+
+
+// ============================================================================
+// 八字配合风水 mock — 用神 → 方位/颜色/材质 4 段报告
+// ============================================================================
+
+export async function* mockFengshuiBaziStream(
+  ctx: import('@/lib/fengshui/prompts').FengshuiBaziContext
+): AsyncGenerator<string, void, void> {
+  const r = ctx.result;
+  // const _i = ctx.input; // (not used in bazi mock body)
+
+  const overview = `【命盘画像】
+你是 ${r.bazi.dayMaster} (${r.bazi.dayMasterElement}) 日主, 整体旺衰 ${r.bazi.strongWeak}。你的用神是 ${r.bazi.useGod} (对应五行: ${r.primaryElement}), 这是你命中"最需要"的五行 — 无论选房、穿衣、摆件,都围绕这个用神来。
+
+${r.bazi.likeGod ? `喜神 ${r.bazi.likeGod} (对应五行: ${r.secondaryElement || '同用神'}) 是次要辅助。` : ''}
+${r.bazi.avoidGod ? `忌神 ${r.bazi.avoidGod} (对应五行: ${r.avoidedElement || '无'}) 是要避开的 — 方位/颜色/材质都不能碰。` : ''}
+
+用神对海外华人最实用 — 买房看朝向, 装修看颜色, 选摆件看材质, 都是同一个核心: 让你的"用神五行"在家中处于"得力"位置。
+
+`;
+
+  const master = `【方位布局】
+按你的用神 (${r.primaryElement}), 家中最佳方位布局:
+
+🏠 **主卧朝向**: ${r.directions.bedroom} 方 (用神主方位)
+- 床头的墙应朝着 ${r.directions.bedroom} 方 (即床头朝 ${r.directions.bedroom} 方睡)
+- 卧室窗户应在 ${r.directions.bedroom} 方 (自然光从用神方进入)
+- 不宜把主卧安排在 ${r.directions.avoided.join('、')} 方 (忌神方位, 伤身)
+
+📚 **书房/办公**: ${r.directions.study} 方 (用神主方位, 利事业)
+- 书桌摆放: 面向 ${r.directions.study} 方 (工作时"背靠实墙, 面朝用神")
+- 书架在 ${r.directions.bedroom} 方墙面 (背后有靠, 前方开阔)
+
+🚪 **大门朝向**: ${r.directions.mainDoor} 方 (喜神方, 利纳气)
+- 如果大门朝向已定无法改, 在 ${r.directions.mainDoor} 方的玄关/门口位置放置: 鞋柜、衣帽镜、绿植等"进门第一眼"元素
+- 这个方位的气口最旺, 放你最重要的东西 (财位/办公桌的延伸)
+
+次方位 ${r.directions.secondary.join('、')} 也可用 — 比如厨房/餐厅放次方位。
+
+`;
+
+  const targeted = `【颜色材质】
+按用神 (${r.primaryElement}), 你的吉祥颜色 + 材质:
+
+🎨 **适合穿/用**:
+- 颜色: ${r.colors.lucky.join('、')}
+- 中性色: ${r.colors.neutral.join('、')} (不会出错)
+- 材质: ${r.materials.lucky.join('、')}
+- 适合摆件: ${r.materials.decor.join('、')}
+
+${r.colors.avoid.length > 0 ? `🚫 **避开**: ${r.colors.avoid.join('、')} (忌神对应色, 用了伤身)` : ''}
+
+具体场景:
+- **衣服**: 每天穿 ${r.colors.lucky[0]} 或 ${r.colors.lucky[1]} (避开 ${r.colors.avoid[0] || '黑灰'})
+- **家居**: 沙发/床品选 ${r.colors.lucky[0]}, 窗帘/地毯选中性色
+- **摆件**: 在 ${r.directions.bedroom} 方 (用神主方位) 放 ${r.materials.decor[0]} 或 ${r.materials.lucky[0]} 制品
+- **避免**: 家里不要大面积用 ${r.colors.avoid[0] || '忌色'}, 尤其不要放在 ${r.directions.avoided[0]} 方 (忌神方位)
+
+`;
+
+  const action = `【堪舆子寄语】
+风水为辅, 人为为主。《宅经》云:"地善则苗茂, 宅吉则人荣"。地善与宅吉, 终究要人去耕去住, 才有苗茂人荣。
+
+你的八字用神是 ${r.primaryElement}, 这是你的"生命密码" — 不是宿命, 是倾向。围绕 ${r.primaryElement} 的方位/颜色/材质去安排生活, 是在"顺势" — 顺势比逆势容易, 但 99% 取决于你每天做什么、跟谁在一起。
+
+具体建议:这周在家拿指南针, 测一下主卧窗户/床头方位。如果跟用神 (${r.directions.bedroom} 方) 对得上, 安心住; 如果不对, 把床头方向调整到 ${r.directions.bedroom} 方 (床架子不动, 枕头方向调整即可) — 这是成本最低的调整。
+
+该顺的势, 已经在路上。
+
+`;
+
+  const _full = overview + master + targeted + action;
+  for (const part of [overview, master, targeted, action]) {
+    await new Promise((r) => setTimeout(r, 250));
+    yield part;
+  }
+}
