@@ -16,6 +16,9 @@ export async function POST(req: Request) {
     if (hour < 0 || hour > 11) {
       return NextResponse.json({ error: "hour 必须是 0-11 的时辰支" }, { status: 400 });
     }
+    if (year < 1900 || year > 2100) {
+      return NextResponse.json({ error: "year 必须在 1900-2100 之间" }, { status: 400 });
+    }
 
     const birth: BirthInfo = {
       year: Number(year),

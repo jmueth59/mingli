@@ -13,6 +13,12 @@ export async function POST(req: NextRequest) {
     if (!year || !month || !day || hour === undefined) {
       return Response.json({ error: '请填写完整出生时间' }, { status: 400 });
     }
+    if (hour < 0 || hour > 11) {
+      return Response.json({ error: 'hour 必须是 0-11 的时辰支' }, { status: 400 });
+    }
+    if (year < 1900 || year > 2100) {
+      return Response.json({ error: 'year 必须在 1900-2100 之间' }, { status: 400 });
+    }
 
     const bazi = calcBazi(Number(year), Number(month), Number(day), Number(hour), Number(minute));
 
