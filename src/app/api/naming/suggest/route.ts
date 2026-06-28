@@ -9,9 +9,31 @@ import { getUserBySession } from '@/lib/auth';
 import { saveReading } from '@/lib/readings';
 
 export async function POST(req: NextRequest) {
+  // 单独解析 body: parse 失败 → 400, 业务错误 → 400/500
+  let raw: unknown;
   try {
-    const body = await req.json();
-    const { surname, year, month, day, hour, question = '' } = body;
+    raw = await req.json();
+  } catch {
+    return Response.json({ error: 'Invalid JSON' }, { status: 400 });
+  }
+
+  try {
+    // body shape 在此固定 (上游 parse 成功), 用 any 简化下游 narrow
+    const body = raw as {
+      surname?: string;
+      year?: number | string;
+      month?: number | string;
+      day?: number | string;
+      hour?: number | string;
+      question?: string;
+    };
+    const surname = String(body.surname ?? '');
+    const year = Number(body.year);
+    const month = Number(body.month);
+    const day = Number(body.day);
+    const hour = Number(body.hour);
+    const question = String(body.question ?? '');
+
     if (!surname || surname.length > 4) {
       return Response.json({ error: '姓氏不能为空或超过 4 字' }, { status: 400 });
     }

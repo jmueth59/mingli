@@ -8,8 +8,17 @@ import { saveReading } from "@/lib/readings";
 const TRIGRAM_NAMES = ["坤", "震", "坎", "艮", "巽", "离", "兑", "乾"];
 
 export async function POST(req: Request) {
+  // 单独解析 body: parse 失败 → 400, 业务错误 → 400/500
+  let raw: unknown;
   try {
-    const { question } = await req.json();
+    raw = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  try {
+    const body = raw as { question?: unknown };
+    const { question } = body;
     if (!question || typeof question !== "string" || !question.trim()) {
       return NextResponse.json({ error: "问题不能为空" }, { status: 400 });
     }

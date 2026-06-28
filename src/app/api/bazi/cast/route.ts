@@ -6,9 +6,32 @@ import { getUserBySession } from '@/lib/auth';
 import { saveReading } from '@/lib/readings';
 
 export async function POST(req: NextRequest) {
+  // 单独解析 body: parse 失败 → 400, 业务错误 → 400/500
+  let raw: unknown;
   try {
-    const body = await req.json();
-    const { year, month, day, hour, minute = 0, question = '', gender = 'male' } = body;
+    raw = await req.json();
+  } catch {
+    return Response.json({ error: 'Invalid JSON' }, { status: 400 });
+  }
+
+  try {
+    // body shape 在此固定 (上游 parse 成功), 用 any 简化下游 narrow
+    const body = raw as {
+      year?: number | string;
+      month?: number | string;
+      day?: number | string;
+      hour?: number | string;
+      minute?: number | string;
+      question?: string;
+      gender?: 'male' | 'female';
+    };
+    const year = Number(body.year);
+    const month = Number(body.month);
+    const day = Number(body.day);
+    const hour = Number(body.hour);
+    const minute = Number(body.minute ?? 0);
+    const question = String(body.question ?? '');
+    const gender = (body.gender ?? 'male') as 'male' | 'female';
 
     if (!year || !month || !day || hour === undefined) {
       return Response.json({ error: '请填写完整出生时间' }, { status: 400 });

@@ -87,7 +87,7 @@ const PAGES: Record<string, PageSEO> = {
     path: "/yinyuan",
   },
   fengshui: {
-    title: "八宅命卦 · 家居风水 AI 解读 · 问卦 mingli",
+    title: "八宅命卦 · 家居风水 AI 解读",
     description: "你的命卦 + 宜居方位 + 四吉四凶方。基于传统八宅明镜(江南三元世家传承)+ AI 堪舆子解读。当前九运(2024-2043)· 当旺 9(离火)。海外华人远程可做的家居风水工具。",
     keywords: ["八宅命卦", "家居风水", "堪舆", "风水", "生气位", "延年位", "绝命位", "Bazhai", "Feng Shui", "Ming Gua", "Chinese fengshui", "home orientation", "East Four Life", "West Four Life"],
     path: "/fengshui",
@@ -102,7 +102,8 @@ export function pageMetadata(key: keyof typeof PAGES): Metadata {
   const ogImage = p.image || (p.path === "/" ? "/og-image.svg" : `/og-${p.path.replace(/^\//, "")}.svg`);
 
   return {
-    title: fullTitle,
+    // 用 absolute 跳过 layout template (避免重复 SITE_NAME)
+    title: { absolute: fullTitle },
     description: p.description,
     keywords: [...(p.keywords || []), ...DEFAULT_KEYWORDS],
     alternates: { canonical: url },

@@ -3,30 +3,42 @@ import { generateChart } from "@/lib/ziwei/algorithm";
 import type { BirthInfo } from "@/lib/ziwei/types";
 
 export async function POST(req: Request) {
+  // 单独解析 body: parse 失败 → 400, 业务错误 → 400/500
+  let raw: unknown;
   try {
-    const body = await req.json();
-    const { year, month, day, hour, gender, longitude } = body;
+    raw = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
 
-    if (!year || !month || !day || hour === undefined || !gender) {
+  try {
+    const body = raw as { year?: number | string; month?: number | string; day?: number | string; hour?: number | string; gender?: 'male' | 'female'; longitude?: number | string };
+    const yearNum = Number(body.year);
+    const monthNum = Number(body.month);
+    const dayNum = Number(body.day);
+    const hourNum = Number(body.hour);
+    const gender = body.gender;
+
+    if (!Number.isFinite(yearNum) || !Number.isFinite(monthNum) || !Number.isFinite(dayNum) || hourNum === undefined || !gender) {
       return NextResponse.json({ error: "缺少必填字段 (year/month/day/hour/gender)" }, { status: 400 });
     }
     if (gender !== "male" && gender !== "female") {
       return NextResponse.json({ error: "gender 必须是 male 或 female" }, { status: 400 });
     }
-    if (hour < 0 || hour > 11) {
-      return NextResponse.json({ error: "hour 必须是 0-11 的时辰支" }, { status: 400 });
-    }
-    if (year < 1900 || year > 2100) {
+    if (!Number.isFinite(yearNum) || yearNum < 1900 || yearNum > 2100) {
       return NextResponse.json({ error: "year 必须在 1900-2100 之间" }, { status: 400 });
+    }
+    if (!Number.isFinite(hourNum) || hourNum < 0 || hourNum > 11) {
+      return NextResponse.json({ error: "hour 必须是 0-11 的时辰支" }, { status: 400 });
     }
 
     const birth: BirthInfo = {
-      year: Number(year),
-      month: Number(month),
-      day: Number(day),
-      hour: Number(hour),
+      year: yearNum,
+      month: monthNum,
+      day: dayNum,
+      hour: hourNum,
       gender,
-      longitude: longitude ? Number(longitude) : undefined,
+      longitude: body.longitude ? Number(body.longitude) : undefined,
     };
 
     const chart = generateChart(birth);
