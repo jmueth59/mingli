@@ -57,16 +57,17 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "500kb" },
   },
   // P0 #2 — 全局安全 headers (CSP/HSTS/X-Frame-Options/...)
+  // ⚠️ 顺序敏感: /prototypes/* 必须在前, 否则 /:path* 会先匹配覆盖
   async headers() {
     const isProd = process.env.NODE_ENV === "production";
     return [
       {
-        source: "/:path*",
-        headers: securityHeaders(isProd),
-      },
-      {
         source: "/prototypes/:path*",
         headers: securityHeaders(isProd, "'self'"),
+      },
+      {
+        source: "/:path*",
+        headers: securityHeaders(isProd),
       },
     ];
   },
