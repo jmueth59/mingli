@@ -4,6 +4,69 @@
 
 import { NextRequest, NextResponse } from "next/server";
 
+// === P1 #8 — 按 email 限流 (防 spam 同 email 暴力) ===
+// 5 次/小时/email (单独于 IP 限制)
+const EMAIL_OTP_LIMIT = 5;
+const EMAIL_OTP_WINDOW = 60 * 60 * 1000;
+
+const emailBuckets = new Map<string, { count: number; resetAt: number }>();
+
+
+// === P1 #9 — 验证码防爆破 (5 次错误锁定 1 小时/email) ===
+const VERIFY_FAIL_LIMIT = 5;
+const VERIFY_FAIL_WINDOW = 60 * 60 * 1000;
+const VERIFY_LOCK_DURATION = 60 * 60 * 1000; // 锁定 1 小时
+
+const verifyFailCount = new Map<string, { count: number; resetAt: number; lockedUntil?: number }>();
+
+export function checkVerifyLockout(email: string): { locked: boolean; retryAfter: number } {
+  const now = Date.now();
+  const key = `verify_fail:${email.toLowerCase()}`;
+  const bucket = verifyFailCount.get(key);
+  if (!bucket) return { locked: false, retryAfter: 0 };
+  if (bucket.lockedUntil && bucket.lockedUntil > now) {
+    return { locked: true, retryAfter: Math.ceil((bucket.lockedUntil - now) / 1000) };
+  }
+  if (bucket.lockedUntil && bucket.lockedUntil <= now) {
+    verifyFailCount.delete(key); // 解锁
+    return { locked: false, retryAfter: 0 };
+  }
+  return { locked: false, retryAfter: 0 };
+}
+
+export function recordVerifyFailure(email: string): void {
+  const now = Date.now();
+  const key = `verify_fail:${email.toLowerCase()}`;
+  const bucket = verifyFailCount.get(key);
+  if (!bucket || bucket.resetAt < now) {
+    verifyFailCount.set(key, { count: 1, resetAt: now + VERIFY_FAIL_WINDOW });
+    return;
+  }
+  bucket.count += 1;
+  if (bucket.count >= VERIFY_FAIL_LIMIT) {
+    bucket.lockedUntil = now + VERIFY_LOCK_DURATION;
+  }
+}
+
+export function clearVerifyFailures(email: string): void {
+  verifyFailCount.delete(`verify_fail:${email.toLowerCase()}`);
+}
+export function rateLimitEmailOtp(email: string): { ok: boolean; retryAfter: number } {
+  const now = Date.now();
+  const key = `email_otp:${email.toLowerCase()}`;
+  const bucket = emailBuckets.get(key);
+  if (!bucket || bucket.resetAt < now) {
+    emailBuckets.set(key, { count: 1, resetAt: now + EMAIL_OTP_WINDOW });
+    return { ok: true, retryAfter: 0 };
+  }
+  if (bucket.count >= EMAIL_OTP_LIMIT) {
+    return { ok: false, retryAfter: Math.ceil((bucket.resetAt - now) / 1000) };
+  }
+  bucket.count += 1;
+  return { ok: true, retryAfter: 0 };
+}
+
+
 // === Rate Limit 配置 ===
 const RATE_LIMITS: { pattern: RegExp; max: number; windowMs: number; key: "ip" | "body-ip" }[] = [
   // OTP 申请: 5 次/小时/IP (防垃圾邮件)

@@ -2,6 +2,7 @@
 import { NextRequest } from 'next/server';
 import { verifyEmailOtp } from '@/lib/auth';
 import { cookies } from 'next/headers';
+import { checkVerifyLockout, recordVerifyFailure, clearVerifyFailures } from '@/middleware';
 
 export async function POST(req: NextRequest) {
   let body: { email?: string; code?: string };
@@ -9,10 +10,21 @@ export async function POST(req: NextRequest) {
   const email = (body.email || '').trim().toLowerCase();
   const code = (body.code || '').trim();
 
+  // P1 #9 — 防验证码爆破
+  const lock = checkVerifyLockout(email);
+  if (lock.locked) {
+    return new Response(
+      JSON.stringify({ error: '该邮箱验证失败次数过多, 已暂时锁定', retryAfter: lock.retryAfter }),
+      { status: 429, headers: { 'content-type': 'application/json', 'retry-after': String(lock.retryAfter) } }
+    );
+  }
+
   const result = await verifyEmailOtp(email, code);
   if (!result.ok || !result.sessionId) {
+    recordVerifyFailure(email);  // P1 #9: 记录失败
     return jsonError(result.error || '登录失败', 400);
   }
+  clearVerifyFailures(email);  // P1 #9: 成功清零
 
   // 写 cookie
   const cookieStore = await cookies();
