@@ -7,6 +7,61 @@ const nextConfig: NextConfig = {
   //   生产 build 不生效,部署到 Vercel 后这个字段被忽略
   //   如果用户从局域网 / 隧道 (ngrok / cloudflared) 访问 dev,把对应 host 也加进来
   allowedDevOrigins: ["127.0.0.1"],
+  // API body size limit — 防 DoS / 滥用 (1MB 默认太大, 500kb 够用)
+  experimental: {
+    serverActions: { bodySizeLimit: "500kb" },
+  },
+  // P0 #2 — 全局安全 headers (CSP/HSTS/X-Frame-Options/...)
+  async headers() {
+    const isProd = process.env.NODE_ENV === "production";
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // 防 clickjacking — 不允许任何 iframe 嵌入
+          { key: "X-Frame-Options", value: "DENY" },
+          // 防 MIME sniffing
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          // Referrer 严格
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // 权限策略 — 关掉危险 API
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+          },
+          // HSTS — HTTPS 强制 (生产才开, dev 会破坏 HMR)
+          ...(isProd
+            ? [
+                {
+                  key: "Strict-Transport-Security",
+                  value: "max-age=31536000; includeSubDomains; preload",
+                },
+              ]
+            : []),
+          // CSP — 内容安全策略 (允许 inline style 给 Tailwind, self scripts)
+          {
+            key: "Content-Security-Policy",
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+              // 引导页 bagua 动画需要 blob: workers
+              "worker-src 'self' blob:",
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' data: blob: https:",
+              // 引导页 iframe 加载 prototypes
+              "frame-src 'self'",
+              "font-src 'self' data:",
+              // MiniMax / Resend / Turso
+              "connect-src 'self' https://api.minimaxi.chat https://api.resend.com",
+              "form-action 'self'",
+              "base-uri 'self'",
+              "frame-ancestors 'none'",
+            ].join("; "),
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

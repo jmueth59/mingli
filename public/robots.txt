@@ -1,0 +1,23 @@
+# mingli.dev robots.txt — 反爬 + 引导搜索引擎
+User-agent: *
+Disallow: /api/
+Disallow: /my
+Disallow: /admin
+Disallow: /_next/
+Disallow: /payment/
+Disallow: /intro
+
+Allow: /
+Allow: /home
+Allow: /hexagram
+Allow: /qian
+Allow: /ziwei
+Allow: /bazi
+Allow: /naming
+Allow: /yinyuan
+Allow: /fengshui
+Allow: /huangli
+Allow: /dream
+Allow: /daily
+
+Sitemap: https://mingli.dev/sitemap.xml

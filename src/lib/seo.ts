@@ -92,6 +92,18 @@ const PAGES: Record<string, PageSEO> = {
     keywords: ["红线测算", "姻缘", "正缘", "桃花", "八字合婚", "生肖配对", "红线", "月老", "脱单", "测算姻缘", "destined match", "red line reading", "Chinese astrology love"],
     path: "/yinyuan",
   },
+  privacy: {
+    title: "隐私政策 · 问卦 mingli",
+    description: "问卦 mingli 隐私政策 — 数据收集、使用、存储、第三方共享、用户权利的完整说明。",
+    keywords: ["隐私政策", "privacy", "数据保护", "mingli", "问卦"],
+    path: "/privacy",
+  },
+  terms: {
+    title: "服务条款 · 问卦 mingli",
+    description: "问卦 mingli 服务条款 — 使用规则、免责申明、知识产权、争议解决的完整说明。",
+    keywords: ["服务条款", "terms", "tos", "mingli", "问卦"],
+    path: "/terms",
+  },
   fengshui: {
     title: "八宅命卦 · 家居风水 AI 解读",
     description: "你的命卦 + 宜居方位 + 四吉四凶方。基于传统八宅明镜(江南三元世家传承)+ AI 堪舆子解读。当前九运(2024-2043)· 当旺 9(离火)。海外华人远程可做的家居风水工具。",
