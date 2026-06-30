@@ -1,5 +1,50 @@
 import type { NextConfig } from "next";
 
+function securityHeaders(isProd: boolean, frameAncestors: "'none'" | "'self'" = "'none'") {
+  return [
+    // 防 clickjacking — 默认不允许 iframe 嵌入；引导页动画文件会单独覆盖为 SAMEORIGIN。
+    { key: "X-Frame-Options", value: frameAncestors === "'self'" ? "SAMEORIGIN" : "DENY" },
+    // 防 MIME sniffing
+    { key: "X-Content-Type-Options", value: "nosniff" },
+    // Referrer 严格
+    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    // 权限策略 — 关掉危险 API
+    {
+      key: "Permissions-Policy",
+      value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+    },
+    // HSTS — HTTPS 强制 (生产才开, dev 会破坏 HMR)
+    ...(isProd
+      ? [
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains; preload",
+          },
+        ]
+      : []),
+    // CSP — 内容安全策略 (允许 inline style/scripts 给引导动画与 Tailwind)
+    {
+      key: "Content-Security-Policy",
+      value: [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+        // 引导页 bagua 动画需要 blob: workers
+        "worker-src 'self' blob:",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: https:",
+        // 引导页 iframe 加载 prototypes
+        "frame-src 'self'",
+        "font-src 'self' data:",
+        // MiniMax / Resend / Turso
+        "connect-src 'self' https://api.minimaxi.chat https://api.resend.com",
+        "form-action 'self'",
+        "base-uri 'self'",
+        `frame-ancestors ${frameAncestors}`,
+      ].join("; "),
+    },
+  ];
+}
+
 const nextConfig: NextConfig = {
   // 关掉开发模式的浮窗(N 圆圈 + dev tools 按钮)
   devIndicators: false,
@@ -17,48 +62,11 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
-        headers: [
-          // 防 clickjacking — 不允许任何 iframe 嵌入
-          { key: "X-Frame-Options", value: "DENY" },
-          // 防 MIME sniffing
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          // Referrer 严格
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          // 权限策略 — 关掉危险 API
-          {
-            key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
-          },
-          // HSTS — HTTPS 强制 (生产才开, dev 会破坏 HMR)
-          ...(isProd
-            ? [
-                {
-                  key: "Strict-Transport-Security",
-                  value: "max-age=31536000; includeSubDomains; preload",
-                },
-              ]
-            : []),
-          // CSP — 内容安全策略 (允许 inline style 给 Tailwind, self scripts)
-          {
-            key: "Content-Security-Policy",
-            value: [
-              "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-              // 引导页 bagua 动画需要 blob: workers
-              "worker-src 'self' blob:",
-              "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https:",
-              // 引导页 iframe 加载 prototypes
-              "frame-src 'self'",
-              "font-src 'self' data:",
-              // MiniMax / Resend / Turso
-              "connect-src 'self' https://api.minimaxi.chat https://api.resend.com",
-              "form-action 'self'",
-              "base-uri 'self'",
-              "frame-ancestors 'none'",
-            ].join("; "),
-          },
-        ],
+        headers: securityHeaders(isProd),
+      },
+      {
+        source: "/prototypes/:path*",
+        headers: securityHeaders(isProd, "'self'"),
       },
     ];
   },
