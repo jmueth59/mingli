@@ -1,8 +1,59 @@
 # Hermes → Codex 交接 — 2026-07-01
 
 > **任务**: 上线 mingli (问卦 / wengua.ai / mingli.dev) 到 Vercel, 跑通基本功能, 验收安全
-> **当前状态**: 进展顺利, **Vercel 部署卡住** — 需要 Codex 接手诊断
-> **代码状态**: 30 commit 在 main, working tree clean, build/lint/tsc 全过
+> **当前状态**: Codex 已接手并完成 Vercel deploy 卡住 + iframe header 问题修复
+> **代码状态**: main 已同步到 GitHub, build/lint/tsc 全过
+
+---
+
+## 0. Codex 接手后的最终结论
+
+### 0.1 已解决的问题
+
+1. **Vercel deploy `UNKNOWN / 0ms` 根因**
+   - 不是 build 或 Next.js 编译问题。
+   - Vercel 返回的真实状态是 `BLOCKED`。
+   - 原因: Git author `chenchao@ChendeMacBook-Air.local` 不属于 Svenshop team, Vercel 拦截团队部署。
+   - 修复: 将交接提交及后续修复提交 author/committer 改为 Vercel 当前登录用户 `jmueth59 <jmueth59@gmail.com>` 后重新部署。
+
+2. **iframe 仍然被 DENY 根因**
+   - Next.js 16 `headers()` 多条规则命中同一路径、同一 header key 时, **后匹配规则覆盖前匹配规则**。
+   - 之前把 `/prototypes/:path*` 放在 `/:path*` 前面, 实际会被全局 `/:path*` 的 `DENY` 覆盖。
+   - 修复: `/:path*` 放前面, `/prototypes/:path*` 放最后, 让 prototypes 例外覆盖全局规则。
+
+3. **GitHub 远端落后 / ghost old main**
+   - `origin/main` 停在旧 Day 12/13 链路, 本地 main 已有后续 17 个提交。
+   - 已确认远端旧 3 个提交属于旧线, 本地链路包含后续风水、安全、引导页和部署修复。
+   - 修复: `git push --force-with-lease origin main` 将远端 main 同步到当前正确链路。
+
+4. **GitHub remote 泄露 PAT 风险**
+   - 原 remote URL 中含 GitHub PAT。
+   - 已改为干净 remote: `https://github.com/jmueth59/mingli.git`。
+   - 仍建议用户到 GitHub 立即 revoke 旧 PAT, 因为它出现在历史上下文中。
+
+### 0.2 当前线上验证
+
+- 当前可访问生产 alias: `https://mingli-murex.vercel.app`
+- 最新成功部署: `https://mingli-qpiw67rp7-svenshop.vercel.app`
+- `/prototypes/bagua-heart.html` 验证:
+  - `X-Frame-Options: SAMEORIGIN`
+  - `Content-Security-Policy: frame-ancestors 'self'`
+- `/` 验证:
+  - `X-Frame-Options: DENY`
+  - `Content-Security-Policy: frame-ancestors 'none'`
+- Playwright 验证:
+  - 首页 iframe 已加载
+  - iframe 内 canvas 存在
+  - 没有 console error
+- `npm run lint`: pass
+- `npm run build`: pass
+
+### 0.3 当前剩余事项
+
+1. 配置 `mingli.dev` / `www.mingli.dev` 到 Vercel。
+2. 如果之后继续用 GitHub 推送, 确保 `gh auth status` 当前账号具备 repo 写权限。
+3. 旧 GitHub PAT 需要 revoke。
+4. 之后可继续做完整 11 工具 smoke test、Sentry、支付正式化。
 
 ---
 
@@ -10,11 +61,13 @@
 
 mingli 是 Next.js 16 + React 19 + Turso (libSQL) + MiniMax AI 命理解读平台, **11 工具 + 5 风水 tab + 引导页**。海外华人 + 中英双语 + AI 解读。
 
-**当前 URL**: `https://mingli-8lecg26y9-svenshop.vercel.app` (Vercel CLI deploy, Ready 1m)
+**当前 URL**: `https://mingli-murex.vercel.app` (Vercel alias, Ready)
 **生产域名**: `mingli.dev` (Cloudflare 已买, DNS 没配)
 
-**核心 commit 链** (main, 30 个, clean):
+**核心 commit 链** (main, clean):
 ```
+d46ac7c fix(headers): keep prototypes iframe exception after global rule
+d8569a2 docs: HANDOVER-CODEX-2026-07-01 — 部署卡住 + iframe fix 待上线 (Codex 接手)
 b4eb375 fix(headers): /prototypes/* 路由 header 顺序修复 (iframe 例外)
 e5d2e51 fix(headers): 引导页 iframe 加载 prototypes (frame-ancestors self 例外)
 b3946be docs: DEPLOY.md — Vercel + 域名 + 验收完整指南
@@ -65,13 +118,13 @@ a134e39 Day 15: 风水板块 P5 — 八字配合风水 (5 tab 完整闭环)
 - `/prototypes/:path*` 加 header rule: `X-Frame-Options: SAMEORIGIN` + `frame-ancestors 'self'`
 
 **修法 2 (我做的, commit b4eb375)**:
-- next.config.ts 顺序问题: `/:path*` 在前会覆盖 `/prototypes/:path*`
-- 把 `/prototypes/*` 提到前面
-- 顺序敏感, 这是 Next.js headers() 规则
+- next.config.ts 顺序问题: `/prototypes/:path*` 在前会被后面的 `/:path*` 覆盖
+- 这个结论后来被 Codex 复查 Next.js 16 文档后纠正
+- 正确做法见 `d46ac7c`: `/:path*` 在前, `/prototypes/:path*` 在后
 
 ---
 
-## 4. 当前卡住的问题 (你接手)
+## 4. 当前卡住的问题 (已由 Codex 处理)
 
 ### 4.1 Vercel 部署卡 UNKNOWN
 
@@ -84,24 +137,24 @@ a134e39 Day 15: 风水板块 P5 — 八字配合风水 (5 tab 完整闭环)
 - ❌ `vercel deploy --prod --yes` (前 4 次都卡)
 - ❌ 用户删 Vercel project + 重新 import (Vercel CLI link)
 - ❌ 新 project + 重新 deploy (1 次 ready `mingli-8lecg26y9`, 后续卡)
+- ✅ Codex 用 `vercel deploy --prod --yes --scope svenshop --debug` 看到真实 blocker: `TEAM_ACCESS_REQUIRED`
+- ✅ 修正 Git author/committer 后部署恢复
 
 **目前 Ready**:
-- `https://mingli-8lecg26y9-svenshop.vercel.app` (e5d2e51, 旧 fix)
-- `https://mingli-svenshop.vercel.app` (alias)
 - `https://mingli-murex.vercel.app` (alias)
+- `https://mingli-qpiw67rp7-svenshop.vercel.app` (d46ac7c, header fix 已上线)
 
-### 4.2 iframe fix 仍未上线
+### 4.2 iframe fix 已上线验收
 
-- `b4eb375` (顺序 fix) 还没部署成功
-- 当前 ready URL (e5d2e51) 的 `/prototypes/*` 仍返 DENY
-- 用户浏览器看到 iframe 破损 (虽然 fix 已 commit)
+- 已上线。
+- `/prototypes/bagua-heart.html` 返回 `SAMEORIGIN` + `frame-ancestors 'self'`。
+- 首页 iframe 已用 Playwright 验证加载成功。
 
 ### 4.3 Svenshop team SSO 302
 
-- 任何 URL curl 都返 302 → `vercel.com/sso-api`
-- 用户浏览器登录态可以看
-- SSO 是 team level, 在 Svenshop team → Security & Privacy
-- ⚠️ **当前未确认是否真启用了 SAML SSO** (用户 + 我都没找到明确开关)
+- `vercel teams sso --scope svenshop` 未发现可见 SAML 配置。
+- 直接 deployment URL 仍可能 302 到 Vercel SSO。
+- public alias `https://mingli-murex.vercel.app` 可公开访问并通过 curl/Playwright 验证。
 
 ### 4.4 DNS 问题
 
@@ -112,15 +165,16 @@ a134e39 Day 15: 风水板块 P5 — 八字配合风水 (5 tab 完整闭环)
 
 ### 4.5 GitHub reset 问题
 
-- 每次 `git push` 之后, Vercel 立即把 origin/main reset 到 `f165a6f` (旧 ghost commit)
-- `git push --force` 仍被 reset
-- 真正根因未明 (Vercel GitHub integration / 旧 fork sync / hook)
+- Codex 接手时 `origin/main` 仍停在旧 `f165a6f` 链路。
+- 已用 `git push --force-with-lease origin main` 同步到当前正确 main。
+- 如再次出现回退, 优先检查是否有其他自动化或旧账号继续向 GitHub 推送。
 
 ### 4.6 Vercel CLI fetch failed
 
 - `vercel whoami / teams / project ls` 走 HTTPS_PROXY (clash 7897) 失败
 - 需 `unset HTTPS_PROXY HTTP_PROXY ALL_PROXY NO_PROXY` 才 work
-- 现在 CLI 仍 work, 5 个新 deploy 卡 UNKNOWN
+- 现在 CLI work, deploy 已恢复。必要命令:
+  `unset HTTPS_PROXY HTTP_PROXY ALL_PROXY NO_PROXY https_proxy http_proxy all_proxy no_proxy`
 
 ---
 
@@ -128,18 +182,12 @@ a134e39 Day 15: 风水板块 P5 — 八字配合风水 (5 tab 完整闭环)
 
 ### 优先级 P0
 
-**A. 解决 Vercel deploy 卡 UNKNOWN** (阻止一切进展)
-- Web 端看 Vercel project → Deployments → 选 UNKNOWN deploy → 看 build log
-- 或 Vercel plan 限制 (Hobby tier 部署频率)
-- 或 Vercel system 问题 (等几小时)
-
-**B. iframe fix 真正上线** (commit b4eb375)
-- 修好 A 后再 deploy
-- 验证 `/prototypes/*` header 是 `X-Frame-Options: SAMEORIGIN`
-
-**C. 配 Cloudflare DNS → mingli.dev** (生产域名)
+**A. 配 Cloudflare DNS → mingli.dev** (生产域名)
 - Cloudflare 加 A + CNAME + Vercel TXT 验证
 - 见 `docs/DEPLOY-2026-06-28.md` 完整步骤
+
+**B. Revoke 旧 GitHub PAT**
+- 旧 PAT 曾出现在 remote / 上下文里, 需要在 GitHub Settings → Developer settings → Personal access tokens 中撤销。
 
 ### 优先级 P1
 
@@ -194,7 +242,7 @@ RESEND_API_KEY=re_...     (可选, 留空走 console)
 - `/prototypes/*`: `X-Frame-Options: SAMEORIGIN` + `frame-ancestors 'self'`
 - 其他 6 个: HSTS / X-Content-Type-Options / Referrer-Policy / Permissions-Policy / CSP
 
-⚠️ **顺序敏感** — `/prototypes/*` rule 必须在 `/:path*` 前
+⚠️ **顺序敏感** — Next.js 16 同一路径同一 header key 后匹配规则覆盖前匹配规则, 因此 `/prototypes/*` rule 必须在 `/:path*` 后面。
 
 ### 6.4 Middleware rate limit
 
@@ -229,47 +277,42 @@ Turso (libSQL), 4 张表: `users / sessions / otps / readings` (用 drizzle-orm)
 
 ```
 Code:
-  ✅ 30 commit clean
   ✅ working tree clean
   ✅ tsc 0 / lint 0 / build ✓
-  ✅ 5 安全 / 文档 commit (901c558 / 36a614b / b2361db / b3946be / e5d2e51 / b4eb375)
+  ✅ main 已同步到 GitHub
+  ✅ 最新 header 修复 commit: d46ac7c
 
 Vercel:
-  ⚠️  project 重建 1 次 (用户删过)
-  ⚠️  1 个 ready deploy (e5d2e51, 旧 fix)
-  ⚠️  4 个新 deploy 卡 UNKNOWN
-  ⚠️  Svenshop team SSO 302 拦截
-  ❌  /prototypes/* iframe fix 没上线 (DENY 仍存在)
+  ✅ deploy BLOCKED 根因已定位: TEAM_ACCESS_REQUIRED / Git author 不属于 team
+  ✅ 修正 author/committer 后 deploy 成功
+  ✅ public alias: https://mingli-murex.vercel.app
+  ✅ latest deployment: https://mingli-qpiw67rp7-svenshop.vercel.app
+  ✅ /prototypes/* iframe fix 已上线
   ❌  mingli.dev 没配 DNS (生产域名)
 
 测试:
-  ✅  curl /api/huangli 200
-  ✅  /api/ziwei/cast 200 (Turso 通了)
-  ✅  /api/auth/me 401 (no session)
-  ✅  rate limit 429 (5 次错误验证码)
-  ✅  security headers 6/6
-  ✅  /robots.txt 200
-  ✅  /privacy / /terms 200
-  ❌  浏览器访问 iframe 破损 (fix 没上线)
+  ✅ npm run lint
+  ✅ npm run build
+  ✅ curl /prototypes/bagua-heart.html: SAMEORIGIN + frame-ancestors 'self'
+  ✅ curl /: DENY + frame-ancestors 'none'
+  ✅ Playwright: 首页 iframe loaded, canvas 存在, no console errors
 
 User:
   - 已经过 Vercel 部署 / DNS / commit / push / token paste
   - 电脑 DNS 改 1.1.1.1
   - Vercel CLI 登录 (jmueth59-9650)
   - GitHub PAT (ghp_xQ...s3Ai) ⚠️ chat 历史里, 建议立即 revoke
-  - ⚠️  没动 Vercel 真实操作 (web 端)
+  - GitHub CLI 已重新授权 repo/workflow, 可推送
 ```
 
 ---
 
-## 9. 你 (Codex) 优先级建议
+## 9. 后续优先级建议
 
-1. **先看 Vercel web 端** (project → Deployments → 卡 deploy → build log)
-2. **如 build log 显示队列问题**: 等 / 升级 Vercel Pro
-3. **如 build log 显示实际错误**: 修代码 + redeploy
-4. **iframe fix 上线后**: 浏览器 hard refresh 验
-5. **配 mingli.dev DNS**: 切到生产域名
-6. **P1 P2 任务**: Sentry / 真支付 / 监控
+1. **配 mingli.dev DNS**: 切到正式生产域名。
+2. **revoke 旧 GitHub PAT**: remote 已清理, 但旧 token 仍应撤销。
+3. **完整 11 工具 smoke test**: 登录、游客模式、AI fallback、Turso 读写。
+4. **P1/P2 任务**: Sentry / 真支付 / 监控。
 
 ---
 
@@ -280,6 +323,8 @@ User:
 - 创新 token 7 天 reissue
 - **不要 paste 到 chat 永久保存**
 
-⚠️ **Vercel CLI 已 login (jmueth59-9650)** — 你用 `vercel` 即可操作
+⚠️ **Vercel CLI 已 login (jmueth59-9650)** — 你用 `vercel` 即可操作；如遇 proxy 报错先 unset proxy env。
 
-⚠️ **Svenshop team SSO** — 可能影响所有 deploy (你查清后告诉用户)
+⚠️ **Svenshop team SSO / deployment protection**
+- direct deployment URL 可能仍被 SSO 302。
+- public alias `https://mingli-murex.vercel.app` 已通过公开访问验证。
