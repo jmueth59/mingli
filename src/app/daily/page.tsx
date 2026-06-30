@@ -10,7 +10,7 @@ export default function DailyPage() {
   return (
     <DailyPageClient
       qian={todayQian}
-      dateStr={today.toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", weekday: "long" })}
+      dateStr={today.toISOString()}
     />
   );
 }

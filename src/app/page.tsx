@@ -1,8 +1,8 @@
 import { pageMetadata } from "@/lib/seo";
-import { HomeClient } from "./home-client";
+import { IntroGate } from "./intro-gate";
 
-export const metadata = pageMetadata("home");
+export const metadata = pageMetadata("intro");
 
-export default function HomePage() {
-  return <HomeClient />;
+export default function IntroPage() {
+  return <IntroGate />;
 }

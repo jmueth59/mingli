@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useLang } from "@/lib/i18n";
+import { MingliSealMark } from "@/components/mingli-seal-mark";
+import type { SessionUser } from "@/components/auth-context";
+import { toTraditional, useLang, type Lang } from "@/lib/i18n";
 
 // 动画开关:
 //   - 默认 true (开启动画)
@@ -34,7 +36,7 @@ function useFx() {
 interface Props {
   open: boolean;
   onClose: () => void;
-  onLogin: (user: { id: string; email: string | null; nickname: string | null }) => void;
+  onLogin: (user: SessionUser) => void | Promise<void>;
 }
 
 // 先天八卦：每卦三爻，true = 阳(实)，false = 阴(断)，自上而下
@@ -55,7 +57,7 @@ const CINNABAR = "#c8412f";
 function copy(lang: "zh" | "en") {
   if (lang === "en") {
     return {
-      handle: "Sign in",
+      handle: "Register / Sign in",
       slogan: "Ask the oracle, know when to move",
       sub: "3,000 years of Chinese wisdom, read by AI",
       google: "Continue with Google",
@@ -63,14 +65,14 @@ function copy(lang: "zh" | "en") {
       wechat: "WeChat QR sign-in",
       email: "Continue with email",
       or: "or",
-      footnote: "Sign in to save your readings and unlock full AI interpretations.",
+      footnote: "Register or sign in to save readings and unlock full AI interpretations.",
       emailLabel: "Email address",
       sendCode: "Send code",
       sending: "Sending…",
       back: "Back",
       sentTo: "We sent a code to",
       codeLabel: "6-digit code",
-      login: "Sign in",
+      login: "Register / Sign in",
       verifying: "Verifying…",
       resend: "Send a new code",
       devCode: "Dev code",
@@ -79,11 +81,12 @@ function copy(lang: "zh" | "en") {
       scanDemo: "Simulate a successful scan",
       errEmail: "Enter your email",
       errCode: "Enter the 6-digit code",
+      guestLogin: "Continue as guest",
       disclaimer: "For cultural study and entertainment only",
     };
   }
   return {
-    handle: "登录",
+    handle: "注册 / 登录",
     slogan: "问一卦 · 知进退",
     sub: "三千年东方智慧，AI 为你解读",
     google: "使用 Google 登录",
@@ -91,14 +94,14 @@ function copy(lang: "zh" | "en") {
     wechat: "微信扫码登录",
     email: "邮箱验证码登录",
     or: "或",
-    footnote: "登录后可保存起卦历史 · 解锁完整 AI 解读",
+    footnote: "注册或登录后可保存起卦历史 · 解锁完整 AI 解读",
     emailLabel: "邮箱地址",
     sendCode: "发送验证码",
     sending: "发送中…",
     back: "返回",
     sentTo: "验证码已发送至",
     codeLabel: "6 位验证码",
-    login: "登录",
+    login: "注册 / 登录",
     verifying: "验证中…",
     resend: "重新发送",
     devCode: "开发验证码",
@@ -107,15 +110,26 @@ function copy(lang: "zh" | "en") {
     scanDemo: "模拟扫码成功",
     errEmail: "请输入邮箱",
     errCode: "请输入 6 位验证码",
+    guestLogin: "游客登录",
     disclaimer: "仅供文化研究与娱乐参考",
   };
+}
+
+function localizeCopy(lang: Lang): ReturnType<typeof copy> {
+  const textLang = lang === "en" ? "en" : "zh";
+  const base = copy(textLang);
+  if (lang !== "zh-TW") return base;
+  return Object.fromEntries(
+    Object.entries(base).map(([key, value]) => [key, toTraditional(value)]),
+  ) as ReturnType<typeof copy>;
 }
 
 const HANDLE_W = 48; // 收起时露出的手柄宽度
 
 export function LoginDialog({ open, onClose, onLogin }: Props) {
   const lang = useLang();
-  const L = copy(lang);
+  const L = localizeCopy(lang);
+  const baguaLang = lang === "en" ? "en" : "zh";
   const { fx, setFx } = useFx();
   const [step, setStep] = useState<"choose" | "email" | "email-code" | "wechat">("choose");
   const [email, setEmail] = useState("");
@@ -125,13 +139,16 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
 
-  // 抽屉展开状态：hover 展开；正在操作(pinned)时不自动收起
+  // 抽屉展开状态: hover 展开; 正在操作 (pinned) 时不自动收起
   const [revealed, setRevealed] = useState(false);
   const [pinned, setPinned] = useState(false);
 
-  // 挂载后先滑出一下提示存在，随后自动收起（除非鼠标已在上面）
+  // 挂载后先滑出一下提示存在, 随后自动收起 (除非鼠标已在上面)
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setRevealed(false);
+      return;
+    }
     setRevealed(true);
     const t = setTimeout(() => setRevealed((r) => (pinned ? r : false)), 2200);
     return () => clearTimeout(t);
@@ -153,14 +170,20 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
     }
   }, [open]);
 
-  if (!open) return null;
+  // 始终渲染抽屉 (包括手柄), open 控制是否自动展开
+  // 这样手柄常驻右边, 引导页不需要按钮触发
+  // open=false 时完全不渲染 (关闭时不占空间) — 用 drawer body 内手柄 hover 触发
+  const out = (open && revealed) || pinned;
+  const showBody = open; // 抽屉内容只在 open=true 时渲染 (节流)
 
-  const out = revealed || pinned;
+  // open=false 时不渲染整个 aside (手柄也隐藏)
+  if (!open) return null;
 
   async function finishSession() {
     const meR = await fetch("/api/auth/me");
     const me = await meR.json();
-    onLogin(me.user);
+    if (!me.user) throw new Error(lang === "en" ? "Session was not created" : "登录会话未创建");
+    await onLogin(me.user);
     onClose();
   }
 
@@ -235,7 +258,7 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
           transform: out ? "translateX(0)" : `translateX(calc(100% - ${HANDLE_W}px))`,
           transition: "transform .5s cubic-bezier(.22,1,.36,1)",
         }}
-        onPointerEnter={() => setRevealed(true)}
+        onPointerEnter={() => showBody && setRevealed(true)}
         onPointerLeave={() => !pinned && setRevealed(false)}
       >
         {/* 手柄：收起时唯一可见的竖条 */}
@@ -287,7 +310,7 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
             }}
           >
             <div className="mingli-bagua-rot h-full w-full">
-              <Bagua hovered={hovered} setHovered={setHovered} lang={lang} />
+              <Bagua hovered={hovered} setHovered={setHovered} lang={baguaLang} />
             </div>
           </div>
           <div
@@ -314,12 +337,7 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
           {/* 内容：垂直居中 */}
           <div className="relative flex h-full flex-col justify-center px-7">
             <div className="mb-7 flex flex-col items-center text-center">
-              <div
-                className="flex h-12 w-12 items-center justify-center rounded-md text-2xl font-semibold text-white"
-                style={{ fontFamily: "var(--font-heading, serif)", background: `linear-gradient(160deg, ${CINNABAR}, #8f261c)`, boxShadow: `0 0 22px -4px ${CINNABAR}` }}
-              >
-                卦
-              </div>
+              <MingliSealMark className="size-12 drop-shadow-[0_0_20px_rgba(190,48,43,0.3)]" />
               <h2 className="mt-4 text-xl tracking-wide text-[#ece2d2]" style={{ fontFamily: "var(--font-heading, serif)" }}>
                 {L.slogan}
               </h2>
@@ -336,6 +354,20 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
                   <span className="relative px-3 text-[11px] tracking-widest" style={{ color: "rgba(212,184,120,0.6)" }}>{L.or}</span>
                 </div>
                 <SocialButton onClick={() => setStep("email")} disabled={loading} icon={<MailIcon />} label={L.email} />
+                {/* 游客登录 — drawer 打开后第一个屏就能直接点, 跳过所有验证 (跟 4 种登录方式视觉一致) */}
+                <div className="relative my-4 flex items-center justify-center">
+                  <span className="absolute inset-x-0 top-1/2 h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(212,184,120,0.18), transparent)" }} />
+                  <span className="relative px-3 text-[11px] tracking-widest" style={{ color: "rgba(212,184,120,0.5)" }}>{L.or}</span>
+                </div>
+                <SocialButton
+                  onClick={() => {
+                    window.localStorage.setItem("mingli_guest_mode", "1");
+                    onClose();
+                  }}
+                  disabled={loading}
+                  icon={<GuestIcon />}
+                  label={L.guestLogin}
+                />
                 <p className="px-2 pt-3 text-center text-[11px] leading-relaxed text-white/35">{L.footnote}</p>
               </div>
             )}
@@ -365,6 +397,22 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
                   onKeyDown={(e) => e.key === "Enter" && verifyOtp()} />
                 <CardButton onClick={verifyOtp} disabled={loading || code.length !== 6}>{loading ? L.verifying : L.login}</CardButton>
                 <BackLink onClick={() => { setStep("email"); setCode(""); setError(null); }} label={L.resend} />
+                {/* 游客登录 — 跳过验证码, 直接以游客身份进 home */}
+                <div className="relative my-2 flex items-center justify-center">
+                  <span className="absolute inset-x-0 top-1/2 h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(212,184,120,0.18), transparent)" }} />
+                  <span className="relative px-3 text-[10px] tracking-widest" style={{ color: "rgba(212,184,120,0.5)" }}>{L.or}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.localStorage.setItem("mingli_guest_mode", "1");
+                    onClose();
+                  }}
+                  className="rounded-xl border px-4 py-2.5 text-sm text-white/70 transition-colors hover:border-white/30 hover:text-white"
+                  style={{ borderColor: "rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.03)" }}
+                >
+                  {L.guestLogin}
+                </button>
               </div>
             )}
 
@@ -599,6 +647,15 @@ function MailIcon() {
     <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke={GOLD} strokeWidth="1.6">
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="M4 7l8 5 8-5" />
+    </svg>
+  );
+}
+
+function GuestIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke={GOLD} strokeWidth="1.6">
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8" />
     </svg>
   );
 }

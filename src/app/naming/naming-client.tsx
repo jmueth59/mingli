@@ -22,6 +22,23 @@ interface Candidate {
   score: number;
 }
 
+function hourLabel(name: string, lang: ReturnType<typeof useLang>) {
+  if (lang !== "en") return name;
+  return name
+    .replace("子时", "Zi hour")
+    .replace("丑时", "Chou hour")
+    .replace("寅时", "Yin hour")
+    .replace("卯时", "Mao hour")
+    .replace("辰时", "Chen hour")
+    .replace("巳时", "Si hour")
+    .replace("午时", "Wu hour")
+    .replace("未时", "Wei hour")
+    .replace("申时", "Shen hour")
+    .replace("酉时", "You hour")
+    .replace("戌时", "Xu hour")
+    .replace("亥时", "Hai hour");
+}
+
 export function NamingClient() {
   const lang = useLang();
   const [surname, setSurname] = useState('');
@@ -46,7 +63,7 @@ export function NamingClient() {
   async function suggest() {
     setError(null);
     if (!surname.trim()) {
-      setError('请输入姓氏');
+      setError(lang === "en" ? "Please enter the surname" : '请输入姓氏');
       return;
     }
     setLoading(true);
@@ -64,7 +81,7 @@ export function NamingClient() {
         }),
       });
       const data = await r.json();
-      if (!r.ok) throw new Error(data.error || '起名失败');
+      if (!r.ok) throw new Error(data.error || (lang === "en" ? "Failed to suggest names" : '起名失败'));
       setResult({
         candidates: data.candidates,
         dayMaster: data.dayMaster,
@@ -88,7 +105,7 @@ export function NamingClient() {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          question: question.trim() || '请点评这 3 个候选名字',
+          question: question.trim() || (lang === "en" ? "Please review these 3 candidate names" : '请点评这 3 个候选名字'),
           surname: surname.trim(),
           birthInfo: { year, month, day, hour: HOURS_LIST[hourIdx].hour },
           dayMaster: result.dayMaster,
@@ -99,7 +116,7 @@ export function NamingClient() {
       });
       if (!r.ok || !r.body) {
         const data = await r.json().catch(() => ({}));
-        throw new Error(data.error || '解读失败');
+        throw new Error(data.error || (lang === "en" ? "Failed to interpret" : '解读失败'));
       }
       const reader = r.body.getReader();
       const decoder = new TextDecoder();
@@ -186,7 +203,7 @@ export function NamingClient() {
             <select value={hourIdx} onChange={(e) => setHourIdx(parseInt(e.target.value))}
               className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm w-full">
               {HOURS_LIST.map((h, i) => (
-                <option key={i} value={i}>{h.name}</option>
+                <option key={i} value={i}>{hourLabel(h.name, lang)}</option>
               ))}
             </select>
           </div>

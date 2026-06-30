@@ -25,6 +25,23 @@ const HOURS = [
   { branch: 11, name: "亥时", range: "21:00-23:00" },
 ];
 
+function hourLabel(name: string, range: string, lang: ReturnType<typeof useLang>) {
+  if (lang !== "en") return `${name} (${range})`;
+  return `${name
+    .replace("子时", "Zi hour")
+    .replace("丑时", "Chou hour")
+    .replace("寅时", "Yin hour")
+    .replace("卯时", "Mao hour")
+    .replace("辰时", "Chen hour")
+    .replace("巳时", "Si hour")
+    .replace("午时", "Wu hour")
+    .replace("未时", "Wei hour")
+    .replace("申时", "Shen hour")
+    .replace("酉时", "You hour")
+    .replace("戌时", "Xu hour")
+    .replace("亥时", "Hai hour")} (${range})`;
+}
+
 interface Palace {
   branch: number;
   stem: number;
@@ -90,7 +107,6 @@ export default function ZiweiClient() {
   return (
     <div className="container mx-auto max-w-5xl px-4 py-8 md:py-12">
       <div className="text-center mb-8">
-        <div className="text-5xl mb-3 text-brand">☷</div>
         <h1 className="font-heading text-3xl md:text-4xl font-bold mb-2">{t(lang, "page.ziwei.title")}</h1>
         <p className="text-muted-foreground text-sm">{t(lang, "page.ziwei.subtitle")}</p>
       </div>
@@ -111,11 +127,11 @@ export default function ZiweiClient() {
           </div>
           <div>
             <Label htmlFor="gender" className="text-xs">{t(lang, "form.gender")}</Label>
-            <Select value={gender === "male" ? "男" : "女"} onValueChange={(v) => setGender(v === "男" ? "male" : "female")}>
+            <Select value={gender} onValueChange={(v) => setGender(v as "male" | "female")}>
               <SelectTrigger id="gender"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="男">{t(lang, "form.male")}</SelectItem>
-                <SelectItem value="女">{t(lang, "form.female")}</SelectItem>
+                <SelectItem value="male">{t(lang, "form.male")}</SelectItem>
+                <SelectItem value="female">{t(lang, "form.female")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -123,15 +139,12 @@ export default function ZiweiClient() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div>
             <Label htmlFor="hour" className="text-xs">{t(lang, "form.hour")}</Label>
-            <Select value={HOURS.find(h => String(h.branch) === hour)?.name || "未时"} onValueChange={(v) => {
-              const found = HOURS.find(h => h.name === v);
-              if (found) setHour(String(found.branch));
-            }}>
+            <Select value={hour} onValueChange={(v) => v && setHour(v)}>
               <SelectTrigger id="hour"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {HOURS.map((h) => (
-                  <SelectItem key={h.branch} value={h.name}>
-                    {h.name} ({h.range})
+                  <SelectItem key={h.branch} value={String(h.branch)}>
+                    {hourLabel(h.name, h.range, lang)}
                   </SelectItem>
                 ))}
               </SelectContent>

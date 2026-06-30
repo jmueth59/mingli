@@ -7,7 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return Object.values(PAGES).map((p) => ({
     url: `${SITE_URL}${p.path}`,
     lastModified,
-    changeFrequency: p.path === "/" ? "weekly" : "monthly",
-    priority: p.path === "/" ? 1.0 : 0.8,
+    changeFrequency: p.path === "/" || p.path === "/home" ? "weekly" : "monthly",
+    priority: p.path === "/" ? 1.0 : p.path === "/home" ? 0.95 : 0.8,
   }));
 }

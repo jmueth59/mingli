@@ -22,11 +22,11 @@ interface FormState {
   question: string;
 }
 
-const EVENT_LABELS: Record<EventType, { zh: string; en: string; emoji: string }> = {
-  moveIn: { zh: "入宅/乔迁", en: "Move-in", emoji: "🏠" },
-  open: { zh: "开业/开市", en: "Open Business", emoji: "🏪" },
-  marry: { zh: "婚嫁", en: "Marriage", emoji: "💒" },
-  renovate: { zh: "装修/动土", en: "Renovate", emoji: "🔨" },
+const EVENT_LABELS: Record<EventType, { zh: string; en: string }> = {
+  moveIn: { zh: "入宅/乔迁", en: "Move-in" },
+  open: { zh: "开业/开市", en: "Open Business" },
+  marry: { zh: "婚嫁", en: "Marriage" },
+  renovate: { zh: "装修/动土", en: "Renovate" },
 };
 
 const EMPTY: FormState = {
@@ -123,7 +123,7 @@ export function DateClient() {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {(Object.keys(EVENT_LABELS) as EventType[]).map((e) => (
-                    <SelectItem key={e} value={e}>{EVENT_LABELS[e].emoji} {lang === "en" ? EVENT_LABELS[e].en : EVENT_LABELS[e].zh}</SelectItem>
+                    <SelectItem key={e} value={e}>{lang === "en" ? EVENT_LABELS[e].en : EVENT_LABELS[e].zh}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -142,7 +142,7 @@ export function DateClient() {
 
             <div className="grid md:grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label>{lang === "en" ? "Your gender (optional, for 本命年 check)" : "你的性别 (可选, 用于本命年检查)"}</Label>
+                <Label>{lang === "en" ? "Your gender (optional, for zodiac-year clash check)" : "你的性别 (可选, 用于本命年检查)"}</Label>
                 <Select value={String(form.gender)} onValueChange={(v) => set("gender", v as FormState["gender"])}>
                   <SelectTrigger><SelectValue placeholder={lang === "en" ? "Skip" : "跳过"} /></SelectTrigger>
                   <SelectContent>
@@ -163,7 +163,7 @@ export function DateClient() {
             </div>
 
             <Button onClick={submit} disabled={loading} className="w-full bg-brand text-brand-foreground hover:bg-brand/90" size="lg">
-              {loading ? (lang === "en" ? "Selecting..." : "择日中...") : `📅 ${lang === "en" ? "Pick Auspicious Date" : "挑选吉日"}`}
+              {loading ? (lang === "en" ? "Selecting..." : "择日中...") : (lang === "en" ? "Pick Auspicious Date" : "挑选吉日")}
             </Button>
 
             {error && <div className="text-sm text-destructive">{error}</div>}
@@ -198,7 +198,7 @@ export function DateClient() {
           {/* 推荐吉日 */}
           <Card>
             <CardContent className="pt-5">
-              <div className="text-xs text-muted-foreground mb-3">✨ {lang === "en" ? "Top 3 Auspicious Days" : "推荐 3 个吉日"}</div>
+              <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "Top 3 Auspicious Days" : "推荐 3 个吉日"}</div>
               <div className="space-y-2">
                 {meta.topPicks.map((d, idx) => (
                   <div key={d.date} className={`p-3 rounded-lg border ${LEVEL_COLOR[d.level] || ""}`}>
@@ -219,7 +219,7 @@ export function DateClient() {
           {/* 避开凶日 */}
           <Card>
             <CardContent className="pt-5">
-              <div className="text-xs text-muted-foreground mb-3">⚠️ {lang === "en" ? "Avoid These Days" : "避开 2 个凶日"}</div>
+              <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "Avoid These Days" : "避开 2 个凶日"}</div>
               <div className="space-y-2">
                 {meta.avoidDays.map((d, idx) => (
                   <div key={d.date} className={`p-3 rounded-lg border ${LEVEL_COLOR[d.level] || ""}`}>
@@ -228,8 +228,8 @@ export function DateClient() {
                       <div className="text-xs">{d.ganzhi} · {d.jianXing} · <span className="font-medium">{d.level}</span></div>
                     </div>
                     <div className="text-xs">
-                      {d.isYearBreak && <span className="text-red-700 dark:text-red-300 mr-3">⚠️ 岁破</span>}
-                      {d.clashesUser && <span className="text-red-700 dark:text-red-300">⚠️ 冲生肖</span>}
+                      {d.isYearBreak && <span className="text-red-700 dark:text-red-300 mr-3">岁破</span>}
+                      {d.clashesUser && <span className="text-red-700 dark:text-red-300">冲生肖</span>}
                     </div>
                   </div>
                 ))}

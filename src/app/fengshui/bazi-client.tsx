@@ -194,7 +194,7 @@ export function BaziFengshuiClient() {
           {/* 方位布局 */}
           <Card>
             <CardContent className="pt-5">
-              <div className="text-xs text-muted-foreground mb-3">🧭 {lang === "en" ? "Direction layout" : "方位布局"}</div>
+              <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "Direction layout" : "方位布局"}</div>
               <div className="grid grid-cols-3 gap-3 text-center text-sm">
                 <div>
                   <div className="text-xs text-muted-foreground">{lang === "en" ? "Bedroom" : "主卧"}</div>
@@ -219,7 +219,7 @@ export function BaziFengshuiClient() {
           <div className="grid md:grid-cols-2 gap-3">
             <Card>
               <CardContent className="pt-5">
-                <div className="text-xs text-muted-foreground mb-3">🎨 {lang === "en" ? "Lucky colors" : "适合颜色"}</div>
+                <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "Lucky colors" : "适合颜色"}</div>
                 <div className="flex flex-wrap gap-2">
                   {meta.colors.lucky.map((c) => (
                     <span key={c} className="text-xs px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300">{c}</span>
@@ -229,7 +229,7 @@ export function BaziFengshuiClient() {
             </Card>
             <Card>
               <CardContent className="pt-5">
-                <div className="text-xs text-muted-foreground mb-3">🪵 {lang === "en" ? "Materials" : "适合材质"}</div>
+                <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "Materials" : "适合材质"}</div>
                 <div className="flex flex-wrap gap-2">
                   {meta.materials.lucky.map((m) => (
                     <span key={m} className="text-xs px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-700 dark:text-amber-300">{m}</span>

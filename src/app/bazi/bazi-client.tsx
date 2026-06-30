@@ -16,6 +16,23 @@ const ELEMENT_COLOR: Record<string, string> = {
   '水': '#3b82f6',
 };
 
+function hourLabel(name: string, lang: ReturnType<typeof useLang>) {
+  if (lang !== "en") return name;
+  return name
+    .replace("子时", "Zi hour")
+    .replace("丑时", "Chou hour")
+    .replace("寅时", "Yin hour")
+    .replace("卯时", "Mao hour")
+    .replace("辰时", "Chen hour")
+    .replace("巳时", "Si hour")
+    .replace("午时", "Wu hour")
+    .replace("未时", "Wei hour")
+    .replace("申时", "Shen hour")
+    .replace("酉时", "You hour")
+    .replace("戌时", "Xu hour")
+    .replace("亥时", "Hai hour");
+}
+
 export function BaziClient() {
   const lang = useLang();
   const [year, setYear] = useState(1990);
@@ -117,7 +134,7 @@ export function BaziClient() {
         <CardContent className="pt-6 space-y-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div>
-              <Label htmlFor="year" className="text-xs mb-1 block">年</Label>
+              <Label htmlFor="year" className="text-xs mb-1 block">{t(lang, "form.year")}</Label>
               <Input id="year" type="number" value={year} min={1900} max={2100}
                 onChange={(e) => setYear(parseInt(e.target.value) || 1990)} />
             </div>
@@ -141,11 +158,11 @@ export function BaziClient() {
             </div>
           </div>
           <div>
-            <Label htmlFor="hour" className="text-xs mb-1 block">时辰</Label>
+            <Label htmlFor="hour" className="text-xs mb-1 block">{t(lang, "form.hour")}</Label>
             <select id="hour" value={hourIdx} onChange={(e) => setHourIdx(parseInt(e.target.value))}
               className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm">
               {HOURS_LIST.map((h, i) => (
-                <option key={i} value={i}>{h.name}</option>
+                <option key={i} value={i}>{hourLabel(h.name, lang)}</option>
               ))}
             </select>
           </div>

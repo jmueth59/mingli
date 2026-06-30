@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Noto_Serif_SC } from "next/font/google";
-import { AuthProvider } from "@/components/auth-context";
-import { SiteHeader } from "@/components/site-header";
-import { LangFooter } from "@/components/lang-footer";
+import { AppChrome } from "@/components/app-chrome";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -21,9 +19,10 @@ const zhSerif = Noto_Serif_SC({
   weight: ["400", "500", "700"],
 });
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://wengua.ai";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://mingli.dev";
 const SITE_NAME = "问卦 mingli";
 const SITE_DESC = "周易 + 紫微 + 八字 + 灵签 + 起名 · 基于倪海厦《天纪》体系的 AI 命理解读 · 海外华人专业命理平台";
+const APP_VERSION = "0.2.5";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -48,7 +47,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "zh_CN",
-    alternateLocale: ["en_US"],
+    alternateLocale: ["zh_TW", "en_US"],
     url: SITE_URL,
     siteName: SITE_NAME,
     title: `${SITE_NAME} — 命理 AI 解读师`,
@@ -84,6 +83,7 @@ export const metadata: Metadata = {
     canonical: SITE_URL,
     languages: {
       "zh-CN": SITE_URL,
+      "zh-TW": SITE_URL,
       "en": SITE_URL,
     },
   },
@@ -91,6 +91,10 @@ export const metadata: Metadata = {
     icon: [
       { url: "/favicon.ico", sizes: "256x256", type: "image/x-icon" },
     ],
+  },
+  other: {
+    "app-version": APP_VERSION,
+    "visual-system": "mingli-v0.2.5-home-particles",
   },
 };
 
@@ -117,7 +121,7 @@ export default function RootLayout({
               url: SITE_URL,
               applicationCategory: "LifestyleApplication",
               operatingSystem: "Web",
-              inLanguage: ["zh-CN", "en"],
+              inLanguage: ["zh-CN", "zh-Hant-TW", "en"],
               offers: {
                 "@type": "Offer",
                 price: "29.9",
@@ -133,11 +137,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col font-serif">
-        <AuthProvider>
-          <SiteHeader />
-          <main className="flex-1">{children}</main>
-          <LangFooter />
-        </AuthProvider>
+        <AppChrome>{children}</AppChrome>
       </body>
     </html>
   );

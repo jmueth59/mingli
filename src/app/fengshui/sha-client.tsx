@@ -24,24 +24,21 @@ const EMPTY: FormState = {
   question: "",
 };
 
-const SEVERITY_STYLE: Record<Severity, { border: string; bg: string; label: string; emoji: string }> = {
+const SEVERITY_STYLE: Record<Severity, { border: string; bg: string; label: string }> = {
   severe: {
     border: "border-red-500/60",
     bg: "bg-red-500/15",
-    label: "⚠️ 严重",
-    emoji: "🚨",
+    label: "严重",
   },
   moderate: {
     border: "border-amber-500/40",
     bg: "bg-amber-500/10",
     label: "中等",
-    emoji: "⚡",
   },
   minor: {
     border: "border-zinc-500/30",
     bg: "bg-zinc-500/5",
     label: "轻微",
-    emoji: "·",
   },
 };
 
@@ -144,7 +141,7 @@ export function ShaClient() {
             </div>
 
             <Button onClick={submit} disabled={loading} className="w-full bg-brand text-brand-foreground hover:bg-brand/90" size="lg">
-              {loading ? (lang === "en" ? "Analyzing..." : "识别中...") : `🔍 ${lang === "en" ? "Identify Sha Qi" : "识别煞气"}`}
+              {loading ? (lang === "en" ? "Analyzing..." : "识别中...") : (lang === "en" ? "Identify Sha Qi" : "识别煞气")}
             </Button>
 
             {error && <div className="text-sm text-destructive">{error}</div>}
@@ -174,7 +171,7 @@ export function ShaClient() {
           {meta.hits.length > 0 && (
             <Card>
               <CardContent className="pt-5">
-                <div className="text-xs text-muted-foreground mb-3">⚠️ {lang === "en" ? "Identified Sha Qi" : "识别到的煞"}</div>
+                <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "Identified Sha Qi" : "识别到的煞"}</div>
                 <div className="space-y-3">
                   {meta.hits.map((hit: ShaHit, idx: number) => {
                     const style = SEVERITY_STYLE[hit.severity];
@@ -182,7 +179,7 @@ export function ShaClient() {
                       <div key={idx} className={`p-3 rounded-lg border ${style.border} ${style.bg}`}>
                         <div className="flex items-center justify-between mb-2">
                           <div className="font-medium">
-                            {style.emoji} {hit.name}
+                            {hit.name}
                             <span className="text-xs text-muted-foreground ml-2">
                               ({hit.type === "external" ? (lang === "en" ? "External" : "外煞") : (lang === "en" ? "Internal" : "内煞")})
                             </span>
@@ -209,7 +206,7 @@ export function ShaClient() {
           {meta.hits.length === 0 && (
             <Card>
               <CardContent className="pt-5 text-center text-sm text-muted-foreground">
-                ✨ {lang === "en" ? "No common sha qi detected. But there may be subtle issues not in our keyword list." : "无明显已知煞气。但可能存在未识别的细微问题, 建议实地勘察。"}
+                {lang === "en" ? "No common sha qi detected. But there may be subtle issues not in our keyword list." : "无明显已知煞气。但可能存在未识别的细微问题, 建议实地勘察。"}
               </CardContent>
             </Card>
           )}

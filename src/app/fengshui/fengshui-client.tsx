@@ -129,7 +129,7 @@ export function FengshuiClient() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="y">{lang === "en" ? "Birth year (公历)" : "出生年份 (公历)"}</Label>
+              <Label htmlFor="y">{lang === "en" ? "Birth year (Gregorian)" : "出生年份 (公历)"}</Label>
               <Input id="y" type="number" placeholder="1990" value={form.year} onChange={(e) => set("year", e.target.value)} maxLength={4} />
             </div>
 
@@ -159,7 +159,7 @@ export function FengshuiClient() {
             </div>
 
             <Button onClick={submit} disabled={loading} className="w-full bg-brand text-brand-foreground hover:bg-brand/90" size="lg">
-              {loading ? (lang === "en" ? "Reading..." : "解读中...") : `🏠 ${lang === "en" ? "Read My Ming Gua" : "测算我的命卦"}`}
+              {loading ? (lang === "en" ? "Reading..." : "解读中...") : (lang === "en" ? "Read My Ming Gua" : "测算我的命卦")}
             </Button>
 
             {error && <div className="text-sm text-destructive">{error}</div>}
@@ -179,7 +179,7 @@ export function FengshuiClient() {
                 <div className="text-sm text-muted-foreground">({meta.minggua}) · {meta.group === "east" ? "东四命" : "西四命"}</div>
               </div>
               <div className="text-xs text-muted-foreground">
-                📍 {meta.currentYun.period} · {lang === "en" ? "most prosperous star: 9 (Fire)" : "当旺星: 9(离火)"}
+                {meta.currentYun.period} · {lang === "en" ? "most prosperous star: 9 (Fire)" : "当旺星: 9(离火)"}
               </div>
             </CardContent>
           </Card>
@@ -187,7 +187,7 @@ export function FengshuiClient() {
           {/* 宜居方位 */}
           <Card>
             <CardContent className="pt-5">
-              <div className="text-xs text-muted-foreground mb-3">🎯 {lang === "en" ? "Suitable house orientations" : "适合的住宅坐向"}</div>
+              <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "Suitable house orientations" : "适合的住宅坐向"}</div>
               <div className="flex flex-wrap gap-2 mb-3">
                 {meta.suitableHouseFacings.map((g) => (
                   <span key={g} className="text-xs px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium border border-emerald-500/30">{g}</span>
@@ -206,7 +206,7 @@ export function FengshuiClient() {
           <div className="grid md:grid-cols-2 gap-3">
             <Card>
               <CardContent className="pt-5">
-                <div className="text-xs text-muted-foreground mb-3">✨ {lang === "en" ? "4 Auspicious" : "四吉位"}</div>
+                <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "4 Auspicious" : "四吉位"}</div>
                 <div className="space-y-2">
                   {(["生气", "延年", "天医", "伏位"] as const).map((k) => (
                     <div key={k} className="flex items-center justify-between text-sm">
@@ -223,7 +223,7 @@ export function FengshuiClient() {
 
             <Card>
               <CardContent className="pt-5">
-                <div className="text-xs text-muted-foreground mb-3">⚠️ {lang === "en" ? "4 Inauspicious" : "四凶位"}</div>
+                <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "4 Inauspicious" : "四凶位"}</div>
                 <div className="space-y-2">
                   {(["祸害", "六煞", "五鬼", "绝命"] as const).map((k) => (
                     <div key={k} className="flex items-center justify-between text-sm">

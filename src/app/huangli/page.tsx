@@ -7,6 +7,6 @@ export const metadata = pageMetadata("huangli");
 export default function HuangliPage() {
   const today = new Date();
   const result = getTodayHuangli();
-  const dateStr = today.toLocaleDateString("zh-CN", { year: "numeric", month: "long", day: "numeric", weekday: "long" });
+  const dateStr = today.toISOString();
   return <HuangliClient initial={result} initialDate={dateStr} />;
 }

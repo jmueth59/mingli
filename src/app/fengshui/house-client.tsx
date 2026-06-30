@@ -200,7 +200,7 @@ export function HouseClient() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="layout">{lang === "en" ? "Layout description (optional, e.g. 大门朝南, 主卧在东南)" : "户型描述 (可选, 例: 大门朝南, 主卧在东南)"}</Label>
+              <Label htmlFor="layout">{lang === "en" ? "Layout description (optional, e.g. south-facing door, master bedroom southeast)" : "户型描述 (可选, 例: 大门朝南, 主卧在东南)"}</Label>
               <Input id="layout" type="text" placeholder={lang === "en" ? "e.g. Door south, master bedroom east" : "例: 大门朝南, 主卧在东南"} value={form.layoutDescription} onChange={(e) => set("layoutDescription", e.target.value)} maxLength={200} />
             </div>
 
@@ -210,7 +210,7 @@ export function HouseClient() {
             </div>
 
             <Button onClick={submit} disabled={loading} className="w-full bg-brand text-brand-foreground hover:bg-brand/90" size="lg">
-              {loading ? (lang === "en" ? "Reading..." : "排盘中...") : `🏠 ${lang === "en" ? "Analyze My House" : "排盘我的家"}`}
+              {loading ? (lang === "en" ? "Reading..." : "排盘中...") : (lang === "en" ? "Analyze My House" : "排盘我的家")}
             </Button>
 
             {error && <div className="text-sm text-destructive">{error}</div>}
@@ -245,7 +245,7 @@ export function HouseClient() {
           {/* 飞星盘 3 个 */}
           <Card>
             <CardContent className="pt-5">
-              <div className="text-xs text-muted-foreground mb-3">🛰 {lang === "en" ? "Flying Star Boards" : "玄空飞星盘"}</div>
+              <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "Flying Star Boards" : "玄空飞星盘"}</div>
               <div className="grid md:grid-cols-3 gap-4">
                 {renderBoard(lang === "en" ? "Yun Pan (运盘)" : "运盘", meta.board.yunPan)}
                 {renderBoard(lang === "en" ? "Mountain Pan (山星)" : "山星盘", meta.board.mountainPan)}
@@ -258,14 +258,14 @@ export function HouseClient() {
           <div className="grid md:grid-cols-2 gap-3">
             <Card>
               <CardContent className="pt-5">
-                <div className="text-xs text-muted-foreground mb-3">✨ {lang === "en" ? "Prosperous (当旺)" : "当旺位"}</div>
+                <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "Prosperous (当旺)" : "当旺位"}</div>
                 <div className="font-heading text-4xl text-emerald-600 dark:text-emerald-400">{meta.prosperousDirection}</div>
                 <p className="text-xs text-muted-foreground mt-1">{lang === "en" ? `Gong ${meta.prosperousGong} — most prosperous in ${meta.yunPeriod}` : `宫位 ${meta.prosperousGong} · ${meta.yunPeriod} 最旺方向`}</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="pt-5">
-                <div className="text-xs text-muted-foreground mb-3">⚠️ {lang === "en" ? "3 Inauspicious" : "三大凶位"}</div>
+                <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "3 Inauspicious" : "三大凶位"}</div>
                 <div className="space-y-1 text-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-red-600 dark:text-red-400">五黄 (灾病)</span>

@@ -31,6 +31,7 @@ interface AIState {
 }
 
 const TRIGRAM_NAMES = ["坤", "震", "坎", "艮", "巽", "离", "兑", "乾"];
+const TRIGRAM_NAMES_EN = ["Earth", "Thunder", "Water", "Mountain", "Wind", "Fire", "Lake", "Heaven"];
 
 const SECTION_LABELS: { key: string; title: string }[] = [
   { key: 'overview', title: '卦象直读' },
@@ -56,7 +57,7 @@ export default function HexagramClient() {
 
   async function cast() {
     if (!question.trim()) {
-      setError("请先写下一个要问的问题");
+      setError(lang === "en" ? "Please write the question first" : "请先写下一个要问的问题");
       return;
     }
     setError(null);
@@ -70,7 +71,7 @@ export default function HexagramClient() {
         body: JSON.stringify({ question }),
       });
       const data = await r.json();
-      if (!r.ok) throw new Error(data.error || "起卦失败");
+      if (!r.ok) throw new Error(data.error || (lang === "en" ? "Failed to cast" : "起卦失败"));
       setResult(data);
       // 自动开始 AI 解读
       startAI(data);
@@ -149,27 +150,29 @@ export default function HexagramClient() {
       });
       const data = await r.json();
       if (!r.ok) {
-        alert(data.error || '创建订单失败');
+        alert(data.error || (lang === "en" ? "Failed to create order" : "创建订单失败"));
         return;
       }
       window.location.href = data.url;
     } catch (_e) {
-      alert('网络错误,请重试');
+      alert(lang === "en" ? "Network error. Please try again." : "网络错误,请重试");
     }
   }
 
   return (
     <div className="container mx-auto max-w-3xl px-4 py-8 md:py-12">
       <div className="text-center mb-8">
-        <div className="text-5xl mb-3 text-brand">☰</div>
+        <div className="mingli-feature-orb mx-auto mb-5 flex size-16 items-center justify-center rounded-full text-4xl text-brand">
+          ☰
+        </div>
         <h1 className="font-heading text-3xl md:text-4xl font-bold mb-2">{t(lang, "page.hexagram.title")}</h1>
         <p className="text-muted-foreground text-sm">{t(lang, "page.hexagram.subtitle")}</p>
       </div>
 
-      <Card className="p-6 md:p-8 mb-6">
+      <Card className="mingli-aurora-panel p-6 md:p-8 mb-6">
         <label className="block text-sm font-medium mb-2">{t(lang, "form.question")}</label>
         <textarea
-          className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex min-h-[92px] w-full rounded-md border border-brand/25 bg-background/70 px-3 py-2 text-sm placeholder:text-muted-foreground shadow-[inset_0_0_24px_rgba(0,0,0,0.22)] focus-visible:border-jade/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade/25 disabled:cursor-not-allowed disabled:opacity-50"
           placeholder={t(lang, "page.hexagram.qPlaceholder")}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
@@ -179,17 +182,17 @@ export default function HexagramClient() {
         <Button
           onClick={cast}
           disabled={loading}
-          className="w-full mt-4 font-heading"
+          className="w-full mt-4 font-heading text-base"
           size="lg"
         >
-          {loading ? "投掷铜钱..." : "🎲 起卦"}
+          {loading ? (lang === "en" ? "Casting coins..." : "投掷铜钱...") : t(lang, "page.hexagram.castBtn")}
         </Button>
         {error && <div className="mt-3 text-sm text-destructive">{error}</div>}
       </Card>
 
       {result && (
         <div className="space-y-6">
-          <HexagramDisplay hex={result} question={question} />
+          <HexagramDisplay hex={result} question={question} lang={lang} />
           <AIInterpretationDisplay
             ai={ai}
             onCheckout={() => startCheckout(result.readingId || '')}
@@ -201,7 +204,7 @@ export default function HexagramClient() {
   );
 }
 
-function HexagramDisplay({ hex, question }: { hex: HexagramResult; question: string }) {
+function HexagramDisplay({ hex, question, lang }: { hex: HexagramResult; question: string; lang: ReturnType<typeof useLang> }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   return (
     <Card className="p-6 md:p-8">
@@ -213,10 +216,12 @@ function HexagramDisplay({ hex, question }: { hex: HexagramResult; question: str
         <div className="flex-1 text-center md:text-left">
           <h2 className="font-heading text-3xl font-bold mb-1">{hex.name}</h2>
           <div className="text-sm text-muted-foreground font-mono mb-2">
-            卦序 #{hex.sequence} · ID #{hex.id}
+            {lang === "en" ? "Sequence" : "卦序"} #{hex.sequence} · ID #{hex.id}
           </div>
           <div className="text-sm text-muted-foreground">
-            {TRIGRAM_NAMES[hex.upperTrigram]}上 {TRIGRAM_NAMES[hex.lowerTrigram]}下
+            {lang === "en"
+              ? `${TRIGRAM_NAMES_EN[hex.upperTrigram]} above ${TRIGRAM_NAMES_EN[hex.lowerTrigram]} below`
+              : `${TRIGRAM_NAMES[hex.upperTrigram]}上 ${TRIGRAM_NAMES[hex.lowerTrigram]}下`}
           </div>
           <div className="mt-3">
             <HexagramShareButton svgRef={svgRef} hexName={hex.name} />
@@ -225,13 +230,13 @@ function HexagramDisplay({ hex, question }: { hex: HexagramResult; question: str
       </div>
 
       <div className="mt-6 pt-6 border-t border-border/40">
-        <div className="text-xs text-muted-foreground mb-1">所问</div>
+        <div className="text-xs text-muted-foreground mb-1">{lang === "en" ? "Question" : "所问"}</div>
         <div className="text-sm italic">「{question}」</div>
       </div>
 
       {hex.guaci && (
         <div className="mt-4">
-          <div className="text-xs text-muted-foreground mb-1">卦辞</div>
+          <div className="text-xs text-muted-foreground mb-1">{lang === "en" ? "Hexagram Text" : "卦辞"}</div>
           <p className="text-sm leading-loose font-serif">{hex.guaci.split('。')[0]}。</p>
         </div>
       )}

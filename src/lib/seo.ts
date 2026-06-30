@@ -3,7 +3,7 @@
 
 import type { Metadata } from "next";
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://wengua.ai";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://mingli.dev";
 const SITE_NAME = "问卦 mingli";
 
 const DEFAULT_KEYWORDS = [
@@ -20,11 +20,17 @@ interface PageSEO {
 }
 
 const PAGES: Record<string, PageSEO> = {
+  intro: {
+    title: "问卦 mingli — 玄学 AI 引导页",
+    description: "进入问卦 mingli 的东方玄学 AI 世界。八卦点阵、星空流动与古法命理入口。",
+    keywords: ["问卦", "八卦", "玄学", "AI", "周易", "命理"],
+    path: "/",
+  },
   home: {
     title: "问卦 mingli — 命理 AI 解读师 · 周易/紫微/八字/灵签/起名",
     description: "基于倪海厦《天纪》体系的 AI 命理解读平台。周易六爻 · 紫微斗数 · 八字命盘 · 灵签 · 智能起名 — 5 大工具,海外华人专业命理选择。问一卦,知进退。",
     keywords: ["周易", "紫微", "八字", "灵签", "起名", "命理", "AI 解读", "倪海厦"],
-    path: "/",
+    path: "/home",
   },
   hexagram: {
     title: "周易六爻 · 在线起卦 AI 解读",
@@ -98,8 +104,8 @@ export function pageMetadata(key: keyof typeof PAGES): Metadata {
   const p = PAGES[key];
   const url = `${SITE_URL}${p.path}`;
   const fullTitle = p.title.includes(SITE_NAME) ? p.title : `${p.title} — ${SITE_NAME}`;
-  // 主页用 og-image.svg, 各页用 og-{slug}.svg
-  const ogImage = p.image || (p.path === "/" ? "/og-image.svg" : `/og-${p.path.replace(/^\//, "")}.svg`);
+  // 主页/引导页用 og-image.svg, 各页用 og-{slug}.svg
+  const ogImage = p.image || (p.path === "/" || p.path === "/home" ? "/og-image.svg" : `/og-${p.path.replace(/^\//, "")}.svg`);
 
   return {
     // 用 absolute 跳过 layout template (避免重复 SITE_NAME)

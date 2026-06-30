@@ -1,277 +1,113 @@
 "use client";
 
+// Home — A 墨韵风格 (Ciridae-aligned)
+// 原则: 无装饰, 单列居中, 80-120px section gap, 字体只 weight 400,
+// letter-spacing -0.02em, 朱砂红只做印章, CTA/hover 走黑金 + 青玉,
+// 按钮 1440px 胶囊 ghost outline, 不用 shadow
+
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { useState, type CSSProperties, type KeyboardEvent } from "react";
-import type { LucideIcon } from "lucide-react";
-import {
-  Baby,
-  BookOpen,
-  CalendarDays,
-  CircleDot,
-  Compass,
-  Heart,
-  Home,
-  Moon,
-  ScanLine,
-  ScrollText,
-  Sparkles,
-} from "lucide-react";
+import { MingliSealMark } from "@/components/mingli-seal-mark";
+import { useLang } from "@/lib/i18n";
 
-const ORACLE_LINKS: {
-  href: string;
-  icon: LucideIcon;
-  label: string;
-  sigil: string;
-}[] = [
-  { href: "/hexagram", icon: Compass, label: "周易", sigil: "乾" },
-  { href: "/qian", icon: ScrollText, label: "灵签", sigil: "签" },
-  { href: "/ziwei", icon: Sparkles, label: "紫微", sigil: "星" },
-  { href: "/bazi", icon: CircleDot, label: "八字", sigil: "命" },
-  { href: "/naming", icon: Baby, label: "起名", sigil: "名" },
-  { href: "/yinyuan", icon: Heart, label: "姻缘", sigil: "缘" },
-  { href: "/fengshui", icon: Home, label: "风水", sigil: "宅" },
-  { href: "/huangli", icon: CalendarDays, label: "黄历", sigil: "日" },
-  { href: "/dream", icon: Moon, label: "解梦", sigil: "梦" },
-  { href: "/daily", icon: ScanLine, label: "每日", sigil: "卜" },
-  { href: "/my", icon: BookOpen, label: "我的", sigil: "录" },
+// 11 个工具的 sigil (单字 + pinyin, 不用 Lucide icon — 跟 Ciridae "no icons" 对齐)
+const TOOLS = [
+  { href: "/hexagram", label: "周易", labelEn: "I Ching", sigil: "乾", sigilEn: "☰", en: "I Ching" },
+  { href: "/qian", label: "灵签", labelEn: "Fortune", sigil: "签", sigilEn: "⟡", en: "Fortune" },
+  { href: "/ziwei", label: "紫微", labelEn: "Zi Wei", sigil: "星", sigilEn: "✦", en: "Zi Wei" },
+  { href: "/bazi", label: "八字", labelEn: "Ba Zi", sigil: "命", sigilEn: "◈", en: "Ba Zi" },
+  { href: "/naming", label: "起名", labelEn: "Naming", sigil: "名", sigilEn: "◇", en: "Naming" },
+  { href: "/yinyuan", label: "姻缘", labelEn: "Love", sigil: "缘", sigilEn: "♡", en: "Love" },
+  { href: "/fengshui", label: "风水", labelEn: "Feng Shui", sigil: "宅", sigilEn: "⌂", en: "Feng Shui" },
+  { href: "/huangli", label: "黄历", labelEn: "Almanac", sigil: "日", sigilEn: "☉", en: "Almanac" },
+  { href: "/dream", label: "解梦", labelEn: "Dream", sigil: "梦", sigilEn: "☾", en: "Dream" },
+  { href: "/daily", label: "每日", labelEn: "Daily", sigil: "卜", sigilEn: "✧", en: "Daily" },
+  { href: "/my", label: "我的", labelEn: "My", sigil: "录", sigilEn: "▣", en: "My" },
 ];
-
-const CATEGORY_GROUPS = [
-  {
-    title: "问事推演",
-    items: ORACLE_LINKS.filter((item) => ["/hexagram", "/qian", "/daily"].includes(item.href)),
-  },
-  {
-    title: "命盘格局",
-    items: ORACLE_LINKS.filter((item) => ["/bazi", "/ziwei"].includes(item.href)),
-  },
-  {
-    title: "人事姻名",
-    items: ORACLE_LINKS.filter((item) => ["/yinyuan", "/naming", "/dream"].includes(item.href)),
-  },
-  {
-    title: "时空宅运",
-    items: ORACLE_LINKS.filter((item) => ["/fengshui", "/huangli", "/my"].includes(item.href)),
-  },
-];
-
-const STAR_POINTS = [
-  [8, 18], [18, 72], [28, 28], [37, 82], [46, 14], [55, 68],
-  [64, 24], [73, 78], [82, 18], [91, 62], [14, 43], [32, 57],
-  [50, 38], [68, 51], [86, 36], [6, 88], [24, 8], [42, 92],
-  [60, 7], [78, 91], [95, 12], [12, 61], [72, 8], [88, 83],
-];
-
-const ORBIT_LINES = Array.from({ length: 16 }, (_, index) => index);
-const TALISMAN_PANELS = Array.from({ length: 12 }, (_, index) => index);
-const HEXAGRAM_LINES = [true, false, true, true, false, false];
 
 export function HomeClient() {
-  const [entered, setEntered] = useState(false);
-
-  function handleEnterKey(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      setEntered(true);
-    }
-  }
-
+  const lang = useLang();
+  const isEn = lang === "en";
   return (
-    <div className={`mingli-landing mingli-visual-landing relative overflow-hidden ${entered ? "mingli-entered" : ""}`}>
-      <div aria-hidden className="mingli-ink-field" />
-      <div aria-hidden className="mingli-tech-grid" />
-      <div aria-hidden className="mingli-cinema-vignette" />
-      <div aria-hidden className="mingli-cinema-sweep" />
-      <div aria-hidden className="mingli-red-thread" />
+    <main className="min-h-screen flex flex-col">
       {/* 语义 h1 (sr-only): 屏幕阅读器 + SEO 看到, 视觉用户不显示 */}
-      <h1 className="sr-only">问卦 mingli — 周易/紫微/八字/灵签/起名/姻缘/风水的 AI 命理解读平台</h1>
+      <h1 className="sr-only">{isEn ? "Mingli — Chinese metaphysics, read by AI" : "问卦 mingli — 三千年东方智慧，AI 为你解读"}</h1>
 
-      <div aria-hidden className="mingli-starfield">
-        {STAR_POINTS.map(([left, top], index) => (
-          <span
-            key={index}
-            style={{
-              "--delay": `${index * -0.22}s`,
-              left: `${left}%`,
-              top: `${top}%`,
-            } as CSSProperties}
-          />
-        ))}
-      </div>
+      {/* Hero — 单列居中, 大量留白 */}
+      <section className="flex flex-col items-center justify-center text-center px-4 py-32 md:py-40">
+        <MingliSealMark className="mb-12 size-14 drop-shadow-[0_0_28px_rgba(190,48,43,0.25)]" />
 
-      {!entered ? (
-        <section
-          className="mingli-intro-scene relative mx-auto grid min-h-[calc(100vh-4rem)] max-w-7xl cursor-pointer place-items-center px-4 py-8 md:px-6"
-          role="button"
-          tabIndex={0}
-          aria-label="进入分类主界面"
-          onClick={() => setEntered(true)}
-          onKeyDown={handleEnterKey}
-        >
-          <CinematicGate />
-          <FlowingTalismanDock />
-        </section>
-      ) : (
-        <section className="relative mx-auto min-h-[calc(100vh-4rem)] max-w-7xl px-4 py-8 md:px-6">
-          <CinematicBackdrop />
-
-          <motion.div
-            className="mingli-category-shell"
-            initial={{ opacity: 0, y: 28, scale: 0.98, filter: "blur(12px)" }}
-            animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
-            transition={{ duration: 0.72, ease: [0.22, 1, 0.36, 1] }}
-          >
-            <div className="mingli-category-grid">
-              {CATEGORY_GROUPS.map((group, groupIndex) => (
-                <motion.div
-                  key={group.title}
-                  className="mingli-category-panel"
-                  initial={{ opacity: 0, y: 18 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.52, delay: 0.12 + groupIndex * 0.08, ease: [0.22, 1, 0.36, 1] }}
-                >
-                  <div className="mingli-category-title">{group.title}</div>
-                  <div className="mingli-category-items">
-                    {group.items.map((item) => (
-                      <Link key={item.href} href={item.href} className="mingli-category-link">
-                        <span>{item.sigil}</span>
-                        <item.icon className="size-4" />
-                        <b>{item.label}</b>
-                      </Link>
-                    ))}
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-
-          <FlowingTalismanDock compact />
-        </section>
-      )}
-    </div>
-  );
-}
-
-function CinematicGate() {
-  return (
-    <div aria-hidden className="mingli-cinematic-gate">
-      <motion.div
-        className="mingli-gate-stage"
-        initial={{ opacity: 0, scale: 0.92, filter: "blur(18px)" }}
-        animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-        transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <div className="mingli-ritual-veil" />
-        <div className="mingli-ink-clouds">
-          <span />
-          <span />
-          <span />
+        {/* 大字标题 — Noto Serif SC weight 400, display 62px line-height 0.90 */}
+        <div className="font-heading text-[clamp(2.5rem,6vw,4rem)] leading-[0.9] tracking-[-0.02em] font-normal text-foreground mb-4">
+          {isEn ? "Mingli" : "问卦 mingli"}
         </div>
 
-        <div className="mingli-mountain-reel">
-          <span />
-          <span />
-          <span />
+        {/* 一句副标题 — body-sm, 居中, 单行 */}
+        <div className="text-sm tracking-[-0.02em] text-muted-foreground mb-24 md:mb-32">
+          {isEn ? "Chinese metaphysics, read by AI" : "三千年东方智慧，AI 为你解读"}
         </div>
 
-        <svg className="mingli-mountain-svg" viewBox="0 0 900 360" preserveAspectRatio="none">
-          <path d="M0 246 C80 212 128 224 190 184 C248 146 296 160 350 114 C414 58 474 108 524 88 C590 62 640 124 700 118 C780 108 830 156 900 134 L900 360 L0 360 Z" />
-          <path d="M0 286 C92 252 168 270 242 224 C304 186 356 208 418 170 C500 120 548 178 612 156 C690 130 752 198 900 168 L900 360 L0 360 Z" />
-          <path d="M64 194 C126 166 162 172 224 134 C282 98 332 128 392 82 C472 22 536 86 598 70 C676 50 730 112 816 92" />
-        </svg>
-
-        <div className="mingli-celestial-disc">
-          {ORBIT_LINES.map((line) => (
-            <span key={line} style={{ "--angle": `${line * 22.5}deg` } as CSSProperties} />
-          ))}
-        </div>
-
-        <div className="mingli-compass-ignition">
-          <span />
-          <span />
-          <span />
-        </div>
-
-        <div className="mingli-gate-rings">
-          <span />
-          <span />
-          <span />
-        </div>
-
-        <div className="mingli-talisman-field">
-          {TALISMAN_PANELS.map((panel) => (
-            <span
-              key={panel}
-              style={{
-                "--angle": `${panel * 30}deg`,
-                "--angle-back": `${panel * -30}deg`,
-                "--orbit-delay": `${panel * -0.9}s`,
-                "--pulse-delay": `${panel * -0.24}s`,
-              } as CSSProperties}
+        {/* 极简链接入口 — 3 个 sigil 横排, Ciridae "pill label" 风格 */}
+        <div className="flex items-center gap-3 text-sm tracking-[-0.02em]">
+          {TOOLS.slice(0, 3).map((tool) => (
+            <Link
+              key={tool.href}
+              href={tool.href}
+              className="inline-flex items-center gap-1.5 rounded-full border border-brand/35 px-4 py-2 text-foreground transition-colors hover:border-jade/70 hover:text-jade"
             >
-              <i />
-              <i />
-              <i />
-            </span>
+              <span className="font-heading">{isEn ? tool.sigilEn : tool.sigil}</span>
+              <span>{isEn ? tool.labelEn : tool.label}</span>
+            </Link>
           ))}
         </div>
+      </section>
 
-        <div className="mingli-seal-core">
-          <span className="mingli-seal-mark">卦</span>
-          <i />
-          <i />
-          <i />
+      {/* Section 2 — Manifesto, 80px gap */}
+      <section className="mx-auto w-full max-w-3xl px-4 py-20 md:py-24 text-center">
+        <div className="text-xs tracking-[-0.02em] uppercase text-muted-foreground mb-6">
+          {isEn ? "mingli asks" : "mingli asks"}
         </div>
+        <div className="font-heading text-xl md:text-2xl tracking-[-0.02em] leading-[1.1] text-foreground mb-4">
+          {isEn ? "Classical Metaphysics, AI as the Lens" : "玄学为体，AI 为用"}
+        </div>
+        <div className="text-sm tracking-[-0.02em] leading-[1.6] text-muted-foreground max-w-md mx-auto">
+          {isEn
+            ? "I Ching, Zi Wei, Ba Zi, fortune sticks, naming, love, and feng shui. A focused AI interface for Chinese metaphysics, with clear cultural boundaries."
+            : "周易 · 紫微 · 八字 · 灵签 · 起名 · 姻缘 · 风水 — 基于倪海厦《天纪》与江南三元世家传承。远程可做，诚实边界。风水为辅，人为为主。"}
+        </div>
+      </section>
 
-        <div className="mingli-hexagram-build mingli-hero-hexagram">
-          {HEXAGRAM_LINES.map((solid, index) => (
-            <span
-              key={index}
-              className={solid ? "solid" : "broken"}
-              style={{ "--delay": `${index * 0.18}s` } as CSSProperties}
-            />
+      {/* Section 3 — 工具全清单 (无装饰, 11 行链接) */}
+      <section className="mx-auto w-full max-w-3xl px-4 py-20 md:py-24">
+        <div className="text-xs tracking-[-0.02em] uppercase text-muted-foreground mb-6 text-center">
+          all tools
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-3">
+          {TOOLS.map((tool) => (
+            <Link
+              key={tool.href}
+              href={tool.href}
+              className="group flex items-baseline gap-3 py-2 border-b border-foreground/10 transition-colors hover:border-jade/60"
+            >
+              <span className="font-heading text-lg text-foreground group-hover:text-jade">
+                {isEn ? tool.sigilEn : tool.sigil}
+              </span>
+              <span className="text-sm tracking-[-0.02em] text-foreground">
+                {isEn ? tool.labelEn : tool.label}
+              </span>
+              <span className="text-xs text-muted-foreground ml-auto">
+                {tool.en}
+              </span>
+            </Link>
           ))}
         </div>
+      </section>
 
-        <div className="mingli-ai-scan" />
-        <div className="mingli-ink-burst" />
-      </motion.div>
-    </div>
-  );
-}
-
-function CinematicBackdrop() {
-  return (
-    <div aria-hidden className="mingli-category-backdrop">
-      <CinematicGate />
-    </div>
-  );
-}
-
-function FlowingTalismanDock({ compact = false }: { compact?: boolean }) {
-  const streamItems = [...ORACLE_LINKS, ...ORACLE_LINKS];
-
-  return (
-    <nav className={`mingli-talisman-stream ${compact ? "mingli-talisman-stream-compact" : ""}`} aria-label="命理工具入口">
-      <div className="mingli-talisman-stream-track">
-        {streamItems.map((item, index) => (
-          <Link
-            key={`${item.href}-${index}`}
-            href={item.href}
-            aria-label={item.label}
-            className="mingli-flow-talisman"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <span>{item.sigil}</span>
-            <em>
-              <i />
-              <i />
-              <i />
-            </em>
-          </Link>
-        ))}
-      </div>
-    </nav>
+      {/* Section 4 — Footer */}
+      <footer className="mt-auto border-t border-foreground/10 py-8 text-center">
+        <div className="text-xs tracking-[-0.02em] text-muted-foreground">
+          {isEn ? "For cultural reference only" : "风水为辅，人为为主 · For cultural reference only"}
+        </div>
+      </footer>
+    </main>
   );
 }

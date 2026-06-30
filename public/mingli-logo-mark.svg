@@ -1,0 +1,95 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">问卦 mingli logo mark</title>
+  <desc id="desc">A dark cosmic Bagua and Taiji inspired logo mark for mingli.</desc>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="62%">
+      <stop offset="0%" stop-color="#10231f"/>
+      <stop offset="58%" stop-color="#070908"/>
+      <stop offset="100%" stop-color="#020303"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="22" y1="20" x2="108" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f0e4bc"/>
+      <stop offset="46%" stop-color="#b99a4c"/>
+      <stop offset="100%" stop-color="#6d5928"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="32" y1="26" x2="98" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d8fff1"/>
+      <stop offset="52%" stop-color="#72d8c4"/>
+      <stop offset="100%" stop-color="#1d5d54"/>
+    </linearGradient>
+    <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="1.8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect x="8" y="8" width="112" height="112" rx="18" fill="url(#bg)"/>
+  <rect x="8.5" y="8.5" width="111" height="111" rx="17.5" stroke="#cfb66d" stroke-opacity=".22"/>
+
+  <g opacity=".9">
+    <circle cx="64" cy="64" r="43.5" stroke="url(#gold)" stroke-opacity=".42" stroke-width="1"/>
+    <circle cx="64" cy="64" r="34" stroke="#87d8c7" stroke-opacity=".14" stroke-width=".8"/>
+    <circle cx="64" cy="64" r="24" stroke="#d9ca91" stroke-opacity=".16" stroke-width=".8"/>
+  </g>
+
+  <g fill="#d8ceb0" opacity=".72">
+    <circle cx="64" cy="18.5" r="1.1"/>
+    <circle cx="86.7" cy="24.7" r=".8"/>
+    <circle cx="103.3" cy="41.3" r="1"/>
+    <circle cx="109.5" cy="64" r=".75"/>
+    <circle cx="103.3" cy="86.7" r="1"/>
+    <circle cx="86.7" cy="103.3" r=".8"/>
+    <circle cx="64" cy="109.5" r="1.1"/>
+    <circle cx="41.3" cy="103.3" r=".8"/>
+    <circle cx="24.7" cy="86.7" r="1"/>
+    <circle cx="18.5" cy="64" r=".75"/>
+    <circle cx="24.7" cy="41.3" r="1"/>
+    <circle cx="41.3" cy="24.7" r=".8"/>
+  </g>
+
+  <g stroke="url(#gold)" stroke-linecap="round" stroke-width="2.1" opacity=".78">
+    <path d="M58 30.8h12"/>
+    <path d="M55.5 36.2h17"/>
+    <path d="M58 41.6h12"/>
+
+    <path d="M86.2 42.2h12"/>
+    <path d="M88.8 47.6h3.8M96 47.6h3.8"/>
+    <path d="M86.2 53h12"/>
+
+    <path d="M86.2 75h12"/>
+    <path d="M86.2 80.4h12"/>
+    <path d="M88.8 85.8h3.8M96 85.8h3.8"/>
+
+    <path d="M58 86.4h12"/>
+    <path d="M55.5 91.8h17"/>
+    <path d="M58 97.2h12"/>
+
+    <path d="M29.8 75h12"/>
+    <path d="M32.4 80.4h3.8M39.6 80.4h3.8"/>
+    <path d="M29.8 85.8h12"/>
+
+    <path d="M29.8 42.2h12"/>
+    <path d="M29.8 47.6h12"/>
+    <path d="M32.4 53h3.8M39.6 53h3.8"/>
+  </g>
+
+  <g filter="url(#softGlow)">
+    <circle cx="64" cy="64" r="18.4" stroke="url(#cyan)" stroke-width="1.15" stroke-opacity=".9"/>
+    <path d="M64 45.6c-8.3 0-14.8 5.9-14.8 13.2 0 7.2 5.4 11 14.8 11 8.4 0 14.8 4.2 14.8 11.4 0-10.2-6.5-17.2-14.8-17.2-8.4 0-14.8-3.9-14.8-11.4 0-3.9 2.8-7 6.6-7h8.2Z" fill="#e7ead9" fill-opacity=".56"/>
+    <path d="M64 82.4c8.3 0 14.8-5.9 14.8-13.2 0-7.2-5.4-11-14.8-11-8.4 0-14.8-4.2-14.8-11.4 0 10.2 6.5 17.2 14.8 17.2 8.4 0 14.8 3.9 14.8 11.4 0 3.9-2.8 7-6.6 7H64Z" fill="#070908" fill-opacity=".82"/>
+    <circle cx="64" cy="54.8" r="3.1" fill="#0a0d0c"/>
+    <circle cx="64" cy="73.2" r="3.1" fill="#e7ead9"/>
+  </g>
+
+  <g fill="#9fe5d5" opacity=".54">
+    <circle cx="48" cy="61" r=".9"/>
+    <circle cx="54.5" cy="74.5" r=".65"/>
+    <circle cx="76.8" cy="57.4" r=".8"/>
+    <circle cx="82" cy="70" r=".55"/>
+    <circle cx="70" cy="89" r=".55"/>
+    <circle cx="41" cy="68.5" r=".5"/>
+  </g>
+</svg>

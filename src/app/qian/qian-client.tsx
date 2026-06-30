@@ -166,7 +166,7 @@ export function QianClient() {
           <Button
             onClick={draw}
             disabled={loading}
-            className="w-full bg-gradient-to-r from-brand to-brand/70 hover:from-brand/90 hover:to-brand text-white font-heading"
+            className="w-full font-heading"
             size="lg"
           >
             {loading ? (shaking ? t(lang, "page.qian.shaking") : t(lang, "common.loading")) : t(lang, "page.qian.drawBtn")}

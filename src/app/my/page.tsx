@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { getUserBySession } from "@/lib/auth";
 import { listUserReadings } from "@/lib/readings";
 import { MyClient } from "./my-client";
+import { MyLoginPrompt } from "./my-login-prompt";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata("my");
@@ -13,13 +13,7 @@ export default async function MyPage() {
   const user = sid ? await getUserBySession(sid) : null;
 
   if (!user) {
-    return (
-      <div className="container mx-auto max-w-3xl px-4 py-16 text-center">
-        <h1 className="font-heading text-3xl mb-4">我的解读</h1>
-        <p className="text-muted-foreground mb-6">登录后可查看历史记录</p>
-        <Link href="/" className="text-brand hover:underline">返回首页 →</Link>
-      </div>
-    );
+    return <MyLoginPrompt />;
   }
 
   const rows = await listUserReadings(user.id, 50);

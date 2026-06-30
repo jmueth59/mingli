@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>mingli mystic particle field lite</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        background: #050606;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 26% 24%, rgba(103, 219, 199, 0.12), transparent 28%),
+          radial-gradient(circle at 74% 70%, rgba(183, 143, 65, 0.11), transparent 32%),
+          linear-gradient(135deg, #030404 0%, #0b0f0e 45%, #160808 100%);
+      }
+
+      body {
+        cursor: crosshair;
+      }
+
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        display: block;
+      }
+
+      .vignette {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background:
+          radial-gradient(circle at center, transparent 0 42%, rgba(0, 0, 0, 0.38) 78%, rgba(0, 0, 0, 0.78) 100%),
+          linear-gradient(90deg, rgba(0, 0, 0, 0.42), transparent 24% 76%, rgba(0, 0, 0, 0.42));
+        mix-blend-mode: multiply;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="field" aria-label="mystic particle field"></canvas>
+    <div class="vignette"></div>
+
+    <script>
+      (() => {
+        const canvas = document.getElementById("field");
+        const ctx = canvas.getContext("2d", { alpha: true });
+        const TAU = Math.PI * 2;
+        const TARGET_FRAME_MS = 1000 / 45;
+        const pointer = {
+          x: innerWidth * 0.5,
+          y: innerHeight * 0.5,
+          active: false,
+          strength: 0,
+        };
+        const colors = {
+          jade: [118, 220, 199],
+          paleJade: [184, 242, 230],
+          gold: [199, 168, 93],
+          red: [205, 55, 55],
+          ink: [5, 6, 6],
+        };
+
+        let width = 0;
+        let height = 0;
+        let dpr = 1;
+        let particles = [];
+        let dust = [];
+        let ripples = [];
+        let last = performance.now();
+        let lastDraw = performance.now();
+
+        const rand = (min, max) => min + Math.random() * (max - min);
+        const mix = (a, b, t) => a + (b - a) * t;
+        const rgba = (rgb, a) => `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a})`;
+
+        function resize() {
+          dpr = Math.min(devicePixelRatio || 1, 1.5);
+          width = innerWidth;
+          height = innerHeight;
+          canvas.width = Math.floor(width * dpr);
+          canvas.height = Math.floor(height * dpr);
+          canvas.style.width = `${width}px`;
+          canvas.style.height = `${height}px`;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          seed();
+        }
+
+        function chooseColor(layer) {
+          if (layer > 0.72) return colors.gold;
+          if (Math.random() > 0.92) return colors.red;
+          return Math.random() > 0.42 ? colors.jade : colors.paleJade;
+        }
+
+        function seed() {
+          const area = width * height;
+          const count = Math.max(48, Math.min(104, Math.floor(area / 15500)));
+          particles = Array.from({ length: count }, (_, i) => {
+            const layer = Math.random();
+            const angle = rand(0, TAU);
+            const speed = mix(0.07, 0.34, layer);
+            return {
+              x: rand(-40, width + 40),
+              y: rand(-40, height + 40),
+              ox: rand(-1, 1),
+              oy: rand(-1, 1),
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              r: mix(0.75, 1.95, layer) * (Math.random() > 0.985 ? 1.9 : 1),
+              pulse: rand(0, TAU),
+              pulseSpeed: rand(0.55, 1.25),
+              color: chooseColor(layer),
+              layer,
+              id: i,
+            };
+          });
+
+          dust = Array.from({ length: Math.max(32, Math.floor(count * 0.46)) }, () => ({
+            x: rand(-width * 0.1, width * 1.1),
+            y: rand(-height * 0.1, height * 1.1),
+            r: rand(0.45, 1.4),
+            drift: rand(0.04, 0.16),
+            alpha: rand(0.04, 0.18),
+            color: Math.random() > 0.68 ? colors.gold : colors.jade,
+          }));
+        }
+
+        function drawBackground(t) {
+          ctx.clearRect(0, 0, width, height);
+
+          const base = ctx.createLinearGradient(0, 0, width, height);
+          base.addColorStop(0, "#020303");
+          base.addColorStop(0.42, "#07100e");
+          base.addColorStop(0.72, "#11100a");
+          base.addColorStop(1, "#180708");
+          ctx.fillStyle = base;
+          ctx.fillRect(0, 0, width, height);
+
+          const nebulaX = width * (0.48 + Math.sin(t * 0.000055) * 0.18);
+          const nebulaY = height * (0.54 + Math.cos(t * 0.000047) * 0.14);
+          const nebula = ctx.createRadialGradient(nebulaX, nebulaY, 0, nebulaX, nebulaY, Math.max(width, height) * 0.72);
+          nebula.addColorStop(0, "rgba(112, 216, 197, 0.12)");
+          nebula.addColorStop(0.28, "rgba(47, 84, 76, 0.10)");
+          nebula.addColorStop(0.58, "rgba(185, 154, 76, 0.07)");
+          nebula.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = nebula;
+          ctx.fillRect(0, 0, width, height);
+
+          const redGlow = ctx.createRadialGradient(width * 0.74, height * 0.32, 0, width * 0.74, height * 0.32, width * 0.46);
+          redGlow.addColorStop(0, "rgba(205, 55, 55, 0.06)");
+          redGlow.addColorStop(1, "rgba(205, 55, 55, 0)");
+          ctx.fillStyle = redGlow;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        function drawDistantGlyphs(t) {
+          const cx = width * 0.5;
+          const cy = height * 0.52;
+          const radius = Math.min(width, height) * 0.28;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(t * 0.000025);
+          ctx.strokeStyle = "rgba(199, 168, 93, 0.055)";
+          ctx.lineWidth = 1;
+          for (let i = 0; i < 3; i++) {
+            ctx.beginPath();
+            ctx.arc(0, 0, radius + i * 34, 0, TAU);
+            ctx.stroke();
+          }
+
+          ctx.strokeStyle = "rgba(118, 220, 199, 0.06)";
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 12) * TAU;
+            const x1 = Math.cos(a) * (radius - 24);
+            const y1 = Math.sin(a) * (radius - 24);
+            const x2 = Math.cos(a) * (radius + 66);
+            const y2 = Math.sin(a) * (radius + 66);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+          }
+
+          ctx.restore();
+        }
+
+        function updateParticles(dt, t) {
+          const cx = width * 0.5;
+          const cy = height * 0.5;
+          pointer.strength += ((pointer.active ? 1 : 0) - pointer.strength) * 0.07;
+
+          for (const p of particles) {
+            const orbit = Math.atan2(p.y - cy, p.x - cx) + Math.PI * 0.5;
+            const wave = Math.sin(t * 0.00033 + p.pulse + p.id * 0.17);
+            p.vx += Math.cos(orbit) * 0.0006 * p.layer + wave * 0.0009;
+            p.vy += Math.sin(orbit) * 0.0006 * p.layer + Math.cos(t * 0.00029 + p.id) * 0.0009;
+
+            if (pointer.strength > 0.01) {
+              const dx = pointer.x - p.x;
+              const dy = pointer.y - p.y;
+              const dist = Math.hypot(dx, dy) || 1;
+              if (dist < 210) {
+                const force = (1 - dist / 210) * pointer.strength * 0.018;
+                p.vx += (dx / dist) * force;
+                p.vy += (dy / dist) * force;
+              }
+            }
+
+            const maxSpeed = 0.58 + p.layer * 0.24;
+            const speed = Math.hypot(p.vx, p.vy);
+            if (speed > maxSpeed) {
+              p.vx = (p.vx / speed) * maxSpeed;
+              p.vy = (p.vy / speed) * maxSpeed;
+            }
+
+            p.vx *= 0.992;
+            p.vy *= 0.992;
+            p.x += p.vx * dt * 0.06;
+            p.y += p.vy * dt * 0.06;
+
+            if (p.x < -70) p.x = width + 70;
+            if (p.x > width + 70) p.x = -70;
+            if (p.y < -70) p.y = height + 70;
+            if (p.y > height + 70) p.y = -70;
+          }
+
+          for (const d of dust) {
+            d.x += d.drift * dt * 0.04;
+            d.y += Math.sin(t * 0.00018 + d.x * 0.004) * d.drift * dt * 0.012;
+            if (d.x > width + 50) {
+              d.x = -50;
+              d.y = rand(-height * 0.1, height * 1.1);
+            }
+          }
+        }
+
+        function drawDust(t) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          for (const d of dust) {
+            const a = d.alpha * (0.6 + Math.sin(t * 0.001 + d.x) * 0.4);
+            ctx.fillStyle = rgba(d.color, Math.max(0.01, a));
+            ctx.beginPath();
+            ctx.arc(d.x, d.y, d.r, 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        function drawConnections(t) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          const maxDist = Math.min(138, Math.max(104, width * 0.085));
+          for (let i = 0; i < particles.length; i++) {
+            const a = particles[i];
+            for (let j = i + 1; j < particles.length; j++) {
+              const b = particles[j];
+              const dx = a.x - b.x;
+              const dy = a.y - b.y;
+              const dist = Math.hypot(dx, dy);
+              if (dist > maxDist) continue;
+              const alpha = (1 - dist / maxDist) * 0.105 * (0.55 + Math.min(a.layer, b.layer));
+              if (alpha < 0.018) continue;
+              const blend = (a.layer + b.layer) * 0.5;
+              const col = blend > 0.68 ? colors.gold : colors.jade;
+              ctx.strokeStyle = rgba(col, alpha);
+              ctx.lineWidth = 0.55 + blend * 0.42;
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+            }
+          }
+
+          if (pointer.strength > 0.02) {
+            const grabDist = 155;
+            for (const p of particles) {
+              const dist = Math.hypot(pointer.x - p.x, pointer.y - p.y);
+              if (dist > grabDist) continue;
+              const alpha = Math.pow(1 - dist / grabDist, 1.35) * 0.5 * pointer.strength;
+              const grad = ctx.createLinearGradient(pointer.x, pointer.y, p.x, p.y);
+              grad.addColorStop(0, `rgba(184, 242, 230, ${alpha})`);
+              grad.addColorStop(0.52, `rgba(118, 220, 199, ${alpha * 0.42})`);
+              grad.addColorStop(1, `rgba(199, 168, 93, ${alpha * 0.2})`);
+              ctx.strokeStyle = grad;
+              ctx.lineWidth = 0.8 + (1 - dist / grabDist) * 1.1;
+              ctx.beginPath();
+              ctx.moveTo(pointer.x, pointer.y);
+              ctx.lineTo(p.x, p.y);
+              ctx.stroke();
+            }
+
+            const halo = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 130);
+            halo.addColorStop(0, `rgba(184, 242, 230, ${0.14 * pointer.strength})`);
+            halo.addColorStop(0.42, `rgba(118, 220, 199, ${0.06 * pointer.strength})`);
+            halo.addColorStop(1, "rgba(118, 220, 199, 0)");
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(pointer.x, pointer.y, 130, 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        function drawParticles(t) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          for (const p of particles) {
+            const blink = 0.55 + Math.sin(t * 0.001 * p.pulseSpeed + p.pulse) * 0.45;
+            const pointerDist = Math.hypot(pointer.x - p.x, pointer.y - p.y);
+            const lift = pointer.active ? Math.max(0, 1 - pointerDist / 180) : 0;
+            const alpha = 0.2 + blink * 0.42 + lift * 0.55;
+            const radius = p.r * (1 + lift * 1.5);
+
+            ctx.shadowBlur = 8 + lift * 22;
+            ctx.shadowColor = rgba(p.color, 0.45 + lift * 0.45);
+            ctx.fillStyle = rgba(p.color, alpha);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, radius, 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        function drawRipples(dt) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ripples = ripples.filter((r) => {
+            r.age += dt;
+            const life = r.age / r.duration;
+            if (life >= 1) return false;
+            for (let i = 0; i < 3; i++) {
+              const radius = r.radius * (life * 1.05 + i * 0.17);
+              const alpha = (1 - life) * (0.22 - i * 0.045);
+              ctx.setLineDash([2, 8 + i * 3]);
+              ctx.lineDashOffset = -life * 80 - i * 12;
+              ctx.strokeStyle = i === 0 ? rgba(colors.paleJade, alpha) : rgba(colors.gold, alpha * 0.72);
+              ctx.lineWidth = 1.1 + i * 0.45;
+              ctx.beginPath();
+              ctx.arc(r.x, r.y, radius, 0, TAU);
+              ctx.stroke();
+            }
+            return true;
+          });
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+
+        function frame(now) {
+          if (now - lastDraw < TARGET_FRAME_MS) {
+            requestAnimationFrame(frame);
+            return;
+          }
+          const dt = Math.min(42, now - last);
+          last = now;
+          lastDraw = now;
+
+          drawBackground(now);
+          drawDistantGlyphs(now);
+          updateParticles(dt, now);
+          drawDust(now);
+          drawConnections(now);
+          drawParticles(now);
+          drawRipples(dt);
+
+          requestAnimationFrame(frame);
+        }
+
+        addEventListener("resize", resize, { passive: true });
+        addEventListener("pointermove", (event) => {
+          pointer.x = event.clientX;
+          pointer.y = event.clientY;
+          pointer.active = true;
+        }, { passive: true });
+        addEventListener("pointerleave", () => {
+          pointer.active = false;
+        }, { passive: true });
+        addEventListener("pointerdown", (event) => {
+          pointer.x = event.clientX;
+          pointer.y = event.clientY;
+          pointer.active = true;
+          ripples.push({
+            x: pointer.x,
+            y: pointer.y,
+            age: 0,
+            duration: 3600,
+            radius: rand(120, 190),
+          });
+        }, { passive: true });
+
+        resize();
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>

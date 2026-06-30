@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bagua Point Cloud Prototype</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #030303;
+        --ink: #e8e0d0;
+        --line: rgba(232, 224, 208, 0.42);
+        --line-low: rgba(232, 224, 208, 0.16);
+        --red: #d83a35;
+        --gold: #c29b45;
+        --cyan: #62e1c8;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: var(--bg);
+        cursor: crosshair;
+      }
+
+      body {
+        font-family:
+          "Times New Roman", "Songti SC", "SimSun", "Noto Serif CJK SC", serif;
+      }
+
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+
+      .grain,
+      .vignette,
+      .scanlines,
+      .corner {
+        pointer-events: none;
+        position: fixed;
+        inset: 0;
+      }
+
+      .grain {
+        opacity: 0.22;
+        mix-blend-mode: overlay;
+        background-image:
+          radial-gradient(circle at 18% 23%, rgba(255, 255, 255, 0.08), transparent 1.7px),
+          radial-gradient(circle at 79% 61%, rgba(255, 255, 255, 0.05), transparent 1.2px);
+        background-size: 5px 5px, 7px 7px;
+      }
+
+      .vignette {
+        background:
+          radial-gradient(circle at 50% 48%, transparent 0 34%, rgba(0, 0, 0, 0.38) 62%, rgba(0, 0, 0, 0.88) 100%),
+          linear-gradient(90deg, rgba(15, 62, 51, 0.18), transparent 31%, transparent 70%, rgba(88, 19, 18, 0.19));
+      }
+
+      .scanlines {
+        opacity: 0.18;
+        background: repeating-linear-gradient(
+          0deg,
+          transparent 0,
+          transparent 4px,
+          rgba(255, 255, 255, 0.06) 5px
+        );
+      }
+
+      .corner::before,
+      .corner::after {
+        content: "";
+        position: absolute;
+        width: 46px;
+        height: 46px;
+        border-color: rgba(232, 224, 208, 0.42);
+      }
+
+      .corner::before {
+        left: 28px;
+        top: 28px;
+        border-left: 1px solid;
+        border-top: 1px solid;
+      }
+
+      .corner::after {
+        right: 28px;
+        bottom: 28px;
+        border-right: 1px solid;
+        border-bottom: 1px solid;
+      }
+
+      @media (max-width: 640px) {
+        .corner::before {
+          left: 18px;
+          top: 18px;
+        }
+
+        .corner::after {
+          right: 18px;
+          bottom: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="bagua" aria-label="Interactive point cloud bagua prototype"></canvas>
+    <div class="vignette"></div>
+    <div class="scanlines"></div>
+    <div class="grain"></div>
+    <div class="corner"></div>
+
+    <script>
+      (() => {
+        const canvas = document.querySelector("#bagua");
+        const ctx = canvas.getContext("2d", { alpha: false });
+        const TAU = Math.PI * 2;
+        const TRIGRAMS = [
+          [1, 1, 1],
+          [0, 1, 1],
+          [1, 0, 1],
+          [0, 0, 1],
+          [1, 1, 0],
+          [0, 1, 0],
+          [1, 0, 0],
+          [0, 0, 0],
+        ];
+
+        let width = 0;
+        let height = 0;
+        let dpr = 1;
+        let points = [];
+        let stars = [];
+        let galaxyDust = [];
+        let sparks = [];
+        let impacts = [];
+        let nextImpactAt = 0;
+        let diskRadius = 1;
+        let rotation = { x: -0.18, y: 0.07, z: -0.18 };
+        let velocity = { x: 0.000024, y: 0.000038, z: 0.000018 };
+        let targetTilt = { x: -0.18, y: 0.07 };
+        let pointer = { x: 0, y: 0, px: 0, py: 0, down: false, seen: false };
+        let ignition = 0.72;
+        let lastTime = performance.now();
+
+        const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+        const mix = (a, b, t) => a + (b - a) * t;
+
+        function layerLag(kind) {
+          if (kind === 5 || kind === 6 || kind === 7 || kind === 8 || kind === 9 || kind === 10) return -0.04;
+          if (kind === 3) return 0.18;
+          if (kind === 1 || kind === 2) return 0.36;
+          return 0.26;
+        }
+
+        function layerSpin(kind, time) {
+          const oneTurnPerTwoMinutes = TAU / 120;
+          const inner = kind === 5 || kind === 6 || kind === 7 || kind === 8 || kind === 9 || kind === 10;
+          return (inner ? -oneTurnPerTwoMinutes : oneTurnPerTwoMinutes) * time;
+        }
+
+        function spinPointByLayer(point, time) {
+          const angle = layerSpin(point.kind, time);
+          const cos = Math.cos(angle);
+          const sin = Math.sin(angle);
+          return {
+            ...point,
+            x: point.x * cos - point.y * sin,
+            y: point.x * sin + point.y * cos,
+          };
+        }
+
+        function addPoint(x, y, z, kind = 0, seed = Math.random(), weight = 1, radial = null) {
+          points.push({ x, y, z, kind, seed, weight, radial });
+        }
+
+        function addArc(radius, count, jitter, kind, z = 0, weight = 1) {
+          for (let i = 0; i < count; i++) {
+            const angle = (i / count) * TAU;
+            const noise = (Math.random() - 0.5) * jitter;
+            addPoint(
+              Math.cos(angle) * (radius + noise),
+              Math.sin(angle) * (radius + noise),
+              z + (Math.random() - 0.5) * 12,
+              kind,
+              Math.random(),
+              weight,
+              radius
+            );
+          }
+        }
+
+        function addLine(x1, y1, x2, y2, count, kind, z = 0, weight = 1) {
+          for (let i = 0; i < count; i++) {
+            const t = count <= 1 ? 0 : i / (count - 1);
+            addPoint(
+              mix(x1, x2, t) + (Math.random() - 0.5) * 2.4,
+              mix(y1, y2, t) + (Math.random() - 0.5) * 2.4,
+              z + (Math.random() - 0.5) * 9.6,
+              kind,
+              Math.random(),
+              weight,
+              Math.hypot(mix(x1, x2, t), mix(y1, y2, t))
+            );
+          }
+        }
+
+        function addBrokenLine(cx, cy, angle, half, gap, count, kind, z) {
+          const dx = Math.cos(angle);
+          const dy = Math.sin(angle);
+          const leftA = -half;
+          const leftB = -gap;
+          const rightA = gap;
+          const rightB = half;
+          addLine(cx + dx * leftA, cy + dy * leftA, cx + dx * leftB, cy + dy * leftB, count, kind, z, 1.1);
+          addLine(cx + dx * rightA, cy + dy * rightA, cx + dx * rightB, cy + dy * rightB, count, kind, z, 1.1);
+        }
+
+        function drawDottedEllipse(cx, cy, rx, ry, rotationAngle, alpha, color, dotSize, phase) {
+          const dots = 150;
+          const cosR = Math.cos(rotationAngle);
+          const sinR = Math.sin(rotationAngle);
+          for (let i = 0; i < dots; i++) {
+            const gate = Math.sin(i * 1.73 + phase) + Math.sin(i * 0.41 - phase * 2.3);
+            if (gate < -0.36) continue;
+            const t = (i / dots) * TAU + phase * 0.018;
+            const jitter = 1 + 0.016 * Math.sin(i * 5.7 + phase);
+            const x = Math.cos(t) * rx * jitter;
+            const y = Math.sin(t) * ry * jitter;
+            const px = cx + x * cosR - y * sinR;
+            const py = cy + x * sinR + y * cosR;
+            const flicker = 0.48 + 0.52 * Math.pow(Math.sin(i * 0.93 + phase) * 0.5 + 0.5, 1.8);
+            ctx.fillStyle = `rgba(${color}, ${alpha * flicker})`;
+            ctx.beginPath();
+            ctx.arc(px, py, dotSize * (0.72 + flicker * 0.7), 0, TAU);
+            ctx.fill();
+          }
+        }
+
+        function buildStars() {
+          stars = [];
+          const count = Math.round(clamp((width * height) / 1400, 560, 1600));
+          for (let i = 0; i < count; i++) {
+            stars.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              z: Math.random(),
+              size: 0.35 + Math.random() * 1.45,
+              speed: 1.5 + Math.random() * 8,
+              pulse: Math.random() * TAU,
+              hue: Math.random(),
+            });
+          }
+        }
+
+        function buildGalaxyDust() {
+          galaxyDust = [];
+          const count = Math.round(clamp((width * height) / 1250, 680, 1900));
+          for (let i = 0; i < count; i++) {
+            const t = Math.random();
+            const spread = (Math.random() - 0.5) * (0.08 + Math.random() * 0.28);
+            galaxyDust.push({
+              t,
+              spread,
+              size: 0.25 + Math.random() * 1.25,
+              alpha: 0.12 + Math.random() * 0.46,
+              speed: 0.018 + Math.random() * 0.042,
+              pulse: Math.random() * TAU,
+              warm: Math.random() > 0.76,
+            });
+          }
+        }
+
+        function taijiBoundaryX(y, radius) {
+          const half = radius / 2;
+          if (y < 0) {
+            return -Math.sqrt(Math.max(0, half * half - (y + half) * (y + half)));
+          }
+          return Math.sqrt(Math.max(0, half * half - (y - half) * (y - half)));
+        }
+
+        function taijiKind(x, y, radius, dotRadius) {
+          const topDot = Math.hypot(x, y + radius * 0.5) <= dotRadius;
+          const bottomDot = Math.hypot(x, y - radius * 0.5) <= dotRadius;
+          if (topDot) return 8;
+          if (bottomDot) return 9;
+          return x > taijiBoundaryX(y, radius) ? 6 : 5;
+        }
+
+        function addTaiji(radius) {
+          addArc(radius, 660, 0.75, 10, 26, 0.78);
+          const dotRadius = radius * 0.145;
+          for (let i = 0; i < 3200; i++) {
+            const angle = Math.random() * TAU;
+            const distance = Math.sqrt(Math.random()) * radius;
+            const x = Math.cos(angle) * distance;
+            const y = Math.sin(angle) * distance;
+            const tone = taijiKind(x, y, radius, dotRadius);
+            const edge = 1 - distance / radius;
+            addPoint(
+              x + (Math.random() - 0.5) * 0.7,
+              y + (Math.random() - 0.5) * 0.7,
+              29 + Math.sin((x / radius) * 5.2 + (y / radius) * 3.3) * 4.8 + (Math.random() - 0.5) * 4.8,
+              tone,
+              Math.random(),
+              (tone === 5 ? 1.02 : tone === 6 ? 0.52 : tone === 8 ? 1.2 : 0.86) + edge * 0.3,
+              distance
+            );
+          }
+
+          const eyes = [
+            { x: 0, y: -radius * 0.5, kind: 8, count: 420, r: dotRadius, weight: 1.45 },
+            { x: 0, y: radius * 0.5, kind: 9, count: 420, r: dotRadius, weight: 1.2 },
+          ];
+          for (const eye of eyes) {
+            for (let i = 0; i < eye.count; i++) {
+              const angle = Math.random() * TAU;
+              const distance = Math.sqrt(Math.random()) * eye.r;
+              addPoint(
+                eye.x + Math.cos(angle) * distance,
+                eye.y + Math.sin(angle) * distance,
+                38 + (Math.random() - 0.5) * 3.6,
+                eye.kind,
+                Math.random(),
+                eye.weight,
+                Math.hypot(eye.x, eye.y)
+              );
+            }
+          }
+
+          for (let i = 0; i < 420; i++) {
+            const y = mix(-radius * 0.96, radius * 0.96, i / 419);
+            const x = taijiBoundaryX(y, radius);
+            addPoint(
+              x + (Math.random() - 0.5) * 1.15,
+              y + (Math.random() - 0.5) * 1.15,
+              39 + (Math.random() - 0.5) * 3.4,
+              10,
+              Math.random(),
+              0.72,
+              Math.hypot(x, y)
+            );
+          }
+
+          for (const eye of eyes) {
+            addArc(eye.r, 150, 0.45, 10, 42, 0.72);
+            const offsetStart = points.length - 180;
+            for (let i = offsetStart; i < points.length; i++) {
+              points[i].x += eye.x;
+              points[i].y += eye.y;
+              points[i].radial = Math.hypot(points[i].x, points[i].y);
+            }
+          }
+        }
+
+        function buildBagua() {
+          points = [];
+          const scale = Math.min(width, height) * 0.468;
+          const outer = scale;
+          diskRadius = outer;
+          const inner = scale * 0.26;
+
+          addArc(outer, 1250, 2.5, 1, 0, 1);
+          addArc(outer * 0.84, 980, 1.7, 1, 2, 0.88);
+          addArc(outer * 0.58, 780, 1.1, 1, -3, 0.86);
+          addTaiji(inner);
+
+          for (let i = 0; i < 64; i++) {
+            const angle = (i / 64) * TAU;
+            const r1 = outer * (i % 8 === 0 ? 0.78 : 0.88);
+            const r2 = outer * 1.01;
+            addLine(Math.cos(angle) * r1, Math.sin(angle) * r1, Math.cos(angle) * r2, Math.sin(angle) * r2, i % 8 === 0 ? 34 : 16, 2, 0, 0.62);
+          }
+
+          for (let i = 0; i < 8; i++) {
+            const sector = -Math.PI / 2 + (i / 8) * TAU;
+            const radial = outer * 0.7;
+            const tangent = sector + Math.PI / 2;
+            const cx = Math.cos(sector) * radial;
+            const cy = Math.sin(sector) * radial;
+            const lines = TRIGRAMS[i];
+            const lineGap = outer * 0.066;
+            const lineHalf = outer * 0.156;
+            const breakGap = outer * 0.038;
+
+            addLine(Math.cos(sector) * inner * 1.32, Math.sin(sector) * inner * 1.32, Math.cos(sector) * outer * 0.97, Math.sin(sector) * outer * 0.97, 118, 2, -4, 0.32);
+
+            for (let row = 0; row < 3; row++) {
+              const offset = (row - 1) * lineGap;
+              const lx = cx + Math.cos(sector) * offset;
+              const ly = cy + Math.sin(sector) * offset;
+              if (lines[row]) {
+                addLine(
+                  lx - Math.cos(tangent) * lineHalf,
+                  ly - Math.sin(tangent) * lineHalf,
+                  lx + Math.cos(tangent) * lineHalf,
+                  ly + Math.sin(tangent) * lineHalf,
+                  92,
+                  3,
+                  16 + row * 2,
+                  1.22
+                );
+              } else {
+                addBrokenLine(lx, ly, tangent, lineHalf, breakGap, 40, 3, 16 + row * 2);
+              }
+            }
+          }
+
+          for (let i = 0; i < 4200; i++) {
+            const angle = Math.random() * TAU;
+            const radius = Math.sqrt(Math.random()) * outer * 0.98;
+            if (radius < inner * 1.18) continue;
+            const warped = Math.sin(angle * 3 + radius * 0.014) * 7;
+            addPoint(
+              Math.cos(angle) * radius,
+              Math.sin(angle) * radius,
+              warped * 1.2 + (Math.random() - 0.5) * 28.8,
+              0,
+              Math.random(),
+              0.34 + Math.random() * 0.56,
+              radius
+            );
+          }
+        }
+
+        function resize() {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          width = window.innerWidth;
+          height = window.innerHeight;
+          canvas.width = Math.round(width * dpr);
+          canvas.height = Math.round(height * dpr);
+          canvas.style.width = width + "px";
+          canvas.style.height = height + "px";
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          buildStars();
+          buildGalaxyDust();
+          buildBagua();
+        }
+
+        function rotatePoint(point, lag = 0) {
+          const rx = rotation.x - lag * 0.13;
+          const ry = rotation.y + lag * 0.18;
+          const rz = rotation.z - lag * 0.08;
+          const sx = Math.sin(rx);
+          const cx = Math.cos(rx);
+          const sy = Math.sin(ry);
+          const cy = Math.cos(ry);
+          const sz = Math.sin(rz);
+          const cz = Math.cos(rz);
+
+          let x = point.x;
+          let y = point.y;
+          let z = point.z;
+
+          let y1 = y * cx - z * sx;
+          let z1 = y * sx + z * cx;
+          y = y1;
+          z = z1;
+
+          let x1 = x * cy + z * sy;
+          z1 = -x * sy + z * cy;
+          x = x1;
+          z = z1;
+
+          x1 = x * cz - y * sz;
+          y1 = x * sz + y * cz;
+
+          return { x: x1, y: y1, z };
+        }
+
+        function drawStars(time) {
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
+          for (const star of stars) {
+            const driftX = time * star.speed * (0.16 + star.z * 0.45);
+            const driftY = time * star.speed * (0.035 + star.z * 0.12);
+            const x = (star.x + driftX) % (width + 80) - 40;
+            const y = (star.y + driftY + Math.sin(time * 0.08 + star.pulse) * 9) % (height + 80) - 40;
+            const twinkle = 0.32 + Math.pow(Math.sin(time * (0.8 + star.z * 2.1) + star.pulse) * 0.5 + 0.5, 3) * 0.68;
+            const warm = star.hue > 0.78;
+            const cool = star.hue < 0.2;
+            const color = warm ? "230, 190, 112" : cool ? "118, 224, 211" : "232, 224, 208";
+            ctx.fillStyle = `rgba(${color}, ${twinkle * (0.18 + star.z * 0.54)})`;
+            ctx.beginPath();
+            ctx.arc(x, y, star.size * (0.55 + star.z * 0.95), 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        function drawGalaxy(time) {
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
+          const drift = (time * 0.04) % 1;
+          ctx.translate(width * 0.5, height * 0.57);
+          ctx.rotate(-0.24);
+
+          const bandWidth = width * 1.85;
+          const bandHeight = Math.min(width, height) * 1.16;
+          const core = ctx.createRadialGradient(0, 0, 0, 0, 0, bandWidth * 0.58);
+          core.addColorStop(0, "rgba(224, 229, 218, 0.14)");
+          core.addColorStop(0.2, "rgba(152, 183, 172, 0.09)");
+          core.addColorStop(0.52, "rgba(194, 170, 112, 0.052)");
+          core.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.scale(1, 0.62);
+          ctx.fillStyle = core;
+          ctx.beginPath();
+          ctx.arc(0, 0, bandWidth * 0.58, 0, TAU);
+          ctx.fill();
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          ctx.translate(width * 0.5, height * 0.57);
+          ctx.rotate(-0.24);
+          for (const dust of galaxyDust) {
+            const t = (dust.t + drift * dust.speed * 18) % 1;
+            const x = (t - 0.5) * bandWidth;
+            const y = dust.spread * bandHeight + Math.sin(time * 0.08 + dust.pulse) * 4;
+            const lane = Math.exp(-Math.abs(dust.spread) * 4.9);
+            const twinkle = 0.7 + Math.sin(time * 0.55 + dust.pulse) * 0.22;
+            const color = dust.warm ? "214, 174, 105" : "210, 226, 219";
+            ctx.fillStyle = `rgba(${color}, ${dust.alpha * lane * twinkle * 1.55})`;
+            ctx.beginPath();
+            ctx.arc(x, y, dust.size * (0.7 + lane * 0.7), 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        function drawMist(time) {
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
+          for (let i = 0; i < 6; i++) {
+            const drift = time * (0.018 + i * 0.004);
+            const x = width * (0.18 + i * 0.13) + Math.sin(drift + i) * width * 0.12;
+            const y = height * (0.38 + Math.sin(drift * 0.7 + i) * 0.18);
+            const radius = Math.min(width, height) * (0.16 + i * 0.026);
+            const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+            gradient.addColorStop(0, `rgba(${i % 2 ? "118, 168, 158" : "168, 154, 118"}, 0.036)`);
+            gradient.addColorStop(0.48, "rgba(190, 185, 158, 0.018)");
+            gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        function scheduleImpacts(time) {
+          if (!nextImpactAt) nextImpactAt = time + 5 + Math.random() * 3;
+          if (time < nextImpactAt) return;
+
+          const angle = Math.random() * TAU;
+          const radius = diskRadius * (0.28 + Math.sqrt(Math.random()) * 0.58);
+          addImpact(Math.cos(angle) * radius, Math.sin(angle) * radius, time, 1.08 + Math.random() * 0.45);
+          nextImpactAt = time + 5 + Math.random() * 3;
+        }
+
+        function addImpact(x, y, time, power = 1) {
+          impacts.push({
+            x,
+            y,
+            start: time,
+            duration: 5.8 + Math.random() * 1.4,
+            power,
+            hue: Math.random() > 0.45 ? "gold" : "cyan",
+          });
+          if (impacts.length > 4) impacts.shift();
+        }
+
+        function impactField(point, time) {
+          let hit = 0;
+          let lift = 0;
+          let tint = 0;
+          for (const impact of impacts) {
+            const age = time - impact.start;
+            const progress = clamp(age / impact.duration, 0, 1);
+            const distance = Math.hypot(point.x - impact.x, point.y - impact.y);
+            const wave = diskRadius * (0.08 + progress * 0.62);
+            const widthBand = diskRadius * (0.0525 + progress * 0.09);
+            const ring = Math.exp(-Math.pow((distance - wave) / widthBand, 2));
+            const core = Math.exp(-Math.pow(distance / (diskRadius * 0.07), 2)) * Math.pow(1 - progress, 2.4);
+            const decay = Math.pow(1 - progress, 0.74);
+            const energy = (ring * decay * 1.28 + core * 1.75) * impact.power;
+            hit += energy;
+            tint += energy * (impact.hue === "gold" ? -0.45 : 0.65);
+            lift += (ring * Math.sin(progress * Math.PI) * 22 + core * 34 * Math.pow(1 - progress, 1.2)) * impact.power;
+          }
+          return {
+            hit: clamp(hit, 0, 1.4),
+            lift: clamp(lift, 0, diskRadius * 0.14),
+            tint: clamp(tint, -1, 1),
+          };
+        }
+
+        function projectDiskPoint(x, y, z, centerX, centerY, perspective) {
+          const p = rotatePoint({ x, y, z }, -0.04);
+          const depth = perspective / (perspective - p.z);
+          return {
+            x: centerX + p.x * depth,
+            y: centerY + p.y * depth * 0.82,
+            depth,
+            z: p.z,
+          };
+        }
+
+        function drawImpactBlooms(time, centerX, centerY, perspective) {
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
+          for (const impact of impacts) {
+            const age = time - impact.start;
+            const progress = clamp(age / impact.duration, 0, 1);
+            const fade = Math.pow(1 - progress, 1.55) * impact.power;
+            if (fade <= 0) continue;
+
+            const projected = projectDiskPoint(impact.x, impact.y, 44, centerX, centerY, perspective);
+            const ring = diskRadius * (0.08 + progress * 0.62) * projected.depth;
+            const core = diskRadius * (0.035 + progress * 0.05) * projected.depth;
+            const color = impact.hue === "gold" ? "218, 178, 94" : "116, 224, 207";
+
+            if (progress < 0.18) {
+              const trail = 1 - progress / 0.18;
+              const angle = -0.82;
+              const tx = Math.cos(angle) * diskRadius * 0.18 * projected.depth;
+              const ty = Math.sin(angle) * diskRadius * 0.12 * projected.depth;
+              const streak = ctx.createLinearGradient(projected.x - tx, projected.y - ty, projected.x, projected.y);
+              streak.addColorStop(0, "rgba(0, 0, 0, 0)");
+              streak.addColorStop(0.52, `rgba(${color}, ${0.12 * trail})`);
+              streak.addColorStop(1, `rgba(232, 224, 208, ${0.28 * trail})`);
+              ctx.strokeStyle = streak;
+              ctx.lineWidth = Math.max(0.8, 2.2 * projected.depth * trail);
+              ctx.beginPath();
+              ctx.moveTo(projected.x - tx, projected.y - ty);
+              ctx.lineTo(projected.x, projected.y);
+              ctx.stroke();
+            }
+
+            const burst = ctx.createRadialGradient(projected.x, projected.y, 0, projected.x, projected.y, core * 3.3);
+            burst.addColorStop(0, `rgba(${color}, ${0.48 * fade})`);
+            burst.addColorStop(0.34, `rgba(232, 224, 208, ${0.18 * fade})`);
+            burst.addColorStop(0.55, `rgba(${color}, ${0.1 * fade})`);
+            burst.addColorStop(1, "rgba(0, 0, 0, 0)");
+            ctx.fillStyle = burst;
+            ctx.beginPath();
+            ctx.arc(projected.x, projected.y, core * 3.3, 0, TAU);
+            ctx.fill();
+
+            drawDottedEllipse(
+              projected.x,
+              projected.y,
+              ring,
+              ring * 0.72,
+              -0.18,
+              0.36 * fade,
+              color,
+              Math.max(0.55, 1.25 * projected.depth * (1 - progress * 0.22)),
+              impact.start * 9 + progress * 5
+            );
+
+            drawDottedEllipse(
+              projected.x,
+              projected.y,
+              ring * 1.2,
+              ring * 0.88,
+              -0.18,
+              0.12 * fade,
+              "232, 224, 208",
+              Math.max(0.36, 0.72 * projected.depth),
+              impact.start * 13 - progress * 4
+            );
+          }
+          ctx.restore();
+        }
+
+        function drawSparks(time) {
+          ctx.save();
+          ctx.globalCompositeOperation = "screen";
+          sparks = sparks.filter((spark) => {
+            spark.life -= 0.018;
+            spark.x += spark.vx;
+            spark.y += spark.vy;
+            const alpha = clamp(spark.life, 0, 1);
+            ctx.fillStyle = `rgba(98, 225, 200, ${alpha * 0.75})`;
+            ctx.fillRect(spark.x, spark.y, 1.2 + alpha * 2, 1.2);
+            return spark.life > 0;
+          });
+          if (Math.random() < 0.32) {
+            const a = Math.random() * TAU;
+            const r = Math.min(width, height) * (0.18 + Math.random() * 0.24);
+            sparks.push({
+              x: width / 2 + Math.cos(a) * r,
+              y: height / 2 + Math.sin(a) * r * 0.72,
+              vx: (Math.random() - 0.5) * 0.4,
+              vy: (Math.random() - 0.5) * 0.4,
+              life: 0.35 + Math.random() * 0.65,
+            });
+          }
+          ctx.restore();
+        }
+
+        function render(now) {
+          const dt = Math.min(34, now - lastTime);
+          lastTime = now;
+          const time = now * 0.001;
+
+          rotation.x += velocity.x * dt;
+          rotation.y += velocity.y * dt;
+          rotation.z += velocity.z * dt;
+          rotation.x += (targetTilt.x - rotation.x) * 0.009;
+          rotation.y += (targetTilt.y - rotation.y) * 0.009;
+          velocity.x *= 0.996;
+          velocity.y *= 0.996;
+          velocity.z *= 0.9965;
+          ignition = Math.max(0, ignition - dt * 0.00055);
+          scheduleImpacts(time);
+          impacts = impacts.filter((impact) => time - impact.start < impact.duration);
+
+          ctx.fillStyle = "#030303";
+          ctx.fillRect(0, 0, width, height);
+          drawGalaxy(time);
+          drawStars(time);
+          drawMist(time);
+
+          const centerX = width / 2;
+          const centerY = height / 2;
+          const perspective = Math.min(width, height) * 1.65;
+          const gradientRadius = Math.min(width, height) * 0.468;
+          const projected = [];
+
+          for (let i = 0; i < points.length; i++) {
+            const point = points[i];
+            const spunPoint = spinPointByLayer(point, time);
+            const field = impactField(spunPoint, time);
+            const lag = layerLag(point.kind);
+            const p = rotatePoint({ x: spunPoint.x, y: spunPoint.y, z: point.z + field.lift }, lag);
+            const depth = perspective / (perspective - p.z);
+            const x = centerX + p.x * depth;
+            const y = centerY + p.y * depth * 0.82;
+            const front = clamp((p.z + diskRadius * 0.74) / (diskRadius * 1.48), 0.06, 1);
+            const appear = clamp((time - point.seed * 2.2) * 0.75, 0, 1);
+            const radial = clamp((point.radial ?? Math.hypot(point.x, point.y)) / gradientRadius, 0, 1);
+            projected.push({ point, x, y, z: p.z, depth, front, impactHit: field.hit, impactTint: field.tint, waveLift: field.lift, appear, radial });
+          }
+
+          const drawProjectedItem = (item) => {
+            if (item.x < -60 || item.x > width + 60 || item.y < -60 || item.y > height + 60) return;
+            const { point } = item;
+            const base =
+              point.kind === 3
+                ? [232, 224, 208]
+                : point.kind === 10
+                  ? [194, 155, 69]
+                : point.kind === 9
+                  ? [6, 8, 8]
+                  : point.kind === 8
+                    ? [232, 226, 204]
+                : point.kind === 7
+                  ? [205, 184, 132]
+                  : point.kind === 6
+                    ? [54, 79, 72]
+                    : point.kind === 5
+                      ? [245, 240, 224]
+                      : point.kind === 2
+                    ? [194, 155, 69]
+                    : point.kind === 1
+                      ? [194, 155, 69]
+                      : [98, 225, 200];
+            const centerGlow = Math.pow(1 - item.radial, 1.45);
+            const outerGlow = Math.pow(item.radial, 1.85);
+            const kindAlpha =
+              point.kind === 10
+                ? 0.72
+                : point.kind === 9
+                  ? 1.08
+                  : point.kind === 8
+                    ? 1.1
+                    : point.kind === 6
+                      ? 0.7
+                      : point.kind === 5
+                        ? 0.96
+                        : 1;
+            const alpha =
+              (0.04 +
+                item.front * 0.42 +
+                item.impactHit * (point.kind === 10 ? 0.32 : 0.78) +
+                ignition * 0.08 +
+                centerGlow * (point.kind === 10 ? 0.06 : 0.28) +
+                outerGlow * 0.08) *
+              point.weight *
+              item.appear *
+              kindAlpha;
+            const kindSize =
+              point.kind === 3
+                ? 0.62
+                : point.kind === 1
+                  ? 0.42
+                : point.kind === 8 || point.kind === 9
+                  ? 0.66
+                  : point.kind === 10
+                    ? 0.24
+                  : point.kind === 5 || point.kind === 6
+                    ? 0.34
+                    : point.kind === 7
+                      ? 0.38
+                      : 0.3;
+            const size =
+              kindSize *
+              (1 + centerGlow * 0.5) *
+              item.depth *
+              (1 + item.impactHit * 0.28 + ignition * 0.1);
+
+            const eyePoint = point.kind === 8 || point.kind === 9;
+            const impactCold = clamp(item.impactHit * Math.max(0, item.impactTint) * 0.48, 0, 0.58);
+            const impactWarm = clamp(item.impactHit * Math.max(0, -item.impactTint) * 0.5, 0, 0.6);
+            const boundaryPoint = point.kind === 10;
+            const cyanMix = eyePoint || boundaryPoint ? 0 : clamp(centerGlow * 0.9 - outerGlow * 0.08 + impactCold, 0, 0.76);
+            const goldMix = eyePoint ? 0 : boundaryPoint ? 0.26 : clamp(outerGlow * 0.72 + impactWarm, 0, 0.8);
+            const r = Math.round(base[0] * (1 - cyanMix - goldMix) + 98 * cyanMix + 214 * goldMix);
+            const g = Math.round(base[1] * (1 - cyanMix - goldMix) + 225 * cyanMix + 174 * goldMix);
+            const b = Math.round(base[2] * (1 - cyanMix - goldMix) + 200 * cyanMix + 96 * goldMix);
+            const alphaCap = point.kind === 8 ? 0.46 : point.kind === 9 ? 0.82 : 0.74 + item.impactHit * 0.08;
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${clamp(alpha, 0, alphaCap)})`;
+            ctx.beginPath();
+            ctx.arc(item.x, item.y, size, 0, TAU);
+            ctx.fill();
+          };
+
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          drawImpactBlooms(time, centerX, centerY, perspective);
+          for (const item of projected) {
+            if (item.point.kind !== 9) drawProjectedItem(item);
+          }
+          ctx.globalCompositeOperation = "source-over";
+          for (const item of projected) {
+            if (item.point.kind === 9) drawProjectedItem(item);
+          }
+          ctx.restore();
+
+          drawSparks(time);
+
+          requestAnimationFrame(render);
+        }
+
+        function flick(dx, dy) {
+          velocity.y += clamp(dx * 0.0000007, -0.00022, 0.00022);
+          velocity.x += clamp(dy * 0.0000006, -0.00018, 0.00018);
+          velocity.z += clamp((dx - dy) * 0.00000018, -0.00007, 0.00007);
+        }
+
+        window.addEventListener("resize", resize);
+        window.addEventListener("pointermove", (event) => {
+          pointer.seen = true;
+          pointer.x = event.clientX;
+          pointer.y = event.clientY;
+          const dx = pointer.x - pointer.px;
+          const dy = pointer.y - pointer.py;
+          if (pointer.px || pointer.py) {
+            flick(dx, dy);
+            targetTilt.x = mix(targetTilt.x, -0.18 + (pointer.y / height - 0.5) * 0.1, 0.03);
+            targetTilt.y = mix(targetTilt.y, 0.07 + (pointer.x / width - 0.5) * 0.12, 0.03);
+          }
+          pointer.px = pointer.x;
+          pointer.py = pointer.y;
+        });
+        window.addEventListener("pointerdown", (event) => {
+          ignition = 0.85;
+          velocity.z += 0.00016;
+          velocity.y += 0.00012;
+          const localX = (event.clientX - width / 2) / 0.92;
+          const localY = (event.clientY - height / 2) / (0.82 * 0.92);
+          const distance = Math.hypot(localX, localY);
+          if (distance < diskRadius * 0.95) {
+            addImpact(localX, localY, performance.now() * 0.001, 1.35);
+            nextImpactAt = performance.now() * 0.001 + 5;
+          }
+        });
+
+        resize();
+        requestAnimationFrame(render);
+      })();
+    </script>
+  </body>
+</html>

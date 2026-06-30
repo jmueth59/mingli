@@ -13,11 +13,17 @@ interface Props {
 
 export function DailyPageClient({ qian, dateStr }: Props) {
   const lang = useLang();
+  const displayDate = new Date(dateStr).toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+  });
   return (
     <div className="container mx-auto max-w-3xl px-4 py-8 md:py-12">
       <div className="text-center mb-6">
         <div className="text-xs text-muted-foreground tracking-widest mb-1">
-          {dateStr}
+          {displayDate}
         </div>
         <h1 className="font-heading text-3xl md:text-4xl font-semibold mb-2">
           {lang === "en" ? "Today's Fortune" : "今日一签"}
@@ -27,7 +33,7 @@ export function DailyPageClient({ qian, dateStr }: Props) {
         </p>
       </div>
 
-      <DailyQianCard qian={qian} variant="full" dateStr={dateStr} />
+      <DailyQianCard qian={qian} variant="full" dateStr={displayDate} />
 
       <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
         <Link href="/qian">
