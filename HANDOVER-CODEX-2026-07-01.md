@@ -31,6 +31,12 @@
    - 已改为干净 remote: `https://github.com/jmueth59/mingli.git`。
    - 仍建议用户到 GitHub 立即 revoke 旧 PAT, 因为它出现在历史上下文中。
 
+5. **`/api/auth/me` 未登录 500**
+   - Vercel project 当前没有 Turso/MiniMax 等生产环境变量。
+   - auth route 顶层 import `@/lib/auth`, 进而初始化 `@/db`。
+   - 缺 Turso env 时数据库回退 `file:./mingli.db`, Vercel serverless 无法打开本地 SQLite, 报 `ConnectionFailed("Unable to open connection to local database ./mingli.db: 14")`。
+   - 修复: `/api/auth/me` 和 logout 只在存在 `mingli_session` cookie 时动态 import auth/db 模块；未登录时直接返回 `{ user: null }`。
+
 ### 0.2 当前线上验证
 
 - 当前可访问生产 alias: `https://mingli-murex.vercel.app`
@@ -44,16 +50,17 @@
 - Playwright 验证:
   - 首页 iframe 已加载
   - iframe 内 canvas 存在
-  - 没有 console error
+  - `/api/auth/me` 修复后应不再产生未登录 500
 - `npm run lint`: pass
 - `npm run build`: pass
 
 ### 0.3 当前剩余事项
 
 1. 配置 `mingli.dev` / `www.mingli.dev` 到 Vercel。
-2. 如果之后继续用 GitHub 推送, 确保 `gh auth status` 当前账号具备 repo 写权限。
-3. 旧 GitHub PAT 需要 revoke。
-4. 之后可继续做完整 11 工具 smoke test、Sentry、支付正式化。
+2. 在 Vercel 配置生产 env: `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `MINIMAX_BASE_URL`, `MINIMAX_API_KEY`, `NEXT_PUBLIC_SITE_URL`, `RESEND_API_KEY`。
+3. 如果之后继续用 GitHub 推送, 确保 `gh auth status` 当前账号具备 repo 写权限。
+4. 旧 GitHub PAT 需要 revoke。
+5. 之后可继续做完整 11 工具 smoke test、Sentry、支付正式化。
 
 ---
 
@@ -288,6 +295,8 @@ Vercel:
   ✅ public alias: https://mingli-murex.vercel.app
   ✅ latest deployment: https://mingli-qpiw67rp7-svenshop.vercel.app
   ✅ /prototypes/* iframe fix 已上线
+  ✅ /api/auth/me 未登录 500 已在代码层修复
+  ⚠️  Vercel env 为空, 登录/AI/数据库功能上线前必须补齐
   ❌  mingli.dev 没配 DNS (生产域名)
 
 测试:
@@ -309,10 +318,11 @@ User:
 
 ## 9. 后续优先级建议
 
-1. **配 mingli.dev DNS**: 切到正式生产域名。
-2. **revoke 旧 GitHub PAT**: remote 已清理, 但旧 token 仍应撤销。
-3. **完整 11 工具 smoke test**: 登录、游客模式、AI fallback、Turso 读写。
-4. **P1/P2 任务**: Sentry / 真支付 / 监控。
+1. **补齐 Vercel env**: 当前 Vercel 没有生产环境变量, 登录/AI/数据库功能会受影响。
+2. **配 mingli.dev DNS**: 切到正式生产域名。
+3. **revoke 旧 GitHub PAT**: remote 已清理, 但旧 token 仍应撤销。
+4. **完整 11 工具 smoke test**: 登录、游客模式、AI fallback、Turso 读写。
+5. **P1/P2 任务**: Sentry / 真支付 / 监控。
 
 ---
 
