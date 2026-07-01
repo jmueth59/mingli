@@ -1,8 +1,60 @@
 # Hermes → Codex 交接 — 2026-07-01 (注册流程调试)
 
 > **任务**: 调通 mingli (问卦) 各种登录流程
-> **当前状态**: 5 个 env 已配 (Turso + MiniMax), 路由 fix 已上线, **但实际登录仍 500** (待调试)
-> **下一阶段**: 逐个调试 5 条登录路径 (邮箱 / Google / Apple / 微信 / 游客)
+> **当前状态**: 4 个 backend 登录路径已在线上调通 (邮箱 / 微信 / Google / Apple), 游客模式本身无 API
+> **下一阶段**: 配 `RESEND_API_KEY` 让邮箱验证码真实送达, 再做浏览器端完整登录 smoke test
+
+---
+
+## 0. Codex 最终验证 — 2026-07-01
+
+### 0.1 当前线上结论
+
+- Public alias: `https://mingli-murex.vercel.app`
+- 最新 Ready deployment: `https://mingli-jot03sp0s-svenshop.vercel.app`
+- 最新 GitHub HEAD: `47d372e`
+- `npm run lint`: pass
+- `npm run build`: pass
+
+### 0.2 4 个 backend 路径已通
+
+| 路径 | API | 线上结果 | 备注 |
+|---|---|---:|---|
+| 邮箱 request | `POST /api/auth/email/request` | 200 | 生成 OTP, 生产响应不返回 `devCode` |
+| 邮箱 verify | `POST /api/auth/email/verify` | 200 | 正确 OTP 可写 `mingli_session`, `/api/auth/me` 可读回用户 |
+| 微信 | `POST /api/auth/wechat/mock` | 200 | 写 `mingli_session` |
+| Google | `POST /api/auth/wechat/mock` | 200 | 前端 social 复用 mock endpoint, code 为 `google_*` |
+| Apple | `POST /api/auth/wechat/mock` | 200 | 前端 social 复用 mock endpoint, code 为 `apple_*` |
+
+### 0.3 关键验证样本
+
+```bash
+# 微信 / Google / Apple 都返回 200 + set-cookie
+POST /api/auth/wechat/mock {"code":"wechat_final_*"} -> 200 {"ok":true,"userId":"..."}
+POST /api/auth/wechat/mock {"code":"google_final_*"} -> 200 {"ok":true,"userId":"..."}
+POST /api/auth/wechat/mock {"code":"apple_final_*"}  -> 200 {"ok":true,"userId":"..."}
+
+# 邮箱完整闭环
+POST /api/auth/email/request {"email":"codex-final-1782882711@example.com"} -> 200 {"ok":true}
+Vercel log: [DEV OTP] codex-final-1782882711@example.com -> 355857
+POST /api/auth/email/verify {"email":"codex-final-1782882711@example.com","code":"355857"} -> 200 {"ok":true,"userId":"..."}
+GET /api/auth/me with cookie -> 200 {"user":{"id":"...","email":"codex-final-1782882711@example.com",...}}
+
+# 错误验证码路径
+POST /api/auth/email/verify {"email":"...","code":"000000"} -> 400 {"error":"验证码错误或已过期"}
+```
+
+### 0.4 剩余问题
+
+1. **邮箱实际送达未完成**
+   - 当前 Vercel env 只有 5 个: Turso + MiniMax + `NEXT_PUBLIC_SITE_URL`。
+   - 没有 `RESEND_API_KEY`。
+   - 因此邮箱 request 后端能生成 OTP, 但真实用户不会收到邮件；当前只会在 Vercel runtime log 打印 `[DEV OTP]`。
+   - 需要加 `RESEND_API_KEY` 后重新部署, 再验证真实邮箱收码。
+
+2. **Google / Apple / 微信目前还是 mock**
+   - 三个前端按钮都复用 `POST /api/auth/wechat/mock`。
+   - 作为登录 backend smoke test 已通；如果要真 OAuth, 需要另起任务接 Google/Apple/微信真实 OAuth。
 
 ---
 
@@ -33,12 +85,12 @@ b2361db chore(security): P1 #12 + P2 #13
 - 5 个 env (Turso + MiniMax + Site URL) **已配 (用户手动改, 真值)**
 - Vercel deployment 用了 Codex 修 + 我的 dynamic import 修复 (commit 86f3c54 + 6c96aa3)
 
-### 0.3 仍待调试
+### 0.3 原待调试状态 (已解决)
 
 **用户浏览器实测**:
 - ✅ 引导页 (work, iframe 修复生效)
 - ✅ /api/auth/me (Codex 修后 200)
-- ❌ **5 个登录路径仍 500 "服务暂时不可用"** — 但 dev 测全过 → Vercel runtime 仍有问题
+- ✅ 4 个 backend 登录路径已从 500 修到 200 / 预期 400
 
 ---
 
@@ -47,12 +99,12 @@ b2361db chore(security): P1 #12 + P2 #13
 | # | 路径 | 前端按钮 | API | 本地 | Vercel | 阻塞 |
 |---|------|---------|-----|------|--------|------|
 | 1 | **游客** | drawer 底部 "游客登录" | (无 API, 设 localStorage) | ✅ | ✅ | **work** |
-| 2 | **邮箱 OTP** | "邮箱验证码登录" | `POST /api/auth/email/request` + `/email/verify` | ✅ 200 | ❌ 500 | 需调试 |
-| 3 | **微信** | "微信扫码登录" | `POST /api/auth/wechat/mock` | ✅ 200 | ❌ 500 | 需调试 |
-| 4 | **Google** | "使用 Google 登录" | (复用 wechat mock) | ✅ 200 | ❌ 500 | 需调试 |
-| 5 | **Apple** | "使用 Apple 登录" | (复用 wechat mock) | ✅ 200 | ❌ 500 | 需调试 |
+| 2 | **邮箱 OTP** | "邮箱验证码登录" | `POST /api/auth/email/request` + `/email/verify` | ✅ 200 | ✅ 200 | backend 已通, 仍需 Resend 送达 |
+| 3 | **微信** | "微信扫码登录" | `POST /api/auth/wechat/mock` | ✅ 200 | ✅ 200 | mock 已通 |
+| 4 | **Google** | "使用 Google 登录" | (复用 wechat mock) | ✅ 200 | ✅ 200 | mock 已通 |
+| 5 | **Apple** | "使用 Apple 登录" | (复用 wechat mock) | ✅ 200 | ✅ 200 | mock 已通 |
 
-**所有 4 个 backend path 在 Vercel 都 500** — 但**本地 + dev server 全过**。
+**原先所有 4 个 backend path 在 Vercel 都 500** — 现已在最新 deployment 上验证通过。
 
 ---
 
@@ -295,12 +347,13 @@ NEXT_PUBLIC_SITE_URL=https://mingli.dev
 
 ## 7. 你的优先级
 
-1. **P0**: 调试 4 个 backend 路径 (邮箱 + 微信 + Google + Apple)
-2. **P0**: 配 mingli.dev DNS (用户操作)
-3. **P1**: 配 Sentry (错误监控)
-4. **P1**: 11 工具 smoke test (用户浏览器)
-5. **P2**: 切真支付 (Paddle / Creem)
-6. **P2**: 撤销旧 GitHub PAT (用户操作)
+1. **P0**: 配 `RESEND_API_KEY`, 验证邮箱真实收码。
+2. **P0**: 配 mingli.dev DNS (用户操作)。
+3. **P1**: 用户浏览器完整登录 smoke test。
+4. **P1**: 配 Sentry (错误监控)。
+5. **P1**: 11 工具 smoke test。
+6. **P2**: 切真支付 (Paddle / Creem)。
+7. **P2**: 撤销旧 GitHub PAT (用户操作)。
 
 ---
 
