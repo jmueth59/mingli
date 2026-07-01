@@ -3,8 +3,11 @@
 // P0: dynamic import 避免 Vercel 无 Turso env 时顶层 import 失败
 import { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
+import { isMockAuthAllowed, productionNotFound } from '@/lib/server/security';
 
 export async function POST(req: NextRequest) {
+  if (!isMockAuthAllowed()) return productionNotFound();
+
   let body: { code?: string };
   try { body = await req.json(); } catch { return jsonError('Invalid JSON', 400); }
   const code = (body.code || '').trim();

@@ -3,10 +3,9 @@
 // 输出: { qian, readingId }
 
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { getRandomQian } from "@/lib/qian/qian-list";
-import { getUserBySession } from "@/lib/auth";
 import { saveReading } from "@/lib/readings";
+import { requireApiUser } from "@/lib/server/security";
 
 export async function POST(req: Request) {
   // 单独解析 body: parse 失败 → 400, 业务错误 → 400/500
@@ -27,6 +26,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "问题不能超过 200 字" }, { status: 400 });
     }
 
+    const auth = await requireApiUser();
+    if (auth.response) return auth.response;
+
     const qian = getRandomQian();
     const result = {
       qian: {
@@ -43,13 +45,10 @@ export async function POST(req: Request) {
       drawnAt: new Date().toISOString(),
     };
 
-    const cookieStore = await cookies();
-    const sid = cookieStore.get('mingli_session')?.value;
-    const user = sid ? await getUserBySession(sid) : null;
     const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null;
 
     const saved = await saveReading({
-      userId: user?.id || null,
+      userId: auth.user?.id || null,
       kind: 'qian',
       question: question.trim(),
       payload: result as unknown as Record<string, unknown>,

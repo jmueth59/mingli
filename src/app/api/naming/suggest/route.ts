@@ -3,10 +3,9 @@
 // 输出: 3 个候选名字 + readingId
 
 import { NextRequest } from 'next/server';
-import { cookies } from 'next/headers';
 import { suggestNames } from '@/lib/naming/suggest';
-import { getUserBySession } from '@/lib/auth';
 import { saveReading } from '@/lib/readings';
+import { requireApiUser } from '@/lib/server/security';
 
 export async function POST(req: NextRequest) {
   // 单独解析 body: parse 失败 → 400, 业务错误 → 400/500
@@ -41,6 +40,9 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: '请填写完整出生时间' }, { status: 400 });
     }
 
+    const auth = await requireApiUser();
+    if (auth.response) return auth.response;
+
     const candidates = suggestNames(
       surname,
       Number(year), Number(month), Number(day), Number(hour),
@@ -61,13 +63,10 @@ export async function POST(req: NextRequest) {
       castAt: new Date().toISOString(),
     };
 
-    const cookieStore = await cookies();
-    const sid = cookieStore.get('mingli_session')?.value;
-    const user = sid ? await getUserBySession(sid) : null;
     const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null;
 
     const saved = await saveReading({
-      userId: user?.id || null,
+      userId: auth.user?.id || null,
       kind: 'naming',
       question: question.trim() || `为新生儿起名 - 姓 ${surname}`,
       payload: {

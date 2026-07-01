@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { coinsToHexagram } from "@/lib/zhouyi/hexagram";
 import hexagramsEnriched from "@/lib/zhouyi/hexagrams-enriched.json";
-import { getUserBySession } from "@/lib/auth";
 import { saveReading } from "@/lib/readings";
+import { requireApiUser } from "@/lib/server/security";
 
 const TRIGRAM_NAMES = ["坤", "震", "坎", "艮", "巽", "离", "兑", "乾"];
 
@@ -25,6 +24,9 @@ export async function POST(req: Request) {
     if (question.length > 200) {
       return NextResponse.json({ error: "问题不能超过 200 字" }, { status: 400 });
     }
+
+    const auth = await requireApiUser();
+    if (auth.response) return auth.response;
 
     // 投掷 6 次铜钱,每次随机 0 (阴) 或 1 (阳)
     const coins = Array.from({ length: 6 }, () => (Math.random() < 0.5 ? 0 : 1));
@@ -54,13 +56,10 @@ export async function POST(req: Request) {
     };
 
     // 存档 (登录用户)
-    const cookieStore = await cookies();
-    const sid = cookieStore.get('mingli_session')?.value;
-    const user = sid ? await getUserBySession(sid) : null;
     const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null;
 
     const saved = await saveReading({
-      userId: user?.id || null,
+      userId: auth.user?.id || null,
       kind: 'hexagram',
       question: question.trim(),
       payload: result as unknown as Record<string, unknown>,

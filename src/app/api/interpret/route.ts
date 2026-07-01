@@ -6,12 +6,11 @@
 import { NextRequest } from 'next/server';
 import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
 import { parseInterpretSections, getPreviewProgress } from '@/lib/interpret/format';
-import { cookies } from 'next/headers';
 import { HEXAGRAMS } from '@/lib/nihai/tianji';
 import { searchClassics } from '@/lib/classics';
 import type { InterpretContext } from '@/lib/interpret/prompts';
-import { getUserBySession } from '@/lib/auth';
 import { saveReading, getReading } from '@/lib/readings';
+import { requireApiUser } from '@/lib/server/security';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -44,6 +43,9 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   // 拉相关倪海厦引文 — 用卦名搜 HEAGRAMS.niInterpretation
   const hexEntry = HEXAGRAMS.find((h) => h.name === body.hexagramName);
   const nihaiQuotes: string[] = [];
@@ -57,10 +59,7 @@ export async function POST(req: NextRequest) {
   // 关联到 reading 记录 (如果传了 readingId) — 用 getReading 验权
   let readingId = body.readingId;
   if (readingId) {
-    const cookieStore0 = await cookies();
-    const sid0 = cookieStore0.get('mingli_session')?.value;
-    const user0 = sid0 ? await getUserBySession(sid0) : null;
-    const row = await getReading(readingId, user0?.id || null);
+    const row = await getReading(readingId, auth.user?.id || null);
     if (!row) readingId = undefined; // 不允许看,降级到无 ID 模式
   }
 
@@ -116,12 +115,9 @@ export async function POST(req: NextRequest) {
                 .where(eq(t.id, readingId));
             } else {
               // 没传 readingId 也要存(匿名+ IP 限流)
-              const cookieStore1 = await cookies();
-              const sid1 = cookieStore1.get('mingli_session')?.value;
-              const user1 = sid1 ? await getUserBySession(sid1) : null;
               const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null;
               const saved = await saveReading({
-                userId: user1?.id || null,
+                userId: auth.user?.id || null,
                 kind: 'hexagram',
                 question: body.question.trim(),
                 payload: {

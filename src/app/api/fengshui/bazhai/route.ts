@@ -6,12 +6,11 @@
 //   event: chunk   { chunk: "..." }                 — AI 流式文本
 //   event: done    { full: "..." }                  — 完成
 
-import { cookies } from 'next/headers';
 import { saveReading } from '@/lib/readings';
-import { getUserBySession } from '@/lib/auth';
 import { calcBazhai } from '@/lib/fengshui/bazhai';
 import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
 import type { BazhaiInput } from '@/lib/fengshui/types';
+import { requireApiUser } from '@/lib/server/security';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -34,6 +33,9 @@ export async function POST(req: Request) {
     });
   }
 
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   // 2. 算八宅命卦 (纯查表)
   let bazhaiResult;
   try {
@@ -46,10 +48,6 @@ export async function POST(req: Request) {
   }
 
   // 3. 取登录态
-  const cookieStore = await cookies();
-  const sid = cookieStore.get('mingli_session')?.value;
-  const user = sid ? await getUserBySession(sid) : null;
-
   // 4. 起 SSE
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -74,7 +72,7 @@ export async function POST(req: Request) {
             onDone: async (text) => {
               try {
                 await saveReading({
-                  userId: user?.id || null,
+                  userId: auth.user?.id || null,
                   kind: 'fengshui',
                   question: question || `${gender === 'male' ? '男' : '女'} · ${year}年生 · 八宅命卦`,
                   payload: {

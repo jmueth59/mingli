@@ -55,6 +55,10 @@ export async function requestEmailOtp(email: string): Promise<AuthResult> {
   const RESEND_KEY = process.env.RESEND_API_KEY;
   let devCode: string | undefined;
 
+  if (process.env.NODE_ENV === 'production' && (!RESEND_KEY || RESEND_KEY === 'mock')) {
+    return { ok: false, error: '邮箱服务未配置' };
+  }
+
   if (RESEND_KEY && RESEND_KEY !== 'mock') {
     try {
       const r = await fetch('https://api.resend.com/emails', {
@@ -72,10 +76,16 @@ export async function requestEmailOtp(email: string): Promise<AuthResult> {
       });
       if (!r.ok) {
         console.error('Resend error:', await r.text());
-        devCode = code; // fallback
+        if (process.env.NODE_ENV === 'production') {
+          return { ok: false, error: '邮件发送失败' };
+        }
+        devCode = code; // dev fallback
       }
     } catch (e) {
       console.error('Resend send failed:', e);
+      if (process.env.NODE_ENV === 'production') {
+        return { ok: false, error: '邮件发送失败' };
+      }
       devCode = code;
     }
   } else {

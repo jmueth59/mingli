@@ -1,9 +1,8 @@
 // POST /api/bazi/cast — 排八字
 import { NextRequest } from 'next/server';
-import { cookies } from 'next/headers';
 import { calcBazi } from '@/lib/bazi/bazi';
-import { getUserBySession } from '@/lib/auth';
 import { saveReading } from '@/lib/readings';
+import { requireApiUser } from '@/lib/server/security';
 
 export async function POST(req: NextRequest) {
   // 单独解析 body: parse 失败 → 400, 业务错误 → 400/500
@@ -43,6 +42,9 @@ export async function POST(req: NextRequest) {
       return Response.json({ error: 'year 必须在 1900-2100 之间' }, { status: 400 });
     }
 
+    const auth = await requireApiUser();
+    if (auth.response) return auth.response;
+
     const bazi = calcBazi(Number(year), Number(month), Number(day), Number(hour), Number(minute));
 
     const result = {
@@ -54,13 +56,10 @@ export async function POST(req: NextRequest) {
       castAt: new Date().toISOString(),
     };
 
-    const cookieStore = await cookies();
-    const sid = cookieStore.get('mingli_session')?.value;
-    const user = sid ? await getUserBySession(sid) : null;
     const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null;
 
     const saved = await saveReading({
-      userId: user?.id || null,
+      userId: auth.user?.id || null,
       kind: 'bazi',
       question: question.trim() || `四柱命盘 - ${bazi.lunar.yearInChinese}年生`,
       payload: result as unknown as Record<string, unknown>,

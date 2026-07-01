@@ -2,11 +2,10 @@
 // POST /api/fengshui/sha
 // body: { description, residentBirthYear?, question? }
 
-import { cookies } from 'next/headers';
 import { saveReading } from '@/lib/readings';
-import { getUserBySession } from '@/lib/auth';
 import { calcSha } from '@/lib/fengshui/sha';
 import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
+import { requireApiUser } from '@/lib/server/security';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,6 +28,9 @@ export async function POST(req: Request) {
     });
   }
 
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   let shaResult;
   try {
     shaResult = calcSha({
@@ -40,10 +42,6 @@ export async function POST(req: Request) {
       status: 500, headers: { 'content-type': 'application/json' },
     });
   }
-
-  const cookieStore = await cookies();
-  const sid = cookieStore.get('mingli_session')?.value;
-  const user = sid ? await getUserBySession(sid) : null;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -69,7 +67,7 @@ export async function POST(req: Request) {
             onDone: async (text) => {
               try {
                 await saveReading({
-                  userId: user?.id || null,
+                  userId: auth.user?.id || null,
                   kind: 'fengshui',
                   question: body.question || `煞气识别: ${body.description?.slice(0, 30) || ''}...`,
                   payload: {

@@ -24,10 +24,8 @@ export async function POST(req: NextRequest) {
     const result = await requestEmailOtp(email);
     if (!result.ok) return jsonError(result.error || '发送失败', 400);
 
-    // dev/mock 模式回传 OTP 方便测试; 配真实 RESEND_API_KEY 后生产不会回传
-    const showDevCode = process.env.NODE_ENV !== 'production'
-      || process.env.RESEND_API_KEY === 'mock'
-      || process.env.EMAIL_OTP_DEBUG === '1';
+    // 生产环境绝不回传 OTP; 本地开发可保留调试体验。
+    const showDevCode = process.env.NODE_ENV !== 'production' && process.env.EMAIL_OTP_DEBUG !== '0';
     return Response.json({
       ok: true,
       devCode: showDevCode ? result.devCode : undefined,

@@ -3,12 +3,11 @@
 // 输出: SSE 流式 4 段式起名解读
 
 import { NextRequest } from 'next/server';
-import { cookies } from 'next/headers';
 import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
 import { parseInterpretSections, getPreviewProgress } from '@/lib/interpret/format';
 import { saveReading, getReading } from '@/lib/readings';
-import { getUserBySession } from '@/lib/auth';
 import type { NamingContext } from '@/lib/interpret/prompts';
+import { requireApiUser } from '@/lib/server/security';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,12 +20,12 @@ export async function POST(req: NextRequest) {
     return new Response('{"error":"缺少姓氏或候选名字"}', { status: 400, headers: { 'content-type': 'application/json' } });
   }
 
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   let readingId = body.readingId;
   if (readingId) {
-    const cookieStore0 = await cookies();
-    const sid0 = cookieStore0.get('mingli_session')?.value;
-    const user0 = sid0 ? await getUserBySession(sid0) : null;
-    const row = await getReading(readingId, user0?.id || null);
+    const row = await getReading(readingId, auth.user?.id || null);
     if (!row) readingId = undefined;
   }
 
@@ -74,12 +73,9 @@ export async function POST(req: NextRequest) {
                 .set({ interpretation: fullText, interpretationMode: isAIEnabled() ? 'minimax' : 'mock' })
                 .where(eq(t.id, readingId));
             } else {
-              const cookieStore1 = await cookies();
-              const sid1 = cookieStore1.get('mingli_session')?.value;
-              const user1 = sid1 ? await getUserBySession(sid1) : null;
               const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null;
               const saved = await saveReading({
-                userId: user1?.id || null,
+                userId: auth.user?.id || null,
                 kind: 'naming',
                 question: ctx.question,
                 payload: { ...ctx, candidates: ctx.candidates },

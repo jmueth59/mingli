@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { generateChart } from "@/lib/ziwei/algorithm";
 import type { BirthInfo } from "@/lib/ziwei/types";
+import { requireApiUser } from "@/lib/server/security";
 
 export async function POST(req: Request) {
   // 单独解析 body: parse 失败 → 400, 业务错误 → 400/500
@@ -31,6 +32,9 @@ export async function POST(req: Request) {
     if (!Number.isFinite(hourNum) || hourNum < 0 || hourNum > 11) {
       return NextResponse.json({ error: "hour 必须是 0-11 的时辰支" }, { status: 400 });
     }
+
+    const auth = await requireApiUser();
+    if (auth.response) return auth.response;
 
     const birth: BirthInfo = {
       year: yearNum,

@@ -6,13 +6,12 @@
 //   event: chunk   { chunk: "..." }                 — AI 流式文本
 //   event: done    { full: "..." }                  — 完成
 
-import { cookies } from 'next/headers';
 import { saveReading } from '@/lib/readings';
-import { getUserBySession } from '@/lib/auth';
 import { calcRedLine } from '@/lib/yinyuan/red';
 import { callAIStream } from '@/lib/interpret/client';
 import { isAIEnabled } from '@/lib/interpret/client';
 import type { YinyuanInput } from '@/lib/yinyuan/types';
+import { requireApiUser } from '@/lib/server/security';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -39,6 +38,9 @@ export async function POST(req: Request) {
     });
   }
 
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   // 2. 算红线 (纯结构化,无 AI)
   let redResult;
   try {
@@ -51,10 +53,6 @@ export async function POST(req: Request) {
   }
 
   // 3. 取登录态 (可选)
-  const cookieStore = await cookies();
-  const sid = cookieStore.get('mingli_session')?.value;
-  const user = sid ? await getUserBySession(sid) : null;
-
   // 4. 写 readings (匿名限流也写 — 仅占位)
   // 红线测算不需要先解读解锁流程,直接保存完整解读结果
   // v1 暂不接付费墙,所有解读免费
@@ -84,7 +82,7 @@ export async function POST(req: Request) {
               // 保存完整解读到 readings
               try {
                 await saveReading({
-                  userId: user?.id || null,
+                  userId: auth.user?.id || null,
                   kind: 'yinyuan',
                   question: question || `${gender === 'male' ? '男' : '女'} · ${year}-${month}-${day} · 红线测算`,
                   payload: {

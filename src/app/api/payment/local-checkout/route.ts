@@ -5,8 +5,11 @@ import { cookies } from 'next/headers';
 import { getUserBySession } from '@/lib/auth';
 import { getReading } from '@/lib/readings';
 import { createLocalOrder } from '@/lib/payment/local';
+import { isMockPaymentAllowed, productionNotFound } from '@/lib/server/security';
 
 export async function POST(req: Request) {
+  if (!isMockPaymentAllowed()) return productionNotFound();
+
   const cookieStore = await cookies();
   const sid = cookieStore.get('mingli_session')?.value;
   const user = sid ? await getUserBySession(sid) : null;
