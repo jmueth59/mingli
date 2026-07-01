@@ -10,6 +10,7 @@ import { users, sessions, otps } from '@/db/schema';
 const SESSION_TTL_DAYS = 30;
 const OTP_TTL_MIN = 10;
 const OTP_LENGTH = 6;
+const DEFAULT_EMAIL_FROM = '问卦 mingli <noreply@mail.mingli.dev>';
 
 export type AuthProvider = 'email' | 'wechat' | 'google' | 'apple';
 
@@ -53,6 +54,7 @@ export async function requestEmailOtp(email: string): Promise<AuthResult> {
 
   // 发邮件 (没 RESEND_API_KEY 时控制台打印,方便 dev 测试)
   const RESEND_KEY = process.env.RESEND_API_KEY;
+  const EMAIL_FROM = process.env.EMAIL_FROM || DEFAULT_EMAIL_FROM;
   let devCode: string | undefined;
 
   if (process.env.NODE_ENV === 'production' && (!RESEND_KEY || RESEND_KEY === 'mock')) {
@@ -68,7 +70,7 @@ export async function requestEmailOtp(email: string): Promise<AuthResult> {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          from: '问卦 mingli <noreply@mingli.ai>',
+          from: EMAIL_FROM,
           to: email,
           subject: `【问卦】验证码 ${code}`,
           html: `<p>您的验证码是 <strong>${code}</strong>,10 分钟内有效。</p><p>如果不是您本人操作,请忽略此邮件。</p>`,
