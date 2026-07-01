@@ -1,5 +1,5 @@
-// MiniMax M3 API wrapper — OpenAI 兼容
-// 流式输出,无 key 时 fallback 到 mock
+// MiniMax M3 API wrapper - OpenAI compatible
+// Stream real API when available; always keep mock fallback for launch resilience.
 
 import OpenAI from 'openai';
 import type { InterpretContext } from './prompts';
@@ -12,11 +12,16 @@ export interface StreamCallbacks {
   onError: (e: Error) => void;
 }
 
-const BASE_URL = process.env.MINIMAX_BASE_URL || 'https://api.minimax.chat/v1';
+const DEFAULT_BASE_URL = 'https://api.minimax.io/v1';
 const MODEL = process.env.MINIMAX_MODEL || 'MiniMax-M3';
 const MAX_TOKENS: number = 4096;
 
 let client: OpenAI | null = null;
+
+function normalizeBaseURL(raw: string | undefined): string {
+  const base = (raw || DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
+  return base.endsWith('/v1') ? base : `${base}/v1`;
+}
 
 function getClient(): OpenAI | null {
   if (client) return client;
@@ -24,7 +29,7 @@ function getClient(): OpenAI | null {
   if (!key || key === 'mock') return null;
   client = new OpenAI({
     apiKey: key,
-    baseURL: BASE_URL,
+    baseURL: normalizeBaseURL(process.env.MINIMAX_BASE_URL),
   });
   return client;
 }
@@ -34,9 +39,34 @@ export function isAIEnabled(): boolean {
   return !!process.env.MINIMAX_API_KEY && process.env.MINIMAX_API_KEY !== 'mock';
 }
 
+async function runMockStream(ctx: InterpretContext, cb: StreamCallbacks): Promise<void> {
+  let acc = '';
+  try {
+    let stream;
+    if (ctx.mode === 'qian') stream = mockQianStream(ctx);
+    else if (ctx.mode === 'bazi') stream = mockBaziStream(ctx);
+    else if (ctx.mode === 'naming') stream = mockNamingStream(ctx);
+    else if (ctx.mode === 'dream') stream = mockDreamStream(ctx);
+    else if (ctx.mode === 'yinyuan-red') stream = mockYinyuanRedStream(ctx);
+    else if (ctx.mode === 'fengshui-bazhai') stream = mockFengshuiBazhaiStream(ctx);
+    else if (ctx.mode === 'fengshui-house') stream = mockFengshuiHouseStream(ctx);
+    else if (ctx.mode === 'fengshui-date') stream = mockFengshuiDateStream(ctx);
+    else if (ctx.mode === 'fengshui-sha') stream = mockFengshuiShaStream(ctx);
+    else if (ctx.mode === 'fengshui-bazi') stream = mockFengshuiBaziStream(ctx);
+    else stream = mockInterpretStream(ctx as any);
+    for await (const chunk of stream) {
+      acc += chunk;
+      cb.onChunk(chunk);
+    }
+    cb.onDone(acc);
+  } catch (e) {
+    cb.onError(e instanceof Error ? e : new Error(String(e)));
+  }
+}
+
 /**
  * 流式调用 MiniMax
- * 如果没 key,自动 fallback 到 mock
+ * 如果没 key 或 MiniMax 请求失败,自动 fallback 到 mock
  */
 export async function callAIStream(
   ctx: InterpretContext,
@@ -44,28 +74,7 @@ export async function callAIStream(
 ): Promise<void> {
   const c = getClient();
   if (!c) {
-    let acc = '';
-    try {
-      let stream;
-      if (ctx.mode === 'qian') stream = mockQianStream(ctx);
-      else if (ctx.mode === 'bazi') stream = mockBaziStream(ctx);
-      else if (ctx.mode === 'naming') stream = mockNamingStream(ctx);
-      else if (ctx.mode === 'dream') stream = mockDreamStream(ctx);
-      else if (ctx.mode === 'yinyuan-red') stream = mockYinyuanRedStream(ctx);
-      else if (ctx.mode === 'fengshui-bazhai') stream = mockFengshuiBazhaiStream(ctx);
-      else if (ctx.mode === 'fengshui-house') stream = mockFengshuiHouseStream(ctx);
-      else if (ctx.mode === 'fengshui-date') stream = mockFengshuiDateStream(ctx);
-      else if (ctx.mode === 'fengshui-sha') stream = mockFengshuiShaStream(ctx);
-      else if (ctx.mode === 'fengshui-bazi') stream = mockFengshuiBaziStream(ctx);
-      else stream = mockInterpretStream(ctx as any);
-      for await (const chunk of stream) {
-        acc += chunk;
-        cb.onChunk(chunk);
-      }
-      cb.onDone(acc);
-    } catch (e) {
-      cb.onError(e instanceof Error ? e : new Error(String(e)));
-    }
+    await runMockStream(ctx, cb);
     return;
   }
 
@@ -91,7 +100,8 @@ export async function callAIStream(
     }
     cb.onDone(acc);
   } catch (e) {
-    cb.onError(e instanceof Error ? e : new Error(String(e)));
+    console.error('[MiniMax] stream failed, falling back to mock:', e);
+    await runMockStream(ctx, cb);
   }
 }
 
