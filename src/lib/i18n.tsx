@@ -84,12 +84,12 @@ const DICT = {
   },
   "home.why3Title": { zh: "海外华人友好", en: "Built for Diaspora" },
   "home.why3Body": {
-    zh: "面向懂命理的海外华人,中英双语,微信扫码登录,本地文化 + 全球视野。",
-    en: "Made for overseas Chinese who value tradition — bilingual, WeChat login, global access.",
+    zh: "面向懂命理的海外华人,中英双语,邮箱与 Google 登录,本地文化 + 全球视野。",
+    en: "Made for overseas Chinese who value tradition — bilingual, email and Google sign-in, global access.",
   },
   "home.pricing": {
-    zh: "起卦免费,试读前 30% 解读 · 解锁完整解读 ¥29.9 起",
-    en: "Casting is free. Preview 30% of the AI reading. Unlock full reading from ¥29.9",
+    zh: "注册赠送 3 次 AI 解读 · Pro 订阅 $4.99/月无限使用",
+    en: "3 free AI readings at sign-up. Pro subscription: $4.99/month unlimited.",
   },
 
   // ----- 6 工具卡 (在主页) -----
@@ -236,13 +236,13 @@ const DICT = {
   },
   "page.my.empty": { zh: "还没有任何解读记录", en: "No readings yet" },
   "page.my.firstCast": { zh: "开始第一次起卦", en: "Cast your first hexagram" },
-  "page.my.unlocked": { zh: "已解锁", en: "Unlocked" },
-  "page.my.locked": { zh: "未解锁", en: "Locked" },
+  "page.my.unlocked": { zh: "完整解读", en: "Full reading" },
+  "page.my.locked": { zh: "已保存", en: "Saved" },
   "page.my.hasReading": { zh: "已生成解读", en: "Reading ready" },
-  "page.my.unlockBtn": { zh: "解锁 ¥29.9", en: "Unlock ¥29.9" },
+  "page.my.unlockBtn": { zh: "订阅 Pro", en: "Subscribe Pro" },
   "page.my.previewHint": {
-    zh: "完整解读已生成 · 解锁后查看全部内容",
-    en: "Full reading generated. Unlock to see all.",
+    zh: "额度用完后可订阅 Pro 继续使用",
+    en: "Subscribe to Pro when your credits run out.",
   },
 
   // ----- 通用 form -----

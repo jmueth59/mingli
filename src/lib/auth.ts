@@ -6,6 +6,7 @@ import { randomUUID, randomBytes } from 'node:crypto';
 import { eq, and, gt, desc } from 'drizzle-orm';
 import { db, ensureSchema } from '@/db';
 import { users, sessions, otps } from '@/db/schema';
+import { grantSignupCredits, signupCreditsExpireAt, SIGNUP_CREDITS } from '@/lib/payment/credits';
 
 const SESSION_TTL_DAYS = 30;
 const OTP_TTL_MIN = 10;
@@ -147,10 +148,13 @@ export async function verifyEmailOtp(email: string, code: string): Promise<AuthR
       nickname: email.split('@')[0],
       avatarUrl: null,
       locale: 'zh-CN',
+      creditsRemaining: SIGNUP_CREDITS,
+      creditsExpiresAt: signupCreditsExpireAt(),
       createdAt: new Date(),
       lastSeenAt: null,
     };
     await db.insert(users).values(user);
+    await grantSignupCredits(user.id).catch((e) => console.error('[auth] grant signup credits failed:', e));
   }
 
   return issueSession(user.id);
@@ -204,10 +208,13 @@ export async function mockWechatLogin(code: string): Promise<AuthResult> {
       nickname: `${providerLabel(provider)} ${mockOpenid.slice(-4)}`,
       avatarUrl: null,
       locale: 'zh-CN',
+      creditsRemaining: SIGNUP_CREDITS,
+      creditsExpiresAt: signupCreditsExpireAt(),
       createdAt: new Date(),
       lastSeenAt: null,
     };
     await db.insert(users).values(user);
+    await grantSignupCredits(user.id).catch((e) => console.error('[auth] grant signup credits failed:', e));
   }
 
   return issueSession(user.id);
@@ -246,10 +253,13 @@ export async function loginWithSocialProfile(profile: SocialProfile): Promise<Au
       nickname: profile.nickname || (email ? email.split('@')[0] : `${providerLabel(profile.provider)} ${profile.providerUserId.slice(-4)}`),
       avatarUrl: profile.avatarUrl || null,
       locale: 'zh-CN',
+      creditsRemaining: SIGNUP_CREDITS,
+      creditsExpiresAt: signupCreditsExpireAt(),
       createdAt: new Date(),
       lastSeenAt: null,
     };
     await db.insert(users).values(user);
+    await grantSignupCredits(user.id).catch((e) => console.error('[auth] grant signup credits failed:', e));
   }
 
   return issueSession(user.id);

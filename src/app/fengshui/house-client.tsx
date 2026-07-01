@@ -93,6 +93,10 @@ export function HouseClient() {
           question: form.question.trim() || undefined,
         }),
       });
+      if (r.status === 402) {
+        window.location.href = "/pricing";
+        return;
+      }
       if (!r.ok || !r.body) {
         const data = await r.json().catch(() => ({}));
         throw new Error(data.error || (lang === "en" ? "Failed" : "测算失败"));

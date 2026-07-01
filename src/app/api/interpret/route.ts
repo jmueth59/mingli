@@ -11,6 +11,7 @@ import { searchClassics } from '@/lib/classics';
 import type { InterpretContext } from '@/lib/interpret/prompts';
 import { saveReading, getReading } from '@/lib/readings';
 import { requireApiUser } from '@/lib/server/security';
+import { requireAiEntitlement } from '@/lib/payment/entitlements';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -62,6 +63,14 @@ export async function POST(req: NextRequest) {
     const row = await getReading(readingId, auth.user?.id || null);
     if (!row) readingId = undefined; // 不允许看,降级到无 ID 模式
   }
+
+  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+  const entitlementError = await requireAiEntitlement({
+    userId: auth.user.id,
+    feature: 'hexagram',
+    readingId,
+  });
+  if (entitlementError) return entitlementError;
 
   const ctx: InterpretContext = {
     mode: 'hexagram',

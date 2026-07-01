@@ -32,7 +32,6 @@ export function QianClient() {
   const [drawn, setDrawn] = useState<QianState | null>(null);
   const [interpretation, setInterpretation] = useState<string>("");
   const [interpretLoading, setInterpretLoading] = useState(false);
-  const [showPaywall, setShowPaywall] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const CATEGORY_BADGE: Record<string, string> = {
@@ -59,7 +58,6 @@ export function QianClient() {
     setShaking(true);
     setDrawn(null);
     setInterpretation("");
-    setShowPaywall(false);
 
     // 摇签动画 1.2s
     await new Promise((r) => setTimeout(r, 1200));
@@ -99,6 +97,10 @@ export function QianClient() {
           readingId: drawn.readingId,
         }),
       });
+      if (r.status === 402) {
+        window.location.href = "/pricing";
+        return;
+      }
       if (!r.ok || !r.body) {
         const data = await r.json();
         throw new Error(data.error || "解读失败");
@@ -121,12 +123,6 @@ export function QianClient() {
             setInterpretation(acc);
           } else if (eventType === "done") {
             setInterpretation(payload.full || acc);
-            // 试读结束,弹付费墙
-            if (!payload.full || payload.full.length < 1000) {
-              setShowPaywall(false); // mock 内容可能短,不强制
-            } else {
-              setShowPaywall(true);
-            }
           } else if (eventType === "error") {
             throw new Error(payload.message);
           }
@@ -225,16 +221,6 @@ export function QianClient() {
                 <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap font-serif leading-relaxed">
                   {interpretation}
                 </div>
-                {showPaywall && (
-                  <div className="mt-4 p-4 rounded-lg bg-brand/10 border border-brand/30 text-center">
-                    <p className="text-sm text-muted-foreground mb-3">
-                      解签内容已生成 · 登录后保存到「我的解读」
-                    </p>
-                    <Button onClick={() => window.location.href = '/my'} variant="outline" size="sm">
-                      查看我的解读
-                    </Button>
-                  </div>
-                )}
               </div>
             )}
           </CardContent>

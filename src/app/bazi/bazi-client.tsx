@@ -87,6 +87,10 @@ export function BaziClient() {
           readingId,
         }),
       });
+      if (r.status === 402) {
+        window.location.href = "/pricing";
+        return;
+      }
       if (!r.ok || !r.body) {
         const data = await r.json().catch(() => ({}));
         throw new Error(data.error || '解读失败');

@@ -96,6 +96,10 @@ export default function HexagramClient() {
           yaoci: hex.yaoci,
         }),
       });
+      if (r.status === 402) {
+        window.location.href = "/pricing";
+        return;
+      }
       if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
       setAI((s) => ({ ...s, status: 'streaming' }));
 
@@ -141,24 +145,6 @@ export default function HexagramClient() {
     }
   }
 
-  async function startCheckout(readingId: string) {
-    try {
-      const r = await fetch('/api/payment/local-checkout', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ readingId }),
-      });
-      const data = await r.json();
-      if (!r.ok) {
-        alert(data.error || (lang === "en" ? "Failed to create order" : "创建订单失败"));
-        return;
-      }
-      window.location.href = data.url;
-    } catch (_e) {
-      alert(lang === "en" ? "Network error. Please try again." : "网络错误,请重试");
-    }
-  }
-
   return (
     <div className="container mx-auto max-w-3xl px-4 py-8 md:py-12">
       <div className="text-center mb-8">
@@ -195,8 +181,6 @@ export default function HexagramClient() {
           <HexagramDisplay hex={result} question={question} lang={lang} />
           <AIInterpretationDisplay
             ai={ai}
-            onCheckout={() => startCheckout(result.readingId || '')}
-            onUnlock={() => setAI((s) => ({ ...s, unlocked: true }))}
           />
         </div>
       )}
@@ -262,15 +246,7 @@ function HexagramDisplay({ hex, question, lang }: { hex: HexagramResult; questio
   );
 }
 
-function AIInterpretationDisplay({
-  ai,
-  onCheckout,
-  onUnlock,
-}: {
-  ai: AIState;
-  onCheckout: () => void;
-  onUnlock: () => void;
-}) {
+function AIInterpretationDisplay({ ai }: { ai: AIState }) {
   if (ai.status === 'idle') return null;
 
   return (
@@ -291,11 +267,11 @@ function AIInterpretationDisplay({
       )}
 
       {ai.status === 'streaming' && ai.text && (
-        <StreamingText text={ai.text} unlocked={ai.unlocked} />
+        <StreamingText text={ai.text} />
       )}
 
       {ai.status === 'done' && (
-        <DoneView ai={ai} onCheckout={onCheckout} onUnlock={onUnlock} />
+        <DoneView ai={ai} />
       )}
 
       {ai.status === 'error' && (
@@ -307,8 +283,8 @@ function AIInterpretationDisplay({
   );
 }
 
-function StreamingText({ text, unlocked: _unlocked }: { text: string; unlocked: boolean }) {
-  // 流式时只显示已经"完整出现"的前 1.5 段 + 第 2 段前缀
+function StreamingText({ text }: { text: string }) {
+  // 新模式: AI 生成前已扣除额度,流式阶段直接展示完整内容
   const previewEnd = SECTION_LABELS.findIndex((s) => text.indexOf(`【${s.title}】`) < 0);
   const cutAt = previewEnd === -1 ? SECTION_LABELS.length : previewEnd;
 
@@ -333,72 +309,24 @@ function StreamingText({ text, unlocked: _unlocked }: { text: string; unlocked: 
   );
 }
 
-function DoneView({ ai, onCheckout, onUnlock: _onUnlock }: { ai: AIState; onCheckout: () => void; onUnlock: () => void }) {
+function DoneView({ ai }: { ai: AIState }) {
   const sections = ai.sections;
-  const preview = ai.preview;
-  const isUnlocked = ai.unlocked;
 
   return (
     <div className="space-y-4 text-sm leading-loose">
       {SECTION_LABELS.map((s) => {
         const fullText = sections[s.key];
-        const previewText = preview[s.key];
-        const showText = isUnlocked || s.key === 'overview' ? fullText : previewText;
-        if (!showText) return null;
+        if (!fullText) return null;
         return (
           <div key={s.key} className="relative">
             <div className="font-semibold text-brand mb-1">【{s.title}】</div>
-            <div className="whitespace-pre-wrap">
-              {showText}
-              {!isUnlocked && s.key === 'master' && fullText && fullText.length > (previewText?.length || 0) && (
-                <PaywallFade onCheckout={onCheckout} />
-              )}
-            </div>
+            <div className="whitespace-pre-wrap">{fullText}</div>
           </div>
         );
       })}
 
-      {!isUnlocked && (
-        <PaywallBlock onCheckout={onCheckout} />
-      )}
-
-      {isUnlocked && (
-        <div className="text-xs text-muted-foreground/60 text-center pt-4 border-t border-border/40">
-          解读由 MiniMax M3 生成 · 基于倪海厦《天纪》体系
-        </div>
-      )}
-    </div>
-  );
-}
-
-function PaywallFade({ onCheckout }: { onCheckout: () => void }) {
-  return (
-    <div className="relative -mt-12 h-16 bg-gradient-to-b from-transparent to-background pointer-events-none">
-      <div className="absolute inset-x-0 bottom-0 pointer-events-auto">
-        <Button onClick={onCheckout} size="sm" className="font-heading mx-auto block">
-          解锁完整解读 ¥29.9
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function PaywallBlock({ onCheckout }: { onCheckout: () => void }) {
-  return (
-    <div className="mt-4 p-4 rounded-lg border border-brand/30 bg-brand/5 text-center">
-      <div className="text-sm text-muted-foreground mb-3">
-        以上为试读 (约 30%) · 解锁完整 4 段解读
-      </div>
-      <div className="flex items-center justify-center gap-3 mb-3 text-xs">
-        <span className="text-muted-foreground line-through">¥39.9</span>
-        <span className="text-2xl font-heading font-bold text-brand">¥29.9</span>
-        <span className="text-xs text-muted-foreground">/ 次</span>
-      </div>
-      <Button onClick={onCheckout} className="font-heading" size="lg">
-        解锁完整解读
-      </Button>
-      <div className="text-[10px] text-muted-foreground/60 mt-2">
-        本地测试环境 · 模拟支付 · 真 Stripe 切上后此按钮跳 Stripe Checkout
+      <div className="text-xs text-muted-foreground/60 text-center pt-4 border-t border-border/40">
+        解读由 MiniMax M3 生成 · 基于倪海厦《天纪》体系
       </div>
     </div>
   );

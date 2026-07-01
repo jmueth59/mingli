@@ -12,6 +12,8 @@ export const users = sqliteTable('users', {
   nickname: text('nickname'),                           // 显示名
   avatarUrl: text('avatar_url'),
   locale: text('locale').default('zh-CN'),
+  creditsRemaining: integer('credits_remaining').notNull().default(3),
+  creditsExpiresAt: integer('credits_expires_at', { mode: 'timestamp' }),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
   lastSeenAt: integer('last_seen_at', { mode: 'timestamp' }),
 }, (t) => ({
@@ -85,7 +87,58 @@ export const orders = sqliteTable('orders', {
   statusIdx: index('orders_status_idx').on(t.status),
 }));
 
+export const subscriptions = sqliteTable('subscriptions', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  waffoSubscriptionId: text('waffo_subscription_id').notNull().unique(),
+  waffoCustomerId: text('waffo_customer_id'),
+  status: text('status').notNull(),
+  currentPeriodStart: integer('current_period_start', { mode: 'timestamp' }),
+  currentPeriodEnd: integer('current_period_end', { mode: 'timestamp' }),
+  trialEnd: integer('trial_end', { mode: 'timestamp' }),
+  plan: text('plan').notNull().default('monthly'),
+  amountCents: integer('amount_cents').notNull().default(499),
+  currency: text('currency').notNull().default('USD'),
+  cancelAtPeriodEnd: integer('cancel_at_period_end', { mode: 'boolean' }).notNull().default(false),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+  canceledAt: integer('canceled_at', { mode: 'timestamp' }),
+}, (t) => ({
+  userIdx: index('subscriptions_user_idx').on(t.userId),
+  waffoIdx: index('subscriptions_waffo_idx').on(t.waffoSubscriptionId),
+  statusIdx: index('subscriptions_status_idx').on(t.status),
+}));
+
+export const aiCreditEvents = sqliteTable('ai_credit_events', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  eventType: text('event_type').notNull(),
+  creditsDelta: integer('credits_delta').notNull(),
+  readingId: text('reading_id'),
+  subscriptionId: text('subscription_id'),
+  metadata: text('metadata'),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+}, (t) => ({
+  userIdx: index('ai_credit_events_user_idx').on(t.userId),
+  readingIdx: index('ai_credit_events_reading_idx').on(t.readingId),
+  eventIdx: index('ai_credit_events_event_idx').on(t.eventType),
+}));
+
+export const webhookEvents = sqliteTable('webhook_events', {
+  id: text('id').primaryKey(),
+  provider: text('provider').notNull().default('waffo'),
+  eventType: text('event_type').notNull(),
+  eventId: text('event_id'),
+  payload: text('payload').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+}, (t) => ({
+  providerIdx: index('webhook_events_provider_idx').on(t.provider),
+  eventTypeIdx: index('webhook_events_event_type_idx').on(t.eventType),
+}));
+
 export type User = typeof users.$inferSelect;
 export type Reading = typeof readings.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
 export type Order = typeof orders.$inferSelect;
+export type Subscription = typeof subscriptions.$inferSelect;
+export type AiCreditEvent = typeof aiCreditEvents.$inferSelect;

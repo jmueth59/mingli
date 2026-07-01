@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS users (
   nickname TEXT,
   avatar_url TEXT,
   locale TEXT DEFAULT 'zh-CN',
+  credits_remaining INTEGER NOT NULL DEFAULT 3,
+  credits_expires_at INTEGER,
   created_at INTEGER NOT NULL DEFAULT (unixepoch()),
   last_seen_at INTEGER
 );
@@ -69,9 +71,66 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE INDEX IF NOT EXISTS orders_user_idx ON orders(user_id);
 CREATE INDEX IF NOT EXISTS orders_reading_idx ON orders(reading_id);
 CREATE INDEX IF NOT EXISTS orders_status_idx ON orders(status);
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  waffo_subscription_id TEXT NOT NULL UNIQUE,
+  waffo_customer_id TEXT,
+  status TEXT NOT NULL,
+  current_period_start INTEGER,
+  current_period_end INTEGER,
+  trial_end INTEGER,
+  plan TEXT NOT NULL DEFAULT 'monthly',
+  amount_cents INTEGER NOT NULL DEFAULT 499,
+  currency TEXT NOT NULL DEFAULT 'USD',
+  cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+  updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+  canceled_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS subscriptions_user_idx ON subscriptions(user_id);
+CREATE INDEX IF NOT EXISTS subscriptions_waffo_idx ON subscriptions(waffo_subscription_id);
+CREATE INDEX IF NOT EXISTS subscriptions_status_idx ON subscriptions(status);
+
+CREATE TABLE IF NOT EXISTS ai_credit_events (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  event_type TEXT NOT NULL,
+  credits_delta INTEGER NOT NULL,
+  reading_id TEXT,
+  subscription_id TEXT,
+  metadata TEXT,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE INDEX IF NOT EXISTS ai_credit_events_user_idx ON ai_credit_events(user_id);
+CREATE INDEX IF NOT EXISTS ai_credit_events_reading_idx ON ai_credit_events(reading_id);
+CREATE INDEX IF NOT EXISTS ai_credit_events_event_idx ON ai_credit_events(event_type);
+
+CREATE TABLE IF NOT EXISTS webhook_events (
+  id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL DEFAULT 'waffo',
+  event_type TEXT NOT NULL,
+  event_id TEXT,
+  payload TEXT NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE INDEX IF NOT EXISTS webhook_events_provider_idx ON webhook_events(provider);
+CREATE INDEX IF NOT EXISTS webhook_events_event_type_idx ON webhook_events(event_type);
 `;
 
 let initialized = false;
+
+async function columnExists(table: string, column: string): Promise<boolean> {
+  const result = await client.execute(`PRAGMA table_info(${table})`);
+  return result.rows.some((row) => String(row.name) === column);
+}
+
+async function addColumnIfMissing(table: string, column: string, definition: string): Promise<boolean> {
+  if (await columnExists(table, column)) return false;
+  await client.execute(`ALTER TABLE ${table} ADD COLUMN ${definition}`);
+  return true;
+}
 
 export async function ensureSchema() {
   if (initialized) return;
@@ -79,5 +138,12 @@ export async function ensureSchema() {
   for (const stmt of SCHEMA.split(';').map((s) => s.trim()).filter(Boolean)) {
     await client.execute(stmt);
   }
+  await addColumnIfMissing('users', 'credits_remaining', 'credits_remaining INTEGER NOT NULL DEFAULT 3');
+  await addColumnIfMissing('users', 'credits_expires_at', 'credits_expires_at INTEGER');
+  await client.execute(`
+    UPDATE users
+    SET credits_expires_at = unixepoch(date('now', '+30 days'))
+    WHERE credits_expires_at IS NULL
+  `);
   initialized = true;
 }

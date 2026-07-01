@@ -36,6 +36,50 @@ This replaces ALL the existing local payment mock + 付费墙 logic. No single-p
 
 See `HANDOVER-CODEX-2026-07-01-AUTH-OAUTH.md` for the broader production state.
 
+## Codex implementation update (2026-07-02)
+
+Implemented and verified locally:
+
+- Installed `@waffo/pancake-ts`.
+- Added `users.credits_remaining` and `users.credits_expires_at`.
+- Added `subscriptions`, `ai_credit_events`, and `webhook_events`.
+- Added signup credit grant: 3 AI credits, expiring at 00:00 after 30 days.
+- Added credit consumption before all AI interpretation SSE routes.
+- Added `GET /api/user/credits`.
+- Added `POST /api/payment/waffo-checkout`.
+- Added `POST /api/payment/webhook` with raw-body Waffo signature verification and webhook deduplication.
+- Added `/pricing` and `/account/subscription`.
+- Removed old `POST /api/readings/[id]?action=unlock`.
+- Stopped the main UI from sending users to local mock checkout.
+- Kept old local mock payment files for the one-week grace period; production remains disabled unless `PAYMENT_MOCK_ENABLED=1`.
+
+Waffo test resources created through the SDK:
+
+- Merchant ID: `MER_4NFyr2gxjFui4YfsOUY2OI`
+- Store ID: `STO_40wrEEkm4youj5VwsJrWpz`
+- Product ID: `PROD_0VB2NTRgtiMTDrphG6e8Cc`
+- Product: `Mingli Pro Monthly`, subscription, monthly, USD `4.99`, tax category `saas`
+- Webhook ID: `2b3e85fd-b979-46c9-91f2-2ff4740c7278`
+- Webhook URL: `https://mingli.dev/api/payment/webhook`
+- Webhook mode: test
+
+Vercel production env vars added:
+
+- `WAFFO_MERCHANT_ID`
+- `WAFFO_STORE_ID`
+- `WAFFO_PRODUCT_ID`
+- `WAFFO_ENV=test`
+- `WAFFO_PRIVATE_KEY`
+
+Security note:
+
+- The Waffo private key used for this test setup was pasted into chat. Treat it as compromised. Before real production payments, revoke it in Waffo, create a new key, update Vercel, and redeploy.
+
+Local verification:
+
+- `npm run lint` passed.
+- `npm run build` passed.
+
 ### Files to remove or rewrite
 
 | File | Current | Action |

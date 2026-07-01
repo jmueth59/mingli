@@ -11,6 +11,7 @@ import { calcBazhai } from '@/lib/fengshui/bazhai';
 import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
 import type { BazhaiInput } from '@/lib/fengshui/types';
 import { requireApiUser } from '@/lib/server/security';
+import { requireAiEntitlement } from '@/lib/payment/entitlements';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,6 +36,12 @@ export async function POST(req: Request) {
 
   const auth = await requireApiUser();
   if (auth.response) return auth.response;
+  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+  const entitlementError = await requireAiEntitlement({
+    userId: auth.user.id,
+    feature: 'fengshui-bazhai',
+  });
+  if (entitlementError) return entitlementError;
 
   // 2. 算八宅命卦 (纯查表)
   let bazhaiResult;

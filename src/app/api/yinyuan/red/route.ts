@@ -12,6 +12,7 @@ import { callAIStream } from '@/lib/interpret/client';
 import { isAIEnabled } from '@/lib/interpret/client';
 import type { YinyuanInput } from '@/lib/yinyuan/types';
 import { requireApiUser } from '@/lib/server/security';
+import { requireAiEntitlement } from '@/lib/payment/entitlements';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -40,6 +41,12 @@ export async function POST(req: Request) {
 
   const auth = await requireApiUser();
   if (auth.response) return auth.response;
+  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+  const entitlementError = await requireAiEntitlement({
+    userId: auth.user.id,
+    feature: 'yinyuan',
+  });
+  if (entitlementError) return entitlementError;
 
   // 2. 算红线 (纯结构化,无 AI)
   let redResult;

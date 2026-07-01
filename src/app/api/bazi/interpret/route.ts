@@ -8,6 +8,7 @@ import { parseInterpretSections, getPreviewProgress } from '@/lib/interpret/form
 import { saveReading, getReading } from '@/lib/readings';
 import type { BaziContext } from '@/lib/interpret/prompts';
 import { requireApiUser } from '@/lib/server/security';
+import { requireAiEntitlement } from '@/lib/payment/entitlements';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -28,6 +29,14 @@ export async function POST(req: NextRequest) {
     const row = await getReading(readingId, auth.user?.id || null);
     if (!row) readingId = undefined;
   }
+
+  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+  const entitlementError = await requireAiEntitlement({
+    userId: auth.user.id,
+    feature: 'bazi',
+    readingId,
+  });
+  if (entitlementError) return entitlementError;
 
   const b = body.bazi;
   const ctx: BaziContext = {

@@ -45,9 +45,9 @@ export default function TermsPage() {
 
       <h2 className="font-heading text-xl mt-8 mb-3">5. 付费与退款</h2>
       <p className="text-sm text-foreground/85">
-        当前为本地 mock 付费墙(无真实支付)。
-        上线真 Stripe 后: 7 天内未使用的解读可申请全额退款。已下载的解读不退款。
-        价格: ¥9.9 试读扩展 / ¥29.9 完整解读。
+        新注册用户可获得 3 次 AI 解读额度,有效期 30 天。
+        额度用完或过期后,可订阅 Pro 继续使用 AI 解读功能。
+        当前订阅价格为 $4.99/月,支付由第三方支付服务商处理。
       </p>
 
       <h2 className="font-heading text-xl mt-8 mb-3">6. 服务变更与终止</h2>

@@ -41,27 +41,6 @@ export function MyClient({ user, readings: initial }: Props) {
     }
   }
 
-  async function unlock() {
-    if (!selected) return;
-    setLoading(true);
-    try {
-      // 走真 checkout 流程 (Day 9d): 创本地订单 → 跳 /pay/[orderId] → 模拟支付 → 解锁
-      const r = await fetch('/api/payment/local-checkout', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ readingId: selected.id }),
-      });
-      const data = await r.json();
-      if (!r.ok) {
-        alert(data.error || '创建订单失败');
-        return;
-      }
-      window.location.href = data.url;
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <div className="container mx-auto max-w-5xl px-4 py-8">
       <div className="flex items-center justify-between mb-6">
@@ -175,15 +154,13 @@ export function MyClient({ user, readings: initial }: Props) {
               )}
             </div>
 
-            {detail && !selected.unlocked && detail.interpretation && (
+            {detail && !detail.interpretation && (
               <div className="p-4 border-t border-border/40 bg-muted/30">
                 <div className="flex items-center justify-between gap-4">
-                  <p className="text-xs text-muted-foreground">
-                    {t(lang, "page.my.previewHint")}
-                  </p>
-                  <Button onClick={unlock} size="sm" className="bg-brand text-brand-foreground">
-                    {t(lang, "page.my.unlockBtn")}
-                  </Button>
+                  <p className="text-xs text-muted-foreground">这条记录还没有 AI 解读。</p>
+                  <Link href="/pricing">
+                    <Button size="sm" variant="outline">查看订阅</Button>
+                  </Link>
                 </div>
               </div>
             )}

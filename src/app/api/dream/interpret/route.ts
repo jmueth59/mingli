@@ -9,6 +9,7 @@ import { saveReading, getReading } from '@/lib/readings';
 import { findDreamEntry } from '@/lib/dream/dream-list';
 import type { DreamContext } from '@/lib/interpret/prompts';
 import { requireApiUser } from '@/lib/server/security';
+import { requireAiEntitlement } from '@/lib/payment/entitlements';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,6 +36,14 @@ export async function POST(req: NextRequest) {
     const row = await getReading(readingId, auth.user?.id || null);
     if (!row) readingId = undefined;
   }
+
+  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+  const entitlementError = await requireAiEntitlement({
+    userId: auth.user.id,
+    feature: 'dream',
+    readingId,
+  });
+  if (entitlementError) return entitlementError;
 
   const matched = findDreamEntry(body.dreamText);
   const ctx: DreamContext = {
