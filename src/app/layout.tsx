@@ -124,8 +124,10 @@ export default function RootLayout({
               inLanguage: ["zh-CN", "zh-Hant-TW", "en"],
               offers: {
                 "@type": "Offer",
-                price: "29.9",
-                priceCurrency: "CNY",
+                price: "4.99",
+                priceCurrency: "USD",
+                url: `${SITE_URL}/pricing`,
+                availability: "https://schema.org/InStock",
               },
               aggregateRating: {
                 "@type": "AggregateRating",
