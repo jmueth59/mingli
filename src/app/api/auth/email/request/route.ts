@@ -1,6 +1,6 @@
 // POST /api/auth/email/request — 请求邮箱 OTP
+// P0: dynamic import 避免 Vercel 无 Turso env 时顶层 import 失败导致整个路由 500
 import { NextRequest } from 'next/server';
-import { requestEmailOtp } from '@/lib/auth';
 import { rateLimitEmailOtp } from '@/middleware';
 
 export async function POST(req: NextRequest) {
@@ -18,15 +18,27 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const result = await requestEmailOtp(email);
-  if (!result.ok) return jsonError(result.error || '发送失败', 400);
+  // Dynamic import: Vercel 无 env 时, 返 500 with clear message (不 crash)
+  try {
+    const { requestEmailOtp } = await import('@/lib/auth');
+    const result = await requestEmailOtp(email);
+    if (!result.ok) return jsonError(result.error || '发送失败', 400);
 
-  // dev 模式回传 OTP 方便测试 (生产关闭)
-  const isDev = process.env.NODE_ENV !== 'production';
-  return Response.json({
-    ok: true,
-    devCode: isDev ? result.devCode : undefined,
-  });
+    // dev 模式回传 OTP 方便测试 (生产关闭)
+    const isDev = process.env.NODE_ENV !== 'production';
+    return Response.json({
+      ok: true,
+      devCode: isDev ? result.devCode : undefined,
+    });
+  } catch (e) {
+    console.error('[email/request] failed:', e);
+    return jsonError(
+      process.env.NODE_ENV === 'production'
+        ? '服务暂时不可用, 请稍后再试'
+        : `dev 错误: ${e instanceof Error ? e.message : String(e)}`,
+      500
+    );
+  }
 }
 
 function jsonError(message: string, status: number) {

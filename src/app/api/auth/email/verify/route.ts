@@ -1,6 +1,6 @@
 // POST /api/auth/email/verify — 验证 OTP,登录
+// P0: dynamic import 避免 Vercel 无 Turso env 时顶层 import 失败
 import { NextRequest } from 'next/server';
-import { verifyEmailOtp } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import { checkVerifyLockout, recordVerifyFailure, clearVerifyFailures } from '@/middleware';
 
@@ -19,24 +19,36 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const result = await verifyEmailOtp(email, code);
-  if (!result.ok || !result.sessionId) {
-    recordVerifyFailure(email);  // P1 #9: 记录失败
-    return jsonError(result.error || '登录失败', 400);
+  // Dynamic import: Vercel 无 env 时不 crash
+  try {
+    const { verifyEmailOtp } = await import('@/lib/auth');
+    const result = await verifyEmailOtp(email, code);
+    if (!result.ok || !result.sessionId) {
+      recordVerifyFailure(email);  // P1 #9: 记录失败
+      return jsonError(result.error || '登录失败', 400);
+    }
+    clearVerifyFailures(email);  // P1 #9: 成功清零
+
+    // 写 cookie
+    const cookieStore = await cookies();
+    cookieStore.set('mingli_session', result.sessionId, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 30 * 24 * 60 * 60,
+      path: '/',
+    });
+
+    return Response.json({ ok: true, userId: result.userId });
+  } catch (e) {
+    console.error('[email/verify] failed:', e);
+    return jsonError(
+      process.env.NODE_ENV === 'production'
+        ? '服务暂时不可用, 请稍后再试'
+        : `dev 错误: ${e instanceof Error ? e.message : String(e)}`,
+      500
+    );
   }
-  clearVerifyFailures(email);  // P1 #9: 成功清零
-
-  // 写 cookie
-  const cookieStore = await cookies();
-  cookieStore.set('mingli_session', result.sessionId, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 30 * 24 * 60 * 60,
-    path: '/',
-  });
-
-  return Response.json({ ok: true, userId: result.userId });
 }
 
 function jsonError(message: string, status: number) {
