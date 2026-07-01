@@ -235,6 +235,11 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
     window.location.href = "/api/auth/google/start";
   }
 
+  function startAppleLogin() {
+    setError(null);
+    window.location.href = "/api/auth/apple/start";
+  }
+
   async function socialLogin(_provider: string) {
     setError(L.comingSoon);
     setLoading(true);
@@ -340,7 +345,7 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
             {step === "choose" && (
               <div className="space-y-2.5">
                 <SocialButton onClick={startGoogleLogin} disabled={loading} icon={<GoogleIcon />} label={L.google} />
-                <SocialButton onClick={() => socialLogin("apple")} disabled={loading} icon={<AppleIcon />} label={L.apple} />
+                <SocialButton onClick={startAppleLogin} disabled={loading} icon={<AppleIcon />} label={L.apple} />
                 <SocialButton onClick={() => setStep("wechat")} disabled={loading} icon={<WechatIcon />} label={L.wechat} />
                 <div className="relative my-4 flex items-center justify-center">
                   <span className="absolute inset-x-0 top-1/2 h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(212,184,120,0.25), transparent)" }} />
