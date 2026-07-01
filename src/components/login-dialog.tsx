@@ -61,8 +61,6 @@ function copy(lang: "zh" | "en") {
       slogan: "Ask the oracle, know when to move",
       sub: "3,000 years of Chinese wisdom, read by AI",
       google: "Continue with Google",
-      apple: "Continue with Apple",
-      wechat: "WeChat QR sign-in",
       email: "Continue with email",
       or: "or",
       footnote: "Register or sign in to save readings and unlock full AI interpretations.",
@@ -76,14 +74,10 @@ function copy(lang: "zh" | "en") {
       verifying: "Verifying…",
       resend: "Send a new code",
       devCode: "Dev code",
-      scanTitle: "Scan with WeChat",
-      scanHint: "Open WeChat · Scan · Confirm sign-in",
-      scanDemo: "Simulate a successful scan",
       errEmail: "Enter your email",
       errCode: "Enter the 6-digit code",
       guestLogin: "Continue as guest",
       disclaimer: "For cultural study and entertainment only",
-      comingSoon: "This sign-in method is being connected",
     };
   }
   return {
@@ -91,8 +85,6 @@ function copy(lang: "zh" | "en") {
     slogan: "问一卦 · 知进退",
     sub: "三千年东方智慧，AI 为你解读",
     google: "使用 Google 登录",
-    apple: "使用 Apple 登录",
-    wechat: "微信扫码登录",
     email: "邮箱验证码登录",
     or: "或",
     footnote: "注册或登录后可保存起卦历史 · 解锁完整 AI 解读",
@@ -106,14 +98,10 @@ function copy(lang: "zh" | "en") {
     verifying: "验证中…",
     resend: "重新发送",
     devCode: "开发验证码",
-    scanTitle: "打开微信扫一扫",
-    scanHint: "打开微信 · 扫码 · 确认登录",
-    scanDemo: "模拟扫码成功",
     errEmail: "请输入邮箱",
     errCode: "请输入 6 位验证码",
     guestLogin: "游客登录",
     disclaimer: "仅供文化研究与娱乐参考",
-    comingSoon: "该登录方式正在接入中",
   };
 }
 
@@ -133,7 +121,7 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
   const L = localizeCopy(lang);
   const baguaLang = lang === "en" ? "en" : "zh";
   const { fx, setFx } = useFx();
-  const [step, setStep] = useState<"choose" | "email" | "email-code" | "wechat">("choose");
+  const [step, setStep] = useState<"choose" | "email" | "email-code">("choose");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [devCode, setDevCode] = useState<string | null>(null);
@@ -235,17 +223,6 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
     window.location.href = "/api/auth/google/start";
   }
 
-  function startAppleLogin() {
-    setError(null);
-    window.location.href = "/api/auth/apple/start";
-  }
-
-  async function socialLogin(_provider: string) {
-    setError(L.comingSoon);
-    setLoading(true);
-    setTimeout(() => setLoading(false), 250);
-  }
-
   return (
     // 根层透明且不拦截事件，首页可见可点；只有抽屉本身接收事件
     <div className="pointer-events-none fixed inset-0 z-50">
@@ -345,8 +322,6 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
             {step === "choose" && (
               <div className="space-y-2.5">
                 <SocialButton onClick={startGoogleLogin} disabled={loading} icon={<GoogleIcon />} label={L.google} />
-                <SocialButton onClick={startAppleLogin} disabled={loading} icon={<AppleIcon />} label={L.apple} />
-                <SocialButton onClick={() => setStep("wechat")} disabled={loading} icon={<WechatIcon />} label={L.wechat} />
                 <div className="relative my-4 flex items-center justify-center">
                   <span className="absolute inset-x-0 top-1/2 h-px" style={{ background: "linear-gradient(90deg, transparent, rgba(212,184,120,0.25), transparent)" }} />
                   <span className="relative px-3 text-[11px] tracking-widest" style={{ color: "rgba(212,184,120,0.6)" }}>{L.or}</span>
@@ -411,19 +386,6 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
                 >
                   {L.guestLogin}
                 </button>
-              </div>
-            )}
-
-            {step === "wechat" && (
-              <div className="flex flex-col items-center space-y-4">
-                <p className="text-sm text-white/60">{L.scanTitle}</p>
-                <div className="relative rounded-xl bg-white p-3" style={{ boxShadow: `0 0 30px -6px ${GOLD}` }}>
-                  <QrPlaceholder />
-                  <div className="mingli-ring absolute inset-0 flex items-center justify-center"><span style={{ width: 36, height: 36 }}><Taiji /></span></div>
-                </div>
-                <p className="text-[11px] tracking-wide text-white/40">{L.scanHint}</p>
-                <CardButton onClick={() => socialLogin("wechat")} disabled={loading}>{loading ? L.verifying : L.scanDemo}</CardButton>
-                <BackLink onClick={() => setStep("choose")} label={L.back} />
               </div>
             )}
 
@@ -576,29 +538,6 @@ function Starfield() {
   return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0" />;
 }
 
-function QrPlaceholder() {
-  const cells = 21;
-  const rng = (i: number, j: number) => (i * 31 + j * 17 + i * j) % 7 > 3;
-  return (
-    <svg viewBox="0 0 210 210" className="h-36 w-36">
-      <rect width="210" height="210" fill="#fff" />
-      {Array.from({ length: cells }).map((_, i) =>
-        Array.from({ length: cells }).map((_, j) =>
-          rng(i, j) ? <rect key={`${i}-${j}`} x={i * 10} y={j * 10} width={10} height={10} fill="#111" /> : null
-        )
-      )}
-      {[[0, 0], [140, 0], [0, 140]].map(([x, y], k) => (
-        <g key={k}>
-          <rect x={x} y={y} width={70} height={70} fill="#fff" />
-          <rect x={x + 5} y={y + 5} width={60} height={60} fill="#111" />
-          <rect x={x + 15} y={y + 15} width={40} height={40} fill="#fff" />
-          <rect x={x + 25} y={y + 25} width={20} height={20} fill="#111" />
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 function Taiji() {
   return (
     <svg viewBox="0 0 60 60" className="h-full w-full">
@@ -619,23 +558,6 @@ function GoogleIcon() {
       <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.43l-3.33-2.6c-.92.62-2.1.98-3.29.98-2.53 0-4.67-1.7-5.44-4H3.13v2.6A10 10 0 0 0 12 22z" />
       <path fill="#FBBC05" d="M6.56 13.95A6 6 0 0 1 6.24 12c0-.68.12-1.34.32-1.95V7.45H3.13A10 10 0 0 0 2 12c0 1.6.38 3.13 1.13 4.55z" />
       <path fill="#EA4335" d="M12 5.98c1.47 0 2.79.5 3.83 1.5l2.87-2.87C16.95 2.99 14.7 2 12 2A10 10 0 0 0 3.13 7.45l3.43 2.6C7.33 7.68 9.47 5.98 12 5.98z" />
-    </svg>
-  );
-}
-
-function AppleIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="#fff">
-      <path d="M16.36 12.78c.02 2.3 2.02 3.07 2.04 3.08-.02.05-.32 1.1-1.06 2.18-.64.94-1.3 1.87-2.35 1.89-1.03.02-1.36-.61-2.54-.61s-1.55.59-2.52.63c-1.01.04-1.78-1.01-2.42-1.95-1.32-1.91-2.33-5.4-.97-7.76.67-1.17 1.88-1.91 3.18-1.93.99-.02 1.93.67 2.54.67.6 0 1.75-.83 2.95-.71.5.02 1.91.2 2.81 1.53-.07.05-1.68.98-1.66 2.93M14.5 6.6c.54-.65.9-1.56.8-2.46-.78.03-1.71.52-2.27 1.17-.5.57-.94 1.5-.82 2.38.86.07 1.75-.44 2.29-1.09" />
-    </svg>
-  );
-}
-
-function WechatIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="#3eb96f">
-      <path d="M8.7 4C4.99 4 2 6.5 2 9.6c0 1.74.96 3.3 2.46 4.34L3.8 16l2.2-1.16c.62.18 1.28.3 1.96.34-.13-.46-.2-.95-.2-1.45 0-2.86 2.72-5.13 6.06-5.13.2 0 .4 0 .6.03C13.9 5.9 11.55 4 8.7 4m-2.2 3.2a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8m4.4 0a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8" />
-      <path d="M22 13.6c0-2.5-2.46-4.55-5.5-4.55s-5.5 2.04-5.5 4.55 2.46 4.55 5.5 4.55c.6 0 1.18-.09 1.72-.25L20 19l-.5-1.4c1.5-.83 2.5-2.2 2.5-4m-7.2-1.5a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5m3.4 0a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5" />
     </svg>
   );
 }
