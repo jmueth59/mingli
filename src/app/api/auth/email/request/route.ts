@@ -24,11 +24,13 @@ export async function POST(req: NextRequest) {
     const result = await requestEmailOtp(email);
     if (!result.ok) return jsonError(result.error || '发送失败', 400);
 
-    // dev 模式回传 OTP 方便测试 (生产关闭)
-    const isDev = process.env.NODE_ENV !== 'production';
+    // dev/mock 模式回传 OTP 方便测试; 配真实 RESEND_API_KEY 后生产不会回传
+    const showDevCode = process.env.NODE_ENV !== 'production'
+      || process.env.RESEND_API_KEY === 'mock'
+      || process.env.EMAIL_OTP_DEBUG === '1';
     return Response.json({
       ok: true,
-      devCode: isDev ? result.devCode : undefined,
+      devCode: showDevCode ? result.devCode : undefined,
     });
   } catch (e) {
     console.error('[email/request] failed:', e);
