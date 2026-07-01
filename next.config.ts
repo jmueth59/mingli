@@ -35,8 +35,8 @@ function securityHeaders(isProd: boolean, frameAncestors: "'none'" | "'self'" = 
         // 引导页 iframe 加载 prototypes
         "frame-src 'self'",
         "font-src 'self' data:",
-        // MiniMax / Resend / Turso
-        "connect-src 'self' https://api.minimaxi.chat https://api.resend.com",
+        // MiniMax / Resend
+        "connect-src 'self' https://api.minimax.io https://api.minimaxi.chat https://api.resend.com",
         "form-action 'self'",
         "base-uri 'self'",
         `frame-ancestors ${frameAncestors}`,
