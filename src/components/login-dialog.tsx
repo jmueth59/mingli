@@ -83,6 +83,7 @@ function copy(lang: "zh" | "en") {
       errCode: "Enter the 6-digit code",
       guestLogin: "Continue as guest",
       disclaimer: "For cultural study and entertainment only",
+      comingSoon: "This sign-in method is being connected",
     };
   }
   return {
@@ -112,6 +113,7 @@ function copy(lang: "zh" | "en") {
     errCode: "请输入 6 位验证码",
     guestLogin: "游客登录",
     disclaimer: "仅供文化研究与娱乐参考",
+    comingSoon: "该登录方式正在接入中",
   };
 }
 
@@ -228,24 +230,15 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
     }
   }
 
-  // 社交登录：本地 demo 复用微信 mock 端点，真实接入时各自换成对应 OAuth 回调
-  async function socialLogin(provider: string) {
+  function startGoogleLogin() {
     setError(null);
+    window.location.href = "/api/auth/google/start";
+  }
+
+  async function socialLogin(_provider: string) {
+    setError(L.comingSoon);
     setLoading(true);
-    try {
-      const r = await fetch("/api/auth/wechat/mock", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code: `${provider}_${Date.now()}` }),
-      });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error || "登录失败");
-      await finishSession();
-    } catch (e) {
-      setError(String(e instanceof Error ? e.message : e));
-    } finally {
-      setLoading(false);
-    }
+    setTimeout(() => setLoading(false), 250);
   }
 
   return (
@@ -346,7 +339,7 @@ export function LoginDialog({ open, onClose, onLogin }: Props) {
 
             {step === "choose" && (
               <div className="space-y-2.5">
-                <SocialButton onClick={() => socialLogin("google")} disabled={loading} icon={<GoogleIcon />} label={L.google} />
+                <SocialButton onClick={startGoogleLogin} disabled={loading} icon={<GoogleIcon />} label={L.google} />
                 <SocialButton onClick={() => socialLogin("apple")} disabled={loading} icon={<AppleIcon />} label={L.apple} />
                 <SocialButton onClick={() => setStep("wechat")} disabled={loading} icon={<WechatIcon />} label={L.wechat} />
                 <div className="relative my-4 flex items-center justify-center">

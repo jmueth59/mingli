@@ -23,6 +23,15 @@ export interface AuthResult {
   devCode?: string;
 }
 
+export interface SocialProfile {
+  provider: Exclude<AuthProvider, 'email'>;
+  providerUserId: string;
+  email?: string | null;
+  emailVerified?: boolean;
+  nickname?: string | null;
+  avatarUrl?: string | null;
+}
+
 // --- session helpers ---
 
 function generateOtp(): string {
@@ -160,10 +169,15 @@ function providerLabel(provider: Exclude<AuthProvider, 'email'>): string {
 }
 
 function inferAuthProvider(email: string | null, socialId: string | null): AuthProvider {
+  if (socialId?.startsWith('google:') || socialId?.includes('google_')) return 'google';
+  if (socialId?.startsWith('apple:') || socialId?.includes('apple_')) return 'apple';
+  if (socialId) return 'wechat';
   if (email) return 'email';
-  if (socialId?.includes('google_')) return 'google';
-  if (socialId?.includes('apple_')) return 'apple';
-  return 'wechat';
+  return 'email';
+}
+
+function socialId(provider: Exclude<AuthProvider, 'email'>, providerUserId: string): string {
+  return `${provider}:${providerUserId}`;
 }
 
 // --- 社交登录 (Mock) ---
@@ -189,6 +203,48 @@ export async function mockWechatLogin(code: string): Promise<AuthResult> {
       unionid: null,
       nickname: `${providerLabel(provider)} ${mockOpenid.slice(-4)}`,
       avatarUrl: null,
+      locale: 'zh-CN',
+      createdAt: new Date(),
+      lastSeenAt: null,
+    };
+    await db.insert(users).values(user);
+  }
+
+  return issueSession(user.id);
+}
+
+export async function loginWithSocialProfile(profile: SocialProfile): Promise<AuthResult> {
+  await ensureSchema();
+  if (!profile.providerUserId) {
+    return { ok: false, error: '缺少第三方用户 ID' };
+  }
+
+  const id = socialId(profile.provider, profile.providerUserId);
+  const email = profile.email?.trim().toLowerCase() || null;
+
+  let [user] = await db.select().from(users).where(eq(users.wechatOpenid, id)).limit(1);
+
+  if (!user && email && profile.emailVerified) {
+    const [emailUser] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+    if (emailUser) {
+      user = emailUser;
+      await db.update(users).set({
+        wechatOpenid: id,
+        nickname: emailUser.nickname || profile.nickname || email.split('@')[0],
+        avatarUrl: emailUser.avatarUrl || profile.avatarUrl || null,
+        lastSeenAt: new Date(),
+      }).where(eq(users.id, emailUser.id));
+    }
+  }
+
+  if (!user) {
+    user = {
+      id: randomUUID(),
+      email: email && profile.emailVerified ? email : null,
+      wechatOpenid: id,
+      unionid: null,
+      nickname: profile.nickname || (email ? email.split('@')[0] : `${providerLabel(profile.provider)} ${profile.providerUserId.slice(-4)}`),
+      avatarUrl: profile.avatarUrl || null,
       locale: 'zh-CN',
       createdAt: new Date(),
       lastSeenAt: null,
