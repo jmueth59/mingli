@@ -7,6 +7,7 @@ export interface SessionUser {
   email: string | null;
   nickname: string | null;
   avatarUrl: string | null;
+  provider?: "email" | "wechat" | "google" | "apple";
 }
 
 interface AuthState {

@@ -7,6 +7,14 @@ import { Button } from "./ui/button";
 import { MingliSealMark } from "./mingli-seal-mark";
 import { useLang, t } from "@/lib/i18n";
 
+function providerLabel(provider: string | undefined, hasEmail: boolean, lang: string) {
+  if (provider === "google") return "Google";
+  if (provider === "apple") return "Apple";
+  if (provider === "wechat") return lang === "en" ? "WeChat" : "微信";
+  if (provider === "email" || hasEmail) return lang === "en" ? "Email" : "邮箱";
+  return lang === "en" ? "Account" : "账号";
+}
+
 export function SiteHeader({ onLoginClick }: { onLoginClick: () => void }) {
   const { user, loading, logout } = useAuth();
   const lang = useLang();
@@ -44,7 +52,7 @@ export function SiteHeader({ onLoginClick }: { onLoginClick: () => void }) {
             <div className="flex items-center gap-2">
               <div className="hidden sm:flex flex-col items-end">
                 <span className="text-sm tracking-[-0.02em]">{user.nickname || user.email || t(lang, "common.myReadings")}</span>
-                <span className="text-[10px] text-muted-foreground tracking-[-0.02em]">{user.email ? (lang === "en" ? "Email" : "邮箱") : (lang === "en" ? "WeChat" : "微信")}</span>
+                <span className="text-[10px] text-muted-foreground tracking-[-0.02em]">{providerLabel(user.provider, Boolean(user.email), lang)}</span>
               </div>
               <Button onClick={logout} variant="ghost" size="sm" className="rounded-full">{t(lang, "common.logout")}</Button>
             </div>

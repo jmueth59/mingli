@@ -11,7 +11,7 @@ const SESSION_TTL_DAYS = 30;
 const OTP_TTL_MIN = 10;
 const OTP_LENGTH = 6;
 
-export type AuthProvider = 'email' | 'wechat';
+export type AuthProvider = 'email' | 'wechat' | 'google' | 'apple';
 
 export interface AuthResult {
   ok: boolean;
@@ -135,7 +135,26 @@ export async function verifyEmailOtp(email: string, code: string): Promise<AuthR
   return issueSession(user.id);
 }
 
-// --- 微信扫码 (Mock) ---
+function resolveMockProvider(code: string): Exclude<AuthProvider, 'email'> {
+  if (code.startsWith('google_')) return 'google';
+  if (code.startsWith('apple_')) return 'apple';
+  return 'wechat';
+}
+
+function providerLabel(provider: Exclude<AuthProvider, 'email'>): string {
+  if (provider === 'google') return 'Google 用户';
+  if (provider === 'apple') return 'Apple 用户';
+  return '微信用户';
+}
+
+function inferAuthProvider(email: string | null, socialId: string | null): AuthProvider {
+  if (email) return 'email';
+  if (socialId?.includes('google_')) return 'google';
+  if (socialId?.includes('apple_')) return 'apple';
+  return 'wechat';
+}
+
+// --- 社交登录 (Mock) ---
 
 export async function mockWechatLogin(code: string): Promise<AuthResult> {
   await ensureSchema();
@@ -145,8 +164,9 @@ export async function mockWechatLogin(code: string): Promise<AuthResult> {
     return { ok: false, error: '缺少授权码' };
   }
 
-  // mock openid 由 code 派生 (实际生产用真实 openid)
-  const mockOpenid = `mock_openid_${code.slice(0, 16)}`;
+  // mock social id 由 code 派生 (实际生产用真实 provider id)
+  const provider = resolveMockProvider(code);
+  const mockOpenid = `mock_${provider}_${code.slice(0, 24)}`;
 
   let [user] = await db.select().from(users).where(eq(users.wechatOpenid, mockOpenid)).limit(1);
   if (!user) {
@@ -155,7 +175,7 @@ export async function mockWechatLogin(code: string): Promise<AuthResult> {
       email: null,
       wechatOpenid: mockOpenid,
       unionid: null,
-      nickname: `微信用户 ${mockOpenid.slice(-4)}`,
+      nickname: `${providerLabel(provider)} ${mockOpenid.slice(-4)}`,
       avatarUrl: null,
       locale: 'zh-CN',
       createdAt: new Date(),
@@ -184,7 +204,7 @@ async function issueSession(userId: string): Promise<AuthResult> {
   return { ok: true, userId, sessionId: id };
 }
 
-export async function getUserBySession(sessionId: string): Promise<{ id: string; email: string | null; nickname: string | null; avatarUrl: string | null } | null> {
+export async function getUserBySession(sessionId: string): Promise<{ id: string; email: string | null; nickname: string | null; avatarUrl: string | null; provider: AuthProvider } | null> {
   await ensureSchema();
   if (!sessionId) return null;
   const now = new Date();
@@ -192,6 +212,7 @@ export async function getUserBySession(sessionId: string): Promise<{ id: string;
     .select({
       id: users.id,
       email: users.email,
+      socialId: users.wechatOpenid,
       nickname: users.nickname,
       avatarUrl: users.avatarUrl,
       sessionExpiresAt: sessions.expiresAt,
@@ -202,7 +223,13 @@ export async function getUserBySession(sessionId: string): Promise<{ id: string;
     .limit(1);
 
   if (!row) return null;
-  return { id: row.id, email: row.email, nickname: row.nickname, avatarUrl: row.avatarUrl };
+  return {
+    id: row.id,
+    email: row.email,
+    nickname: row.nickname,
+    avatarUrl: row.avatarUrl,
+    provider: inferAuthProvider(row.email, row.socialId),
+  };
 }
 
 export async function destroySession(sessionId: string): Promise<void> {
