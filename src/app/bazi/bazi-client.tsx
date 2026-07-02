@@ -35,9 +35,9 @@ function hourLabel(name: string, lang: ReturnType<typeof useLang>) {
 
 export function BaziClient() {
   const lang = useLang();
-  const [year, setYear] = useState(1990);
-  const [month, setMonth] = useState(6);
-  const [day, setDay] = useState(15);
+  const [yearStr, setYearStr] = useState("1990");
+  const [monthStr, setMonthStr] = useState("6");
+  const [dayStr, setDayStr] = useState("15");
   const [hourIdx, setHourIdx] = useState(6);
   const [gender, setGender] = useState<'male' | 'female'>('male');
   const [question, setQuestion] = useState('');
@@ -50,6 +50,26 @@ export function BaziClient() {
 
   async function cast() {
     setError(null);
+    // 解析 + 校验 (允许空,提交时校验)
+    if (yearStr === "" || monthStr === "" || dayStr === "") {
+      setError(lang === "en" ? "Please fill in year/month/day" : "请输入完整年/月/日");
+      return;
+    }
+    const year = parseInt(yearStr, 10);
+    const month = parseInt(monthStr, 10);
+    const day = parseInt(dayStr, 10);
+    if (Number.isNaN(year) || year < 1900 || year > 2100) {
+      setError(lang === "en" ? "Year should be 1900-2100" : "年份须在 1900-2100 之间");
+      return;
+    }
+    if (Number.isNaN(month) || month < 1 || month > 12) {
+      setError(lang === "en" ? "Month should be 1-12" : "月份须在 1-12 之间");
+      return;
+    }
+    if (Number.isNaN(day) || day < 1 || day > 31) {
+      setError(lang === "en" ? "Day should be 1-31" : "日期须在 1-31 之间");
+      return;
+    }
     setBazi(null);
     setInterpretation('');
     setReadingId(null);
@@ -139,18 +159,18 @@ export function BaziClient() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div>
               <Label htmlFor="year" className="text-xs mb-1 block">{t(lang, "form.year")}</Label>
-              <Input id="year" type="number" value={year} min={1900} max={2100}
-                onChange={(e) => setYear(parseInt(e.target.value) || 1990)} />
+              <Input id="year" type="number" value={yearStr} min={1900} max={2100}
+                onChange={(e) => setYearStr(e.target.value)} />
             </div>
             <div>
               <Label htmlFor="month" className="text-xs mb-1 block">{t(lang, "form.month")}</Label>
-              <Input id="month" type="number" value={month} min={1} max={12}
-                onChange={(e) => setMonth(parseInt(e.target.value) || 1)} />
+              <Input id="month" type="number" value={monthStr} min={1} max={12}
+                onChange={(e) => setMonthStr(e.target.value)} />
             </div>
             <div>
               <Label htmlFor="day" className="text-xs mb-1 block">{t(lang, "form.day")}</Label>
-              <Input id="day" type="number" value={day} min={1} max={31}
-                onChange={(e) => setDay(parseInt(e.target.value) || 1)} />
+              <Input id="day" type="number" value={dayStr} min={1} max={31}
+                onChange={(e) => setDayStr(e.target.value)} />
             </div>
             <div>
               <Label htmlFor="gender" className="text-xs mb-1 block">{t(lang, "form.gender")}</Label>

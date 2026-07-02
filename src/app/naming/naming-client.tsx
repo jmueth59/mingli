@@ -42,9 +42,9 @@ function hourLabel(name: string, lang: ReturnType<typeof useLang>) {
 export function NamingClient() {
   const lang = useLang();
   const [surname, setSurname] = useState('');
-  const [year, setYear] = useState(2024);
-  const [month, setMonth] = useState(6);
-  const [day, setDay] = useState(1);
+  const [yearStr, setYearStr] = useState("2024");
+  const [monthStr, setMonthStr] = useState("6");
+  const [dayStr, setDayStr] = useState("1");
   const [hourIdx, setHourIdx] = useState(6);
   const [gender, setGender] = useState<'male' | 'female'>('male');
   const [question, setQuestion] = useState('');
@@ -64,6 +64,26 @@ export function NamingClient() {
     setError(null);
     if (!surname.trim()) {
       setError(lang === "en" ? "Please enter the surname" : '请输入姓氏');
+      return;
+    }
+    // 解析 + 校验 (允许空,提交时校验)
+    if (yearStr === "" || monthStr === "" || dayStr === "") {
+      setError(lang === "en" ? "Please fill in year/month/day" : "请输入完整年/月/日");
+      return;
+    }
+    const year = parseInt(yearStr, 10);
+    const month = parseInt(monthStr, 10);
+    const day = parseInt(dayStr, 10);
+    if (Number.isNaN(year) || year < 1900 || year > 2100) {
+      setError(lang === "en" ? "Year should be 1900-2100" : "年份须在 1900-2100 之间");
+      return;
+    }
+    if (Number.isNaN(month) || month < 1 || month > 12) {
+      setError(lang === "en" ? "Month should be 1-12" : "月份须在 1-12 之间");
+      return;
+    }
+    if (Number.isNaN(day) || day < 1 || day > 31) {
+      setError(lang === "en" ? "Day should be 1-31" : "日期须在 1-31 之间");
       return;
     }
     setLoading(true);
@@ -98,6 +118,11 @@ export function NamingClient() {
 
   async function interpret() {
     if (!result) return;
+    // 解析 (suggest 已校验过,但 interpret 单独被调用时仍需检查)
+    if (yearStr === "" || monthStr === "" || dayStr === "") return;
+    const year = parseInt(yearStr, 10);
+    const month = parseInt(monthStr, 10);
+    const day = parseInt(dayStr, 10);
     setInterpretLoading(true);
     setError(null);
     try {
@@ -180,18 +205,18 @@ export function NamingClient() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div>
               <Label className="text-xs mb-1 block">{t(lang, "form.year")}</Label>
-              <Input type="number" value={year} min={1900} max={2100}
-                onChange={(e) => setYear(parseInt(e.target.value) || 2024)} />
+              <Input type="number" value={yearStr} min={1900} max={2100}
+                onChange={(e) => setYearStr(e.target.value)} />
             </div>
             <div>
               <Label className="text-xs mb-1 block">{t(lang, "form.month")}</Label>
-              <Input type="number" value={month} min={1} max={12}
-                onChange={(e) => setMonth(parseInt(e.target.value) || 1)} />
+              <Input type="number" value={monthStr} min={1} max={12}
+                onChange={(e) => setMonthStr(e.target.value)} />
             </div>
             <div>
               <Label className="text-xs mb-1 block">{t(lang, "form.day")}</Label>
-              <Input type="number" value={day} min={1} max={31}
-                onChange={(e) => setDay(parseInt(e.target.value) || 1)} />
+              <Input type="number" value={dayStr} min={1} max={31}
+                onChange={(e) => setDayStr(e.target.value)} />
             </div>
             <div>
               <Label className="text-xs mb-1 block">{t(lang, "form.gender")}</Label>

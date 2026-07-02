@@ -79,18 +79,44 @@ interface ChartResult {
 
 export default function ZiweiClient() {
   const lang = useLang();
-  const [year, setYear] = useState(1990);
-  const [month, setMonth] = useState(6);
-  const [day, setDay] = useState(15);
+  const [yearStr, setYearStr] = useState("1990");
+  const [monthStr, setMonthStr] = useState("6");
+  const [dayStr, setDayStr] = useState("15");
   const [hour, setHour] = useState("7");
   const [gender, setGender] = useState<"male" | "female">("male");
-  const [longitude, setLongitude] = useState(120);
+  const [longitudeStr, setLongitudeStr] = useState("120");
   const [loading, setLoading] = useState(false);
   const [chart, setChart] = useState<ChartResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function cast() {
     setError(null);
+    // 解析 + 校验 (允许空,提交时校验)
+    if (yearStr === "" || monthStr === "" || dayStr === "") {
+      setError(lang === "en" ? "Please fill in year/month/day" : "请输入完整年/月/日");
+      return;
+    }
+    const year = parseInt(yearStr, 10);
+    const month = parseInt(monthStr, 10);
+    const day = parseInt(dayStr, 10);
+    if (Number.isNaN(year) || year < 1900 || year > 2100) {
+      setError(lang === "en" ? "Year should be 1900-2100" : "年份须在 1900-2100 之间");
+      return;
+    }
+    if (Number.isNaN(month) || month < 1 || month > 12) {
+      setError(lang === "en" ? "Month should be 1-12" : "月份须在 1-12 之间");
+      return;
+    }
+    if (Number.isNaN(day) || day < 1 || day > 31) {
+      setError(lang === "en" ? "Day should be 1-31" : "日期须在 1-31 之间");
+      return;
+    }
+    // 经度: 允许为 0 (本初子午线),空时用默认 120;范围 70-140
+    const longitude = longitudeStr === "" ? 120 : parseFloat(longitudeStr);
+    if (Number.isNaN(longitude) || longitude < 70 || longitude > 140) {
+      setError(lang === "en" ? "Longitude should be 70-140" : "经度须在 70-140 之间");
+      return;
+    }
     setLoading(true);
     setChart(null);
     try {
@@ -99,7 +125,7 @@ export default function ZiweiClient() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           year, month, day,
-          hour: parseInt(hour),
+          hour: parseInt(hour, 10),
           gender,
           longitude,
         }),
@@ -125,15 +151,15 @@ export default function ZiweiClient() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
           <div>
             <Label htmlFor="year" className="text-xs">{t(lang, "form.year")}</Label>
-            <Input id="year" type="number" min={1900} max={2100} value={year} onChange={(e) => setYear(parseInt(e.target.value) || 1990)} />
+            <Input id="year" type="number" min={1900} max={2100} value={yearStr} onChange={(e) => setYearStr(e.target.value)} />
           </div>
           <div>
             <Label htmlFor="month" className="text-xs">{t(lang, "form.month")}</Label>
-            <Input id="month" type="number" min={1} max={12} value={month} onChange={(e) => setMonth(parseInt(e.target.value) || 1)} />
+            <Input id="month" type="number" min={1} max={12} value={monthStr} onChange={(e) => setMonthStr(e.target.value)} />
           </div>
           <div>
             <Label htmlFor="day" className="text-xs">{t(lang, "form.day")}</Label>
-            <Input id="day" type="number" min={1} max={31} value={day} onChange={(e) => setDay(parseInt(e.target.value) || 1)} />
+            <Input id="day" type="number" min={1} max={31} value={dayStr} onChange={(e) => setDayStr(e.target.value)} />
           </div>
           <div>
             <Label htmlFor="gender" className="text-xs">{t(lang, "form.gender")}</Label>
@@ -162,7 +188,7 @@ export default function ZiweiClient() {
           </div>
           <div>
             <Label htmlFor="lon" className="text-xs">{t(lang, "form.longitude")}</Label>
-            <Input id="lon" type="number" min={70} max={140} step={0.1} value={longitude} onChange={(e) => setLongitude(parseFloat(e.target.value) || 120)} />
+            <Input id="lon" type="number" min={70} max={140} step={0.1} value={longitudeStr} onChange={(e) => setLongitudeStr(e.target.value)} />
           </div>
         </div>
         <Button onClick={cast} disabled={loading} className="w-full font-heading" size="lg">
