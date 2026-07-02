@@ -46,6 +46,8 @@ const DICT = {
   "common.coming": { zh: "即将上线", en: "Coming Soon" },
   "common.new": { zh: "新", en: "NEW" },
   "common.hot": { zh: "热门", en: "HOT" },
+  "help.title": { zh: "需要帮助？联系我们", en: "Need help? Contact us" },
+  "help.aria": { zh: "邮件联系我们", en: "Email us" },
 
   // ----- 顶栏 -----
   "nav.hexagram": { zh: "周易", en: "I Ching" },

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Mail } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth, type SessionUser } from "./auth-context";
@@ -349,6 +350,14 @@ export function SiteHeader({ onLoginClick }: { onLoginClick: () => void }) {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          <a
+            href="mailto:help@mingli.dev"
+            aria-label={t(lang, "help.aria")}
+            title={t(lang, "help.title")}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-jade/15 hover:text-foreground"
+          >
+            <Mail className="h-4 w-4" />
+          </a>
           <LangSwitcher />
           {loading ? (
             <div className="w-20 h-8" />
