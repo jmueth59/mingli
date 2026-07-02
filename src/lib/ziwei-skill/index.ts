@@ -2,6 +2,8 @@
 // 基于 dzcmemory-web/bazi-ziwei-skill (MIT 算法 + prompts)
 // 直接 import 算法层 .ts, 不走子进程
 
+import 'server-only';
+
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createChart } from './calculator/yiqi-core';
