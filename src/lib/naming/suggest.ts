@@ -484,5 +484,14 @@ export function suggestNames(
 ): NameCandidate[] {
   const bazi = calcBazi(year, month, day, hour);
   const candidates = dedupe(buildCandidates(surname, bazi, gender));
-  return candidates.slice(0, count);
+  const sliced = candidates.slice(0, count);
+  // 把 bazi.dayMaster / useGod / dayMasterElement 附加到每个 candidate
+  // route.ts line 89-91 读 (candidates[0] as any).dayMaster,
+  // 之前 freemium 重构时丢了, 这里补回
+  for (const c of sliced) {
+    (c as any).dayMaster = bazi.dayMaster;
+    (c as any).dayMasterElement = bazi.dayMasterElement;
+    (c as any).useGod = bazi.useGod;
+  }
+  return sliced;
 }

@@ -257,19 +257,22 @@ function baziJI(ctx: import('./prompts').BaziContext): string {
 
 // 起名 mock
 export async function* mockNamingStream(ctx: import('./prompts').NamingContext): AsyncGenerator<string, void, void> {
+  // 兜底: 如果上游字段缺失,显示"中和"而非 undefined (用户能看到的内容稳定)
+  const dm = ctx.dayMaster ?? '中和';
+  const ug = ctx.useGod ?? '中和';
   const overview = `【喜用神分析】
 姓 ${ctx.surname},生于 ${ctx.birthInfo.year} 年 ${ctx.birthInfo.month} 月 ${ctx.birthInfo.day} 日。
 
-日主: ${ctx.dayMaster} · 用神: ${ctx.useGod}
+日主: ${dm} · 用神: ${ug}
 
-起名核心是补到用神。你命里需要的元素是 "${(ctx.useGod ?? '中和').replace(/[()]/g, '')}",所以名字里应该多出现这个五行的字根,少用忌神字根。
+起名核心是补到用神。你命里需要的元素是 "${ug.replace(/[()]/g, '')}",所以名字里应该多出现这个五行的字根,少用忌神字根。
 
 `;
 
   const master = `【起名思路】
 候选 ${ctx.candidates.length} 个名字,都按以下标准筛过:
 1. 读音: 声调起伏,不拗口
-2. 五行: 与日主 ${ctx.dayMaster} 和用神 ${ctx.useGod} 配合
+2. 五行: 与日主 ${dm} 和用神 ${ug} 配合
 3. 三才五格: 天格/人格/地格/外格/总格数理都过 80 分
 4. 寓意: 字面意思积极,不要冷僻、谐音不雅
 
