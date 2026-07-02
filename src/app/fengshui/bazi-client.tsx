@@ -32,6 +32,11 @@ const EMPTY: FormState = {
   question: "",
 };
 
+function selectedHourLabel(value: string) {
+  const h = HOURS_LIST.find((item) => String(item.index) === String(value));
+  return h?.name || "";
+}
+
 export function BaziFengshuiClient() {
   const lang = useLang();
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -132,7 +137,7 @@ export function BaziFengshuiClient() {
               <div className="space-y-2">
                 <Label>{lang === "en" ? "Birth hour" : "出生时辰"}</Label>
                 <Select value={form.hour || "0"} onValueChange={(v) => set("hour", String(v ?? "0"))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger><SelectValue>{(value) => selectedHourLabel(String(value ?? "0"))}</SelectValue></SelectTrigger>
                   <SelectContent>
                     {HOURS_LIST.map((h) => (
                       <SelectItem key={h.index} value={String(h.index)}>{h.name}</SelectItem>

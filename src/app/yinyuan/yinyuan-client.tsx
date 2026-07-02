@@ -58,6 +58,32 @@ function hourLabel(name: string, lang: ReturnType<typeof useLang>) {
   return Object.entries(HOUR_BRANCH_EN).reduce((label, [zh, en]) => label.replace(zh, en), name);
 }
 
+function selectedHourLabel(value: string, lang: ReturnType<typeof useLang>) {
+  const h = HOURS_LIST.find((item) => String(item.index) === String(value));
+  return h ? hourLabel(h.name, lang) : "";
+}
+
+function relationshipLabel(value: FormState["relationship"], lang: ReturnType<typeof useLang>) {
+  const labels = {
+    single: { zh: "单身", en: "Single" },
+    dating: { zh: "恋爱中", en: "Dating" },
+    married: { zh: "已婚", en: "Married" },
+    complicated: { zh: "暧昧/复杂", en: "It's complicated" },
+    "": { zh: "选", en: "Select" },
+  } satisfies Record<FormState["relationship"], { zh: string; en: string }>;
+  return lang === "en" ? labels[value].en : labels[value].zh;
+}
+
+function focusLabel(value: FormState["focus"], lang: ReturnType<typeof useLang>) {
+  const labels = {
+    features: { zh: "正缘长什么样", en: "What they look like" },
+    timing: { zh: "什么时候遇到", en: "When we'll meet" },
+    "how-to": { zh: "如何提升姻缘", en: "How to invite luck" },
+    "": { zh: "全部", en: "All" },
+  } satisfies Record<FormState["focus"], { zh: string; en: string }>;
+  return lang === "en" ? labels[value].en : labels[value].zh;
+}
+
 export function YinyuanClient() {
   const lang = useLang();
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -205,7 +231,7 @@ export function YinyuanClient() {
             <div className="space-y-2">
               <Label>{lang === "en" ? "Birth hour" : "出生时辰"}</Label>
               <Select value={form.hour || "0"} onValueChange={(v) => set("hour", String(v ?? "0"))}>
-                <SelectTrigger><SelectValue placeholder={HOURS_LIST[0] ? hourLabel(HOURS_LIST[0].name, lang) : ""} /></SelectTrigger>
+                <SelectTrigger><SelectValue>{(value) => selectedHourLabel(String(value ?? "0"), lang)}</SelectValue></SelectTrigger>
                 <SelectContent>
                   {HOURS_LIST.map((h) => (
                     <SelectItem key={h.index} value={String(h.index)}>{hourLabel(h.name, lang)}</SelectItem>
@@ -225,7 +251,7 @@ export function YinyuanClient() {
               <div className="space-y-2">
                 <Label className="text-xs">{lang === "en" ? "Status" : "感情状态"}</Label>
                 <Select value={form.relationship} onValueChange={(v) => set("relationship", v as any)}>
-                  <SelectTrigger><SelectValue placeholder={lang === "en" ? "Select" : "选"} /></SelectTrigger>
+                  <SelectTrigger><SelectValue>{(value) => relationshipLabel(value as FormState["relationship"], lang)}</SelectValue></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="single">{lang === "en" ? "Single" : "单身"}</SelectItem>
                     <SelectItem value="dating">{lang === "en" ? "Dating" : "恋爱中"}</SelectItem>
@@ -237,7 +263,7 @@ export function YinyuanClient() {
               <div className="space-y-2">
                 <Label className="text-xs">{lang === "en" ? "Focus on" : "关注重点"}</Label>
                 <Select value={form.focus} onValueChange={(v) => set("focus", v as any)}>
-                  <SelectTrigger><SelectValue placeholder={lang === "en" ? "All" : "全部"} /></SelectTrigger>
+                  <SelectTrigger><SelectValue>{(value) => focusLabel(value as FormState["focus"], lang)}</SelectValue></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="features">{lang === "en" ? "What they look like" : "正缘长什么样"}</SelectItem>
                     <SelectItem value="timing">{lang === "en" ? "When we'll meet" : "什么时候遇到"}</SelectItem>

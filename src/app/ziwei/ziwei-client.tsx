@@ -42,6 +42,16 @@ function hourLabel(name: string, range: string, lang: ReturnType<typeof useLang>
     .replace("亥时", "Hai hour")} (${range})`;
 }
 
+function genderLabel(value: "male" | "female", lang: ReturnType<typeof useLang>) {
+  if (lang === "en") return value === "male" ? "Male" : "Female";
+  return value === "male" ? "男" : "女";
+}
+
+function selectedHourLabel(value: string, lang: ReturnType<typeof useLang>) {
+  const h = HOURS.find((item) => String(item.branch) === String(value));
+  return h ? hourLabel(h.name, h.range, lang) : "";
+}
+
 interface Palace {
   branch: number;
   stem: number;
@@ -128,7 +138,7 @@ export default function ZiweiClient() {
           <div>
             <Label htmlFor="gender" className="text-xs">{t(lang, "form.gender")}</Label>
             <Select value={gender} onValueChange={(v) => setGender(v as "male" | "female")}>
-              <SelectTrigger id="gender"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="gender"><SelectValue>{(value) => genderLabel(value as "male" | "female", lang)}</SelectValue></SelectTrigger>
               <SelectContent>
                 <SelectItem value="male">{t(lang, "form.male")}</SelectItem>
                 <SelectItem value="female">{t(lang, "form.female")}</SelectItem>
@@ -140,7 +150,7 @@ export default function ZiweiClient() {
           <div>
             <Label htmlFor="hour" className="text-xs">{t(lang, "form.hour")}</Label>
             <Select value={hour} onValueChange={(v) => v && setHour(v)}>
-              <SelectTrigger id="hour"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="hour"><SelectValue>{(value) => selectedHourLabel(String(value), lang)}</SelectValue></SelectTrigger>
               <SelectContent>
                 {HOURS.map((h) => (
                   <SelectItem key={h.branch} value={String(h.branch)}>

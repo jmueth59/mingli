@@ -46,6 +46,16 @@ const LEVEL_COLOR: Record<string, string> = {
   大凶: "bg-red-500/20 border-red-500/50 text-red-800 dark:text-red-200",
 };
 
+function eventLabel(value: EventType, lang: ReturnType<typeof useLang>) {
+  return lang === "en" ? EVENT_LABELS[value].en : EVENT_LABELS[value].zh;
+}
+
+function genderLabel(value: FormState["gender"], lang: ReturnType<typeof useLang>) {
+  if (!value) return lang === "en" ? "Skip" : "跳过";
+  if (lang === "en") return value === "male" ? "Male" : "Female";
+  return value === "male" ? "男" : "女";
+}
+
 export function DateClient() {
   const lang = useLang();
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -124,10 +134,10 @@ export function DateClient() {
             <div className="space-y-2">
               <Label>{lang === "en" ? "Event type" : "事项类型"}</Label>
               <Select value={form.eventType} onValueChange={(v) => set("eventType", v as EventType)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger><SelectValue>{(value) => eventLabel(value as EventType, lang)}</SelectValue></SelectTrigger>
                 <SelectContent>
                   {(Object.keys(EVENT_LABELS) as EventType[]).map((e) => (
-                    <SelectItem key={e} value={e}>{lang === "en" ? EVENT_LABELS[e].en : EVENT_LABELS[e].zh}</SelectItem>
+                    <SelectItem key={e} value={e}>{eventLabel(e, lang)}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -148,7 +158,7 @@ export function DateClient() {
               <div className="space-y-2">
                 <Label>{lang === "en" ? "Your gender (optional, for zodiac-year clash check)" : "你的性别 (可选, 用于本命年检查)"}</Label>
                 <Select value={String(form.gender)} onValueChange={(v) => set("gender", v as FormState["gender"])}>
-                  <SelectTrigger><SelectValue placeholder={lang === "en" ? "Skip" : "跳过"} /></SelectTrigger>
+                  <SelectTrigger><SelectValue>{(value) => genderLabel(value as FormState["gender"], lang)}</SelectValue></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="male">{lang === "en" ? "Male" : "男"}</SelectItem>
                     <SelectItem value="female">{lang === "en" ? "Female" : "女"}</SelectItem>

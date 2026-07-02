@@ -53,6 +53,12 @@ const GONG_NAMES: Record<number, string> = {
   6: '西北', 7: '西', 8: '东北', 9: '南',
 };
 
+function genderLabel(value: FormState["residentGender"], lang: ReturnType<typeof useLang>) {
+  if (!value) return lang === "en" ? "Skip" : "跳过";
+  if (lang === "en") return value === "male" ? "Male" : "Female";
+  return value === "male" ? "男" : "女";
+}
+
 export function HouseClient() {
   const lang = useLang();
   const [form, setForm] = useState<FormState>(EMPTY);
@@ -194,7 +200,7 @@ export function HouseClient() {
               <div className="space-y-2">
                 <Label>{lang === "en" ? "Resident gender" : "居住人性别"}</Label>
                 <Select value={String(form.residentGender)} onValueChange={(v) => set("residentGender", v as FormState["residentGender"])}>
-                  <SelectTrigger><SelectValue placeholder={lang === "en" ? "Skip" : "跳过"} /></SelectTrigger>
+                  <SelectTrigger><SelectValue>{(value) => genderLabel(value as FormState["residentGender"], lang)}</SelectValue></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="male">{lang === "en" ? "Male" : "男"}</SelectItem>
                     <SelectItem value="female">{lang === "en" ? "Female" : "女"}</SelectItem>
