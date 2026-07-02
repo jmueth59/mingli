@@ -235,7 +235,11 @@ ${ctx.question}
 }
 
 function buildNamingPrompt(ctx: NamingContext) {
-  const candidatesText = ctx.candidates.map((c, i) => `${i + 1}. ${ctx.surname}${c.name} (${c.pinyin}) — 五格: ${JSON.stringify(c.wuge)} — 寓意: ${c.meaning}`).join('\n');
+  const candidatesText = ctx.candidates.map((c, i) => {
+    const w = c.wuge as { tianGe: number; renGe: number; diGe: number; waiGe: number; zongGe: number; tianEl: string; renEl: string; diEl: string; sancai: string };
+    const wugeText = `天格${w.tianGe}(${w.tianEl})，人格${w.renGe}(${w.renEl})，地格${w.diGe}(${w.diEl})，外格${w.waiGe}，总格${w.zongGe}，三才${w.sancai}`;
+    return `${i + 1}. ${ctx.surname}${c.name} (${c.pinyin}) — ${wugeText} — 寓意: ${c.meaning}`;
+  }).join('\n');
   const user = `【起名需求】
 ${ctx.question}
 
