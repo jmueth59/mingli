@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -231,8 +233,17 @@ function ChartDisplay({ chart }: { chart: ChartResult }) {
         </div>
       </Card>
 
-      <div className="text-center text-xs text-muted-foreground/70 py-4">
-        {t(lang, "page.ziwei.aiComing")}
+      <div className="text-center py-6">
+        <Link
+          href="/ziwei-deep"
+          className="inline-flex items-center gap-2 rounded-full border border-jade/40 bg-jade/5 px-5 py-2 text-sm text-jade transition-all hover:bg-jade/15 hover:shadow-[0_0_20px_-8px_var(--jade)]"
+        >
+          <Sparkles className="h-4 w-4" />
+          {lang === 'en' ? 'AI Deep Reading' : 'AI 深度解读 · 八字紫微综合印证'} →
+        </Link>
+        <p className="mt-2 text-xs text-muted-foreground/70">
+          {lang === 'en' ? 'Cross-validated analysis powered by Yiqi algorithm' : '八字 + 紫微 综合印证 · Yiqi 精准排盘'}
+        </p>
       </div>
     </div>
   );

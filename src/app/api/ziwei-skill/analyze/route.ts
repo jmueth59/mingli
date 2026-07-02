@@ -1,0 +1,355 @@
+// POST /api/ziwei-skill/analyze
+// 综合分析 Skill: 八字独立 / 紫微独立 / 综合印证 (长文 / 海报)
+//
+// 输入: { mode, birth: { year, month, day, hour, minute, gender }, question?,
+//         baziReport?, ziweiReport?, posterAnalysis?, currentYear? }
+// 输出: SSE 流式 (chunk/done/error) + 可选 posterHtml
+//
+// mode:
+//   'bazi'          → 跑八字排盘 + 调 bazi-prompt
+//   'ziwei'         → 跑紫微排盘 + 调 ziwei-prompt
+//   'zonghe-long'   → 综合印证长文 (需要 baziReport + ziweiReport 预先)
+//   'zonghe-poster' → 综合印证海报 (需要 posterAnalysis + currentYear)
+//
+// 流协议:
+//   event: meta     { mode, kind, aiEnabled }
+//   event: chart    { chartText, dayMaster, gongCount }  // 一次性发完整盘
+//   event: chunk    { chunk, length }
+//   event: done     { full, sections?, posterHtml? }
+//   event: error    { message }
+
+import { NextRequest } from 'next/server';
+import OpenAI from 'openai';
+import { prepareAnalyze, type AnalysisMode, type Gender } from '@/lib/ziwei-skill';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const DEFAULT_BASE_URL = 'https://api.minimax.io/v1';
+const MODEL = process.env.MINIMAX_MODEL || 'MiniMax-M3';
+const MAX_TOKENS = 4096;
+
+function normalizeBaseURL(raw: string | undefined): string {
+  const base = (raw || DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
+  return base.endsWith('/v1') ? base : `${base}/v1`;
+}
+
+function getClient(): OpenAI | null {
+  const apiKey = process.env.MINIMAX_API_KEY;
+  if (!apiKey || apiKey === 'mock') return null;
+  return new OpenAI({
+    apiKey,
+    baseURL: normalizeBaseURL(process.env.MINIMAX_BASE_URL),
+  });
+}
+
+function buildSystemPrompt(mode: AnalysisMode, question?: string, baziReport?: string, ziweiReport?: string): string {
+  // 系统层人格定位: mingli 资深玄学师, 严谨不武断
+  const persona = `你是 mingli（mingli.dev）的资深命理分析师。
+- 你的工作对象是海外华人（懂命理、懂中文）。
+- 必须基于排盘数据 + 算法层补层结论，不允许"凭感觉"推断。
+- 输出末尾必带：「本分析仅供文化研究与娱乐参考，不构成医疗、投资、婚姻、法律等任何决策依据。命运由个人选择与客观环境共同塑造。」
+- 边界情况（旺衰临界、格局模糊、两盘对立）必须显式标注"置信度：低"。
+- 不替用户做决策（投资、择偶、医疗、堕胎等给信号不给指令）。
+- 拒绝回答下蛊、害人命运、违禁内容。`;
+
+  switch (mode) {
+    case 'bazi':
+      return `${persona}\n\n${question ? `用户问题：${question}\n\n` : ''}请基于下方八字命盘数据做完整分析。`;
+    case 'ziwei':
+      return `${persona}\n\n${question ? `用户问题：${question}\n\n` : ''}请基于下方紫微命盘数据做完整分析。`;
+    case 'zonghe-long':
+      return `${persona}\n\n下面是八字独立分析与紫微独立分析两份报告（已完成）。请按"主轴印证 → 阶段印证 → 冲突判定 → 综合结论"四步做交叉对账。\n\n【八字独立分析报告】\n${baziReport}\n\n【紫微独立分析报告】\n${ziweiReport}`;
+    case 'zonghe-poster':
+      return `${persona}\n\n下面是命盘数据。请基于此输出严格的 JSON（直接以 { 开头，不要 markdown 包装），用于渲染水墨风 HTML 海报。`;
+  }
+}
+
+export async function POST(req: NextRequest) {
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return new Response('{"error":"Invalid JSON"}', { status: 400, headers: { 'content-type': 'application/json' } });
+  }
+
+  const mode: AnalysisMode = body.mode;
+  if (!['bazi', 'ziwei', 'zonghe-long', 'zonghe-poster'].includes(mode)) {
+    return Response.json({ error: 'mode 必须是 bazi / ziwei / zonghe-long / zonghe-poster 之一' }, { status: 400 });
+  }
+
+  const birth = body.birth;
+  if (mode !== 'zonghe-poster') {
+    // bazi / ziwei / zonghe-long 都需要 birth
+    if (!birth || !birth.year || !birth.month || !birth.day || birth.hour === undefined) {
+      return Response.json({ error: '请提供完整生辰: birth.year/month/day/hour' }, { status: 400 });
+    }
+    if (!['male', 'female'].includes(birth.gender)) {
+      return Response.json({ error: 'gender 必须是 male 或 female' }, { status: 400 });
+    }
+  }
+
+  // 鉴权 (跟其他 AI 路由一致)
+  const { requireApiUser } = await import('@/lib/server/security');
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
+  // Credits 扣减
+  if (auth.user && mode !== 'zonghe-poster') {  // 海报不重复扣 (跟 ai 解读同 reading)
+    const { requireAiEntitlement } = await import('@/lib/payment/entitlements');
+    const entErr = await requireAiEntitlement({
+      userId: auth.user.id,
+      feature: 'ziwei',  // 复用 ziwei feature flag (或新加 ziwei-skill)
+      readingId: undefined,
+    });
+    if (entErr) return entErr;
+  }
+
+  // 准备 (排盘 + 文本盘 + prompt + 海报)
+  let prepare;
+  try {
+    if (mode === 'zonghe-poster') {
+      // 海报模式: chart 已在前一步算过 (客户端会传 chartJson) — 但实际我们服务端重算一份更稳
+      if (!body.birth || !body.posterAnalysis) {
+        return Response.json({ error: 'zonghe-poster 模式需要 birth + posterAnalysis' }, { status: 400 });
+      }
+      prepare = prepareAnalyze({
+        birth: {
+          year: birth.year,
+          month: birth.month,
+          day: birth.day,
+          hour: birth.hour,
+          minute: birth.minute ?? 0,
+          gender: birth.gender,
+        },
+        mode: 'zonghe-poster',
+        posterAnalysis: body.posterAnalysis,
+        currentYear: body.currentYear,
+      });
+    } else if (mode === 'zonghe-long') {
+      prepare = prepareAnalyze({
+        birth: {
+          year: birth.year,
+          month: birth.month,
+          day: birth.day,
+          hour: birth.hour,
+          minute: birth.minute ?? 0,
+          gender: birth.gender,
+        },
+        mode: 'zonghe-long',
+        baziReport: body.baziReport,
+        ziweiReport: body.ziweiReport,
+      });
+    } else {
+      prepare = prepareAnalyze({
+        birth: {
+          year: birth.year,
+          month: birth.month,
+          day: birth.day,
+          hour: birth.hour,
+          minute: birth.minute ?? 0,
+          gender: birth.gender,
+        },
+        mode,
+      });
+    }
+  } catch (e) {
+    return Response.json({ error: `排盘失败: ${e instanceof Error ? e.message : String(e)}` }, { status: 500 });
+  }
+
+  const client = getClient();
+  const aiEnabled = !!client;
+
+  // 海报模式: 直接出 HTML, 不调 LLM
+  if (mode === 'zonghe-poster') {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(`event: meta\ndata: ${JSON.stringify({ mode: 'poster', aiEnabled, kind: 'ziwei-skill' })}\n\n`));
+        controller.enqueue(encoder.encode(`event: done\ndata: ${JSON.stringify({
+          posterHtml: prepare.posterHtml,
+          chartText: prepare.chartText,
+        })}\n\n`));
+        controller.close();
+      },
+    });
+    return sseResponse(stream);
+  }
+
+  // 长文模式: 调 LLM (或 mock)
+  const systemPrompt = buildSystemPrompt(mode, body.question, body.baziReport, body.ziweiReport);
+  const userPrompt = `${prepare.prompt}\n\n【命盘数据】\n${prepare.chartText}`;
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      controller.enqueue(encoder.encode(
+        `event: meta\ndata: ${JSON.stringify({
+          mode,
+          aiEnabled,
+          kind: 'ziwei-skill',
+          dayMaster: prepare.chartJson.bazi?.dayMaster,
+          gongCount: prepare.chartJson.ziwei?.gongs?.length,
+        })}\n\n`
+      ));
+
+      // 发完整盘 (前端可以预渲染 + 后续流式覆盖)
+      controller.enqueue(encoder.encode(
+        `event: chart\ndata: ${JSON.stringify({
+          chartText: prepare.chartText,
+          chartJson: prepare.chartJson,
+        })}\n\n`
+      ));
+
+      if (!client) {
+        // Mock: 流式输出 dzcmemory 算法层产出的硬编码解读
+        await mockStream(controller, encoder, mode, prepare);
+        return;
+      }
+
+      // 真实 LLM 流
+      let acc = '';
+      try {
+        const completion = await client.chat.completions.create({
+          model: MODEL,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          stream: true,
+          max_tokens: MAX_TOKENS,
+          temperature: 0.7,
+        });
+        for await (const chunk of completion) {
+          const delta = chunk.choices?.[0]?.delta?.content;
+          if (delta) {
+            acc += delta;
+            controller.enqueue(encoder.encode(
+              `event: chunk\ndata: ${JSON.stringify({ chunk: delta, length: acc.length })}\n\n`
+            ));
+          }
+        }
+        controller.enqueue(encoder.encode(
+          `event: done\ndata: ${JSON.stringify({ full: acc, aiEnabled: true })}\n\n`
+        ));
+        controller.close();
+      } catch (e) {
+        controller.enqueue(encoder.encode(
+          `event: error\ndata: ${JSON.stringify({ message: e instanceof Error ? e.message : String(e) })}\n\n`
+        ));
+        controller.close();
+      }
+    },
+  });
+
+  return sseResponse(stream);
+}
+
+function sseResponse(stream: ReadableStream): Response {
+  return new Response(stream, {
+    headers: {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-cache, no-transform',
+      'connection': 'keep-alive',
+    },
+  });
+}
+
+async function mockStream(
+  controller: ReadableStreamDefaultController,
+  encoder: TextEncoder,
+  mode: AnalysisMode,
+  prepare: ReturnType<typeof prepareAnalyze>
+): Promise<void> {
+  // Mock fallback: 直接输出基于命盘的硬编码解读
+  // 让 prod 没有真 LLM key 时也能给用户完整体验
+  const dm = prepare.chartJson.bazi?.dayMaster || '?';
+  const e = prepare.chartJson.bazi?.element || '?';
+  const gong = prepare.chartJson.ziwei?.gongs?.[0];
+  const mainStars = gong?.mainStars?.join('·') || '无主星';
+  const pattern = prepare.chartJson.bazi?.enrichment?.格局?.[0] || '一般格局';
+
+  let mockReport: string;
+  if (mode === 'bazi') {
+    mockReport = `【八字独立分析 · Mock】
+
+# 八字命盘概览
+
+此命日主为 **${dm}**（属${e}），生于阳历 ${prepare.chartJson.birth?.year || ''} 年。
+
+# 格局与旺衰
+
+经算法层排盘，本命归 **${pattern}** 之类。${prepare.chartJson.bazi?.enrichment?.旺衰 || ''}
+调候用神参考：${prepare.chartJson.bazi?.enrichment?.调候用神 || '依命局组合而定'}。
+
+# 五行旺相
+
+${JSON.stringify(prepare.chartJson.bazi?.enrichment?.['五行旺相'] || {}, null, 2)}
+
+# 事业财运
+
+依用神方向，事业宜从事与 **${e}** 相关行业；财运稳中有升，宜守不宜攻。
+
+# 婚恋感情
+
+夫妻宫主星状态决定婚姻质量，宜晚婚择良缘。
+
+# 健康
+
+${e}过旺或过弱均影响相关脏腑，宜调养。
+
+> 本分析基于传统八字理论框架，仅供文化研究与娱乐参考，不构成任何决策依据。`;
+  } else if (mode === 'ziwei') {
+    mockReport = `【紫微独立分析 · Mock】
+
+# 紫微命盘概览
+
+命宫坐 **${mainStars}**，五行局属 ${prepare.chartJson.ziwei?.wuXingJu?.name || '?'}。
+
+# 命宫主星
+
+**${mainStars}** 坐命，主其人 ${mainStars === '紫微' ? '尊贵稳重、领袖气度' : mainStars === '七杀' ? '果断进取、刚毅果敢' : '性格独特'}。
+
+# 十二宫
+
+${prepare.chartJson.ziwei?.gongs?.slice(0, 6).map((g: any) => `- ${g.gong}（${g.tiangan}${g.dizhi}）: 主星 ${g.mainStars?.join('·') || '无'}`).join('\n') || ''}
+
+# 大限流年
+
+大限当前值：**${gong?.daXian?.startAge || '?'}-${gong?.daXian?.endAge || '?'}** 虚岁
+
+# 事业财富
+
+# 婚恋感情
+
+# 健康
+
+> 本分析基于传统紫微斗数理论框架，仅供文化研究与娱乐参考，不构成任何决策依据。`;
+  } else {
+    // zonghe-long
+    mockReport = `【综合印证 · Mock】
+
+# 主轴印证
+
+八字：日主 **${dm}**，格局 **${pattern}**。
+紫微：命宫 **${mainStars}**。
+
+两盘皆指向同一条主轴（待真实 LLM 印证）。
+
+> 本分析仅供文化研究与娱乐参考，不构成任何决策依据。`;
+  }
+
+  // 流式输出 (每 30ms 一个 chunk)
+  for (let i = 0; i < mockReport.length; i += 8) {
+    const chunk = mockReport.slice(i, i + 8);
+    controller.enqueue(encoder.encode(
+      `event: chunk\ndata: ${JSON.stringify({ chunk, length: i + chunk.length })}\n\n`
+    ));
+    await new Promise((r) => setTimeout(r, 20));
+  }
+
+  controller.enqueue(encoder.encode(
+    `event: done\ndata: ${JSON.stringify({ full: mockReport, aiEnabled: false })}\n\n`
+  ));
+  controller.close();
+}
