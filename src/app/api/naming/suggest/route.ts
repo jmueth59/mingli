@@ -1,9 +1,12 @@
 // POST /api/naming/suggest — 起名
-// 输入: { surname, year, month, day, hour, question }
+// 输入: { surname, year, month, day, hour, question, gender }
 // 输出: 3 个候选名字 + readingId
+//
+// gender: 'male' | 'female' — 决定走男名/女名字库 (Day 17, commit pending)
+//         不传默认 'male' (向后兼容旧调用)
 
 import { NextRequest } from 'next/server';
-import { suggestNames } from '@/lib/naming/suggest';
+import { suggestNames, type Gender } from '@/lib/naming/suggest';
 import { saveReading } from '@/lib/readings';
 import { requireApiUser } from '@/lib/server/security';
 
@@ -25,6 +28,7 @@ export async function POST(req: NextRequest) {
       day?: number | string;
       hour?: number | string;
       question?: string;
+      gender?: string;
     };
     const surname = String(body.surname ?? '');
     const year = Number(body.year);
@@ -32,6 +36,7 @@ export async function POST(req: NextRequest) {
     const day = Number(body.day);
     const hour = Number(body.hour);
     const question = String(body.question ?? '');
+    const gender: Gender = body.gender === 'female' ? 'female' : 'male';
 
     if (!surname || surname.length > 4) {
       return Response.json({ error: '姓氏不能为空或超过 4 字' }, { status: 400 });
@@ -46,11 +51,13 @@ export async function POST(req: NextRequest) {
     const candidates = suggestNames(
       surname,
       Number(year), Number(month), Number(day), Number(hour),
+      gender,
       3
     );
 
     const result = {
       surname,
+      gender,
       candidates: candidates.map((c) => ({
         name: c.name,
         pinyin: c.pinyin,

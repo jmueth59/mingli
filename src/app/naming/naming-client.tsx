@@ -97,6 +97,7 @@ export function NamingClient() {
         body: JSON.stringify({
           surname: surname.trim(),
           year, month, day, hour: h,
+          gender,
           question: question.trim(),
         }),
       });
