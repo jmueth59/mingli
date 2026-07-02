@@ -275,8 +275,13 @@ export async function* mockNamingStream(ctx: import('./prompts').NamingContext):
 
 `;
 
+  const wugeToText = (w: any): string => {
+    if (!w) return '（未提供）';
+    return `天格${w.tianGe ?? '?'}（${w.tianEl ?? '?'}），人格${w.renGe ?? '?'}（${w.renEl ?? '?'}），地格${w.diGe ?? '?'}（${w.diEl ?? '?'}），外格${w.waiGe ?? '?'}，总格${w.zongGe ?? '?'}，三才${w.sancai ?? '?'}`;
+  };
+
   const targeted = `【候选名字点评】
-${ctx.candidates.map((c, i) => `${i + 1}. **${ctx.surname}${c.name}** (${c.pinyin})\n   寓意: ${c.meaning}\n   五格: ${JSON.stringify(c.wuge)}\n   适合: ${(c as any).useCase || '日常通用'}`).join('\n\n')}
+${ctx.candidates.map((c, i) => `${i + 1}. **${ctx.surname}${c.name}** (${c.pinyin})\n   寓意: ${c.meaning}\n   五格: ${wugeToText(c.wuge)}\n   适合: ${(c as any).useCase || '日常通用'}`).join('\n\n')}
 
 `;
 
