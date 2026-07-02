@@ -2,7 +2,7 @@
 // 3 张表: users / readings (起卦) / unlocks (付费解锁状态)
 
 import { sql } from 'drizzle-orm';
-import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const users = sqliteTable('users', {
   id: text('id').primaryKey(),                          // uuid
@@ -14,11 +14,15 @@ export const users = sqliteTable('users', {
   locale: text('locale').default('zh-CN'),
   creditsRemaining: integer('credits_remaining').notNull().default(3),
   creditsExpiresAt: integer('credits_expires_at', { mode: 'timestamp' }),
+  referralCode: text('referral_code').unique(),
+  referredByUserId: text('referred_by_user_id'),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
   lastSeenAt: integer('last_seen_at', { mode: 'timestamp' }),
 }, (t) => ({
   emailIdx: index('users_email_idx').on(t.email),
   wechatIdx: index('users_wechat_idx').on(t.wechatOpenid),
+  referralCodeIdx: index('users_referral_code_idx').on(t.referralCode),
+  referredByIdx: index('users_referred_by_idx').on(t.referredByUserId),
 }));
 
 export const sessions = sqliteTable('sessions', {
@@ -124,6 +128,31 @@ export const aiCreditEvents = sqliteTable('ai_credit_events', {
   eventIdx: index('ai_credit_events_event_idx').on(t.eventType),
 }));
 
+export const referrals = sqliteTable('referrals', {
+  id: text('id').primaryKey(),
+  referrerUserId: text('referrer_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  refereeUserId: text('referee_user_id').notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
+  referralCode: text('referral_code').notNull(),
+  signupRewardedAt: integer('signup_rewarded_at', { mode: 'timestamp' }),
+  subscriptionRewardedAt: integer('subscription_rewarded_at', { mode: 'timestamp' }),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+}, (t) => ({
+  referrerIdx: index('referrals_referrer_idx').on(t.referrerUserId),
+  refereeIdx: index('referrals_referee_idx').on(t.refereeUserId),
+  codeIdx: index('referrals_code_idx').on(t.referralCode),
+}));
+
+export const dailyCheckins = sqliteTable('daily_checkins', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  checkinDate: text('checkin_date').notNull(),
+  creditsGranted: integer('credits_granted').notNull().default(1),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+}, (t) => ({
+  userDateIdx: uniqueIndex('daily_checkins_user_date_idx').on(t.userId, t.checkinDate),
+  userIdx: index('daily_checkins_user_idx').on(t.userId),
+}));
+
 export const webhookEvents = sqliteTable('webhook_events', {
   id: text('id').primaryKey(),
   provider: text('provider').notNull().default('waffo'),
@@ -142,3 +171,5 @@ export type Session = typeof sessions.$inferSelect;
 export type Order = typeof orders.$inferSelect;
 export type Subscription = typeof subscriptions.$inferSelect;
 export type AiCreditEvent = typeof aiCreditEvents.$inferSelect;
+export type Referral = typeof referrals.$inferSelect;
+export type DailyCheckin = typeof dailyCheckins.$inferSelect;

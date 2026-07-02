@@ -3,6 +3,7 @@
 import { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { checkVerifyLockout, recordVerifyFailure, clearVerifyFailures } from '@/middleware';
+import { REFERRAL_COOKIE } from '@/lib/referrals';
 
 export async function POST(req: NextRequest) {
   let body: { email?: string; code?: string };
@@ -22,7 +23,9 @@ export async function POST(req: NextRequest) {
   // Dynamic import: Vercel 无 env 时不 crash
   try {
     const { verifyEmailOtp } = await import('@/lib/auth');
-    const result = await verifyEmailOtp(email, code);
+    const cookieStore = await cookies();
+    const referralCode = cookieStore.get(REFERRAL_COOKIE)?.value || null;
+    const result = await verifyEmailOtp(email, code, referralCode);
     if (!result.ok || !result.sessionId) {
       recordVerifyFailure(email);  // P1 #9: 记录失败
       return jsonError(result.error || '登录失败', 400);
@@ -30,7 +33,6 @@ export async function POST(req: NextRequest) {
     clearVerifyFailures(email);  // P1 #9: 成功清零
 
     // 写 cookie
-    const cookieStore = await cookies();
     cookieStore.set('mingli_session', result.sessionId, {
       httpOnly: true,
       sameSite: 'lax',
@@ -38,6 +40,7 @@ export async function POST(req: NextRequest) {
       maxAge: 30 * 24 * 60 * 60,
       path: '/',
     });
+    cookieStore.delete(REFERRAL_COOKIE);
 
     return Response.json({ ok: true, userId: result.userId });
   } catch (e) {

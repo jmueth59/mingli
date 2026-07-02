@@ -7,6 +7,7 @@ import { eq, and, gt, desc } from 'drizzle-orm';
 import { db, ensureSchema } from '@/db';
 import { users, sessions, otps } from '@/db/schema';
 import { grantSignupCredits, signupCreditsExpireAt, SIGNUP_CREDITS } from '@/lib/payment/credits';
+import { attachReferralForNewUser, ensureReferralCode } from '@/lib/referrals';
 
 const SESSION_TTL_DAYS = 30;
 const OTP_TTL_MIN = 10;
@@ -108,7 +109,7 @@ export async function requestEmailOtp(email: string): Promise<AuthResult> {
   return { ok: true, devCode };
 }
 
-export async function verifyEmailOtp(email: string, code: string): Promise<AuthResult> {
+export async function verifyEmailOtp(email: string, code: string, referralCode?: string | null): Promise<AuthResult> {
   await ensureSchema();
   if (!email || !code) {
     return { ok: false, error: '邮箱和验证码不能为空' };
@@ -150,11 +151,15 @@ export async function verifyEmailOtp(email: string, code: string): Promise<AuthR
       locale: 'zh-CN',
       creditsRemaining: SIGNUP_CREDITS,
       creditsExpiresAt: signupCreditsExpireAt(),
+      referralCode: null,
+      referredByUserId: null,
       createdAt: new Date(),
       lastSeenAt: null,
     };
     await db.insert(users).values(user);
+    await ensureReferralCode(user.id).catch((e) => console.error('[auth] ensure referral code failed:', e));
     await grantSignupCredits(user.id).catch((e) => console.error('[auth] grant signup credits failed:', e));
+    await attachReferralForNewUser(user.id, referralCode).catch((e) => console.error('[auth] attach referral failed:', e));
   }
 
   return issueSession(user.id);
@@ -186,7 +191,7 @@ function socialId(provider: Exclude<AuthProvider, 'email'>, providerUserId: stri
 
 // --- 社交登录 (Mock) ---
 
-export async function mockWechatLogin(code: string): Promise<AuthResult> {
+export async function mockWechatLogin(code: string, referralCode?: string | null): Promise<AuthResult> {
   await ensureSchema();
   // Mock: code = "demo" 直接登录一个固定 mock 用户
   // 真实场景: 用 code 调微信 oauth2/access_token 换 openid
@@ -210,17 +215,21 @@ export async function mockWechatLogin(code: string): Promise<AuthResult> {
       locale: 'zh-CN',
       creditsRemaining: SIGNUP_CREDITS,
       creditsExpiresAt: signupCreditsExpireAt(),
+      referralCode: null,
+      referredByUserId: null,
       createdAt: new Date(),
       lastSeenAt: null,
     };
     await db.insert(users).values(user);
+    await ensureReferralCode(user.id).catch((e) => console.error('[auth] ensure referral code failed:', e));
     await grantSignupCredits(user.id).catch((e) => console.error('[auth] grant signup credits failed:', e));
+    await attachReferralForNewUser(user.id, referralCode).catch((e) => console.error('[auth] attach referral failed:', e));
   }
 
   return issueSession(user.id);
 }
 
-export async function loginWithSocialProfile(profile: SocialProfile): Promise<AuthResult> {
+export async function loginWithSocialProfile(profile: SocialProfile, referralCode?: string | null): Promise<AuthResult> {
   await ensureSchema();
   if (!profile.providerUserId) {
     return { ok: false, error: '缺少第三方用户 ID' };
@@ -255,11 +264,15 @@ export async function loginWithSocialProfile(profile: SocialProfile): Promise<Au
       locale: 'zh-CN',
       creditsRemaining: SIGNUP_CREDITS,
       creditsExpiresAt: signupCreditsExpireAt(),
+      referralCode: null,
+      referredByUserId: null,
       createdAt: new Date(),
       lastSeenAt: null,
     };
     await db.insert(users).values(user);
+    await ensureReferralCode(user.id).catch((e) => console.error('[auth] ensure referral code failed:', e));
     await grantSignupCredits(user.id).catch((e) => console.error('[auth] grant signup credits failed:', e));
+    await attachReferralForNewUser(user.id, referralCode).catch((e) => console.error('[auth] attach referral failed:', e));
   }
 
   return issueSession(user.id);
@@ -278,11 +291,12 @@ async function issueSession(userId: string): Promise<AuthResult> {
 
   // 更新 last_seen
   await db.update(users).set({ lastSeenAt: new Date() }).where(eq(users.id, userId));
+  await ensureReferralCode(userId).catch((e) => console.error('[auth] ensure referral code failed:', e));
 
   return { ok: true, userId, sessionId: id };
 }
 
-export async function getUserBySession(sessionId: string): Promise<{ id: string; email: string | null; nickname: string | null; avatarUrl: string | null; provider: AuthProvider } | null> {
+export async function getUserBySession(sessionId: string): Promise<{ id: string; email: string | null; nickname: string | null; avatarUrl: string | null; provider: AuthProvider; referralCode: string | null } | null> {
   await ensureSchema();
   if (!sessionId) return null;
   const now = new Date();
@@ -293,6 +307,7 @@ export async function getUserBySession(sessionId: string): Promise<{ id: string;
       socialId: users.wechatOpenid,
       nickname: users.nickname,
       avatarUrl: users.avatarUrl,
+      referralCode: users.referralCode,
       sessionExpiresAt: sessions.expiresAt,
     })
     .from(sessions)
@@ -307,6 +322,7 @@ export async function getUserBySession(sessionId: string): Promise<{ id: string;
     nickname: row.nickname,
     avatarUrl: row.avatarUrl,
     provider: inferAuthProvider(row.email, row.socialId),
+    referralCode: row.referralCode || await ensureReferralCode(row.id).catch(() => null),
   };
 }
 

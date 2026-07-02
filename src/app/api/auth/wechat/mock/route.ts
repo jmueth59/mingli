@@ -4,6 +4,7 @@
 import { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { isMockAuthAllowed, productionNotFound } from '@/lib/server/security';
+import { REFERRAL_COOKIE } from '@/lib/referrals';
 
 export async function POST(req: NextRequest) {
   if (!isMockAuthAllowed()) return productionNotFound();
@@ -15,12 +16,13 @@ export async function POST(req: NextRequest) {
   // Dynamic import: Vercel 无 env 时不 crash
   try {
     const { mockWechatLogin } = await import('@/lib/auth');
-    const result = await mockWechatLogin(code);
+    const cookieStore = await cookies();
+    const referralCode = cookieStore.get(REFERRAL_COOKIE)?.value || null;
+    const result = await mockWechatLogin(code, referralCode);
     if (!result.ok || !result.sessionId) {
       return jsonError(result.error || '登录失败', 400);
     }
 
-    const cookieStore = await cookies();
     cookieStore.set('mingli_session', result.sessionId, {
       httpOnly: true,
       sameSite: 'lax',
@@ -28,6 +30,7 @@ export async function POST(req: NextRequest) {
       maxAge: 30 * 24 * 60 * 60,
       path: '/',
     });
+    cookieStore.delete(REFERRAL_COOKIE);
 
     return Response.json({ ok: true, userId: result.userId });
   } catch (e) {

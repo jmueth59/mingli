@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS users (
   locale TEXT DEFAULT 'zh-CN',
   credits_remaining INTEGER NOT NULL DEFAULT 3,
   credits_expires_at INTEGER,
+  referral_code TEXT UNIQUE,
+  referred_by_user_id TEXT,
   created_at INTEGER NOT NULL DEFAULT (unixepoch()),
   last_seen_at INTEGER
 );
@@ -107,6 +109,29 @@ CREATE INDEX IF NOT EXISTS ai_credit_events_user_idx ON ai_credit_events(user_id
 CREATE INDEX IF NOT EXISTS ai_credit_events_reading_idx ON ai_credit_events(reading_id);
 CREATE INDEX IF NOT EXISTS ai_credit_events_event_idx ON ai_credit_events(event_type);
 
+CREATE TABLE IF NOT EXISTS referrals (
+  id TEXT PRIMARY KEY,
+  referrer_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  referee_user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  referral_code TEXT NOT NULL,
+  signup_rewarded_at INTEGER,
+  subscription_rewarded_at INTEGER,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE INDEX IF NOT EXISTS referrals_referrer_idx ON referrals(referrer_user_id);
+CREATE INDEX IF NOT EXISTS referrals_referee_idx ON referrals(referee_user_id);
+CREATE INDEX IF NOT EXISTS referrals_code_idx ON referrals(referral_code);
+
+CREATE TABLE IF NOT EXISTS daily_checkins (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  checkin_date TEXT NOT NULL,
+  credits_granted INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE UNIQUE INDEX IF NOT EXISTS daily_checkins_user_date_idx ON daily_checkins(user_id, checkin_date);
+CREATE INDEX IF NOT EXISTS daily_checkins_user_idx ON daily_checkins(user_id);
+
 CREATE TABLE IF NOT EXISTS webhook_events (
   id TEXT PRIMARY KEY,
   provider TEXT NOT NULL DEFAULT 'waffo',
@@ -140,6 +165,11 @@ export async function ensureSchema() {
   }
   await addColumnIfMissing('users', 'credits_remaining', 'credits_remaining INTEGER NOT NULL DEFAULT 3');
   await addColumnIfMissing('users', 'credits_expires_at', 'credits_expires_at INTEGER');
+  await addColumnIfMissing('users', 'referral_code', 'referral_code TEXT');
+  await addColumnIfMissing('users', 'referred_by_user_id', 'referred_by_user_id TEXT');
+  await client.execute('CREATE UNIQUE INDEX IF NOT EXISTS users_referral_code_unique_idx ON users(referral_code)');
+  await client.execute('CREATE INDEX IF NOT EXISTS users_referral_code_idx ON users(referral_code)');
+  await client.execute('CREATE INDEX IF NOT EXISTS users_referred_by_idx ON users(referred_by_user_id)');
   await client.execute(`
     UPDATE users
     SET credits_expires_at = unixepoch(date('now', '+30 days'))

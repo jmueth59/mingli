@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
+import { REFERRAL_COOKIE } from '@/lib/referrals';
 
 import {
   appleClientId,
@@ -69,6 +70,7 @@ async function handleCallback(params: URLSearchParams, user: AppleUserPayload | 
   const cookieStore = await cookies();
   const expectedState = cookieStore.get(STATE_COOKIE)?.value;
   const expectedNonce = cookieStore.get(NONCE_COOKIE)?.value;
+  const referralCode = cookieStore.get(REFERRAL_COOKIE)?.value || null;
   cookieStore.delete(STATE_COOKIE);
   cookieStore.delete(NONCE_COOKIE);
 
@@ -102,14 +104,17 @@ async function handleCallback(params: URLSearchParams, user: AppleUserPayload | 
     const claims = await verifyAppleIdToken(token.id_token || idTokenFromCallback || '', expectedNonce);
     const email = claims.email || user?.email || null;
     const { loginWithSocialProfile } = await import('@/lib/auth');
-    const result = await loginWithSocialProfile({
-      provider: 'apple',
-      providerUserId: claims.sub || '',
-      email,
-      emailVerified: isAppleEmailVerified(claims.email_verified),
-      nickname: displayName(user, email),
-      avatarUrl: null,
-    });
+    const result = await loginWithSocialProfile(
+      {
+        provider: 'apple',
+        providerUserId: claims.sub || '',
+        email,
+        emailVerified: isAppleEmailVerified(claims.email_verified),
+        nickname: displayName(user, email),
+        avatarUrl: null,
+      },
+      referralCode,
+    );
 
     if (!result.ok || !result.sessionId) {
       console.error('[apple/callback] session failed:', result.error);
@@ -123,6 +128,7 @@ async function handleCallback(params: URLSearchParams, user: AppleUserPayload | 
       maxAge: 30 * 24 * 60 * 60,
       path: '/',
     });
+    cookieStore.delete(REFERRAL_COOKIE);
   } catch (e) {
     console.error('[apple/callback] login failed:', e);
     return redirectWithError('apple_session_failed');

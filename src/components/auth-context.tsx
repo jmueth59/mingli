@@ -8,6 +8,7 @@ export interface SessionUser {
   nickname: string | null;
   avatarUrl: string | null;
   provider?: "email" | "wechat" | "google" | "apple";
+  referralCode?: string | null;
 }
 
 interface AuthState {

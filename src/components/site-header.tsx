@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
-import { useAuth } from "./auth-context";
+import { useEffect, useRef, useState } from "react";
+import { useAuth, type SessionUser } from "./auth-context";
 import { LangSwitcher } from "./lang-switcher";
 import { Button } from "./ui/button";
 import { MingliSealMark } from "./mingli-seal-mark";
-import { useLang, t } from "@/lib/i18n";
+import { useLang, t, type Lang } from "@/lib/i18n";
 
-function providerLabel(provider: string | undefined, hasEmail: boolean, lang: string) {
+function providerLabel(provider: string | undefined, hasEmail: boolean, lang: Lang) {
   if (provider === "google") return "Google";
   if (provider === "apple") return "Apple";
   if (provider === "wechat") return lang === "en" ? "WeChat" : "微信";
@@ -22,10 +22,17 @@ interface CreditStatus {
   creditsExpiresAt: string | null;
   hasActiveSubscription: boolean;
   subscriptionStatus: string | null;
+  subscriptionCurrentPeriodEnd: string | null;
   canUseAI: boolean;
+  referralCode?: string | null;
+  referralUrl?: string | null;
+  dailyCheckin?: {
+    checkedToday: boolean;
+    checkinDate: string;
+  };
 }
 
-function creditCopy(lang: string, status: CreditStatus | null) {
+function creditCopy(lang: Lang, status: CreditStatus | null) {
   if (!status) {
     return {
       title: lang === "en" ? "Checking credits" : lang === "zh-TW" ? "正在查詢額度" : "正在查询额度",
@@ -58,7 +65,7 @@ function creditCopy(lang: string, status: CreditStatus | null) {
   };
 }
 
-function CreditBadge({ userId, lang }: { userId: string; lang: string }) {
+function CreditBadge({ userId, lang }: { userId: string; lang: Lang }) {
   const pathname = usePathname();
   const [status, setStatus] = useState<CreditStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -86,10 +93,12 @@ function CreditBadge({ userId, lang }: { userId: string; lang: string }) {
     }
 
     window.addEventListener("focus", loadCredits);
+    window.addEventListener("mingli:credits-updated", loadCredits);
     document.addEventListener("visibilitychange", refreshOnFocus);
     return () => {
       alive = false;
       window.removeEventListener("focus", loadCredits);
+      window.removeEventListener("mingli:credits-updated", loadCredits);
       document.removeEventListener("visibilitychange", refreshOnFocus);
     };
   }, [userId, pathname]);
@@ -130,14 +139,189 @@ function CreditBadge({ userId, lang }: { userId: string; lang: string }) {
   );
 }
 
+function displayName(user: SessionUser, lang: Lang) {
+  const raw = (user.nickname || user.email?.split("@")[0] || "").trim();
+  if (raw) return raw;
+  return lang === "en" ? "Friend" : "道友";
+}
+
+function formatDate(value: string | null | undefined, lang: Lang) {
+  if (!value) return lang === "en" ? "Not active" : "未开通";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return lang === "en" ? "Not active" : "未开通";
+  return date.toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+}
+
+function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; onLogout: () => void }) {
+  const pathname = usePathname();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState<CreditStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    async function loadStatus() {
+      try {
+        const response = await fetch("/api/user/credits", { cache: "no-store" });
+        const data = await response.json();
+        if (alive) setStatus(response.ok ? data : null);
+      } catch {
+        if (alive) setStatus(null);
+      }
+    }
+    loadStatus();
+    return () => { alive = false; };
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const isPro = Boolean(status?.hasActiveSubscription);
+  const name = displayName(user, lang);
+  const honorific = isPro
+    ? (lang === "en" ? "Patron" : "尊友")
+    : (lang === "en" ? "Friend" : "问友");
+  const subscriptionLine = isPro
+    ? `${lang === "en" ? "Expires" : "到期"} ${formatDate(status?.subscriptionCurrentPeriodEnd, lang)}`
+    : (lang === "en" ? "Subscribe as Patron" : "订阅为尊友");
+
+  async function claimCheckin() {
+    setBusy(true);
+    try {
+      const response = await fetch("/api/user/checkin", { method: "POST" });
+      const data = await response.json();
+      if (response.ok) {
+        setStatus((current) => current ? {
+          ...current,
+          creditsRemaining: data.creditsRemaining ?? current.creditsRemaining,
+          creditsExpiresAt: data.creditsExpiresAt ?? current.creditsExpiresAt,
+          dailyCheckin: {
+            checkedToday: true,
+            checkinDate: data.checkin?.checkinDate || current.dailyCheckin?.checkinDate || "",
+          },
+        } : current);
+        window.dispatchEvent(new Event("mingli:credits-updated"));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyReferral() {
+    if (!status?.referralUrl) return;
+    await navigator.clipboard?.writeText(status.referralUrl).catch(() => {});
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  }
+
+  return (
+    <div ref={rootRef} className="relative hidden sm:block">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="flex max-w-[172px] flex-col items-end rounded-lg px-1.5 py-1 text-right transition-colors hover:bg-jade/10"
+      >
+        <span className="truncate text-sm tracking-[-0.01em] text-foreground">{honorific}{name}</span>
+        <span className="truncate text-[10px] text-muted-foreground tracking-[-0.01em]">{subscriptionLine}</span>
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-12 z-50 w-64 rounded-lg border border-border/50 bg-popover/95 p-3 text-sm text-popover-foreground shadow-[0_18px_60px_-32px_var(--jade)] backdrop-blur-md"
+        >
+          <div className="border-b border-border/45 pb-3">
+            <div className="font-heading text-base">{honorific}{name}</div>
+            <div className="mt-1 text-xs text-muted-foreground">{providerLabel(user.provider, Boolean(user.email), lang)}</div>
+          </div>
+
+          <div className="space-y-2 border-b border-border/45 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">{lang === "en" ? "Credits" : "可用额度"}</span>
+              <span className="text-jade">{isPro ? (lang === "en" ? "Unlimited" : "无限") : `${status?.creditsRemaining ?? "..."}`}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">{lang === "en" ? "Monthly plan" : "月卡状态"}</span>
+              <span>{isPro ? formatDate(status?.subscriptionCurrentPeriodEnd, lang) : (lang === "en" ? "Inactive" : "未开通")}</span>
+            </div>
+            {!isPro && (
+              <Link
+                href="/pricing"
+                onClick={() => setOpen(false)}
+                className="flex h-8 items-center justify-center rounded-md border border-brand/35 bg-brand/10 text-xs text-brand transition-colors hover:bg-brand/15"
+              >
+                {lang === "en" ? "Subscribe as Patron" : "订阅为尊友"}
+              </Link>
+            )}
+          </div>
+
+          <div className="space-y-2 border-b border-border/45 py-3">
+            <button
+              type="button"
+              onClick={claimCheckin}
+              disabled={busy || status?.dailyCheckin?.checkedToday}
+              className="flex h-8 w-full items-center justify-between rounded-md border border-jade/30 px-2.5 text-xs text-jade transition-colors hover:bg-jade/10 disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              <span>{status?.dailyCheckin?.checkedToday ? (lang === "en" ? "Checked in today" : "今日已签到") : (lang === "en" ? "Daily check-in" : "每日签到")}</span>
+              <span>+1</span>
+            </button>
+            <button
+              type="button"
+              onClick={copyReferral}
+              className="flex h-8 w-full items-center justify-between rounded-md border border-border/50 px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <span>{copied ? (lang === "en" ? "Copied" : "已复制") : (lang === "en" ? "Copy referral link" : "复制推广链接")}</span>
+              <span>{status?.referralCode || "..."}</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              onLogout();
+            }}
+            className="mt-3 h-8 w-full rounded-md text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            {t(lang, "common.logout")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SiteHeader({ onLoginClick }: { onLoginClick: () => void }) {
   const { user, loading, logout } = useAuth();
   const lang = useLang();
+  const navLinkClass =
+    "shrink-0 whitespace-nowrap px-2 py-1.5 text-sm tracking-[-0.01em] hover:text-jade transition-colors xl:px-3";
 
   return (
     <header className="sticky top-0 z-40 border-b border-foreground/10 bg-background/80 backdrop-blur-md">
-      <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-        <Link href="/home" className="flex items-center gap-3 group">
+      <div className="container mx-auto px-4 h-16 flex items-center justify-between gap-3">
+        <Link href="/home" className="flex shrink-0 items-center gap-3 group">
           <MingliSealMark className="size-8 drop-shadow-[0_0_18px_rgba(190,48,43,0.22)]" />
           <div className="flex flex-col">
             <span className="font-heading text-lg tracking-[-0.02em] text-foreground">{t(lang, "common.brand")}</span>
@@ -145,32 +329,29 @@ export function SiteHeader({ onLoginClick }: { onLoginClick: () => void }) {
           </div>
         </Link>
 
-        <nav className="hidden md:flex items-center gap-1">
-          <Link href="/hexagram" className="px-3 py-1.5 text-sm tracking-[-0.02em] hover:text-jade transition-colors">{t(lang, "nav.hexagram")}</Link>
-          <Link href="/qian" className="px-3 py-1.5 text-sm tracking-[-0.02em] hover:text-jade transition-colors">{t(lang, "nav.qian")}</Link>
-          <Link href="/ziwei" className="px-3 py-1.5 text-sm tracking-[-0.02em] hover:text-jade transition-colors">{t(lang, "nav.ziwei")}</Link>
-          <Link href="/bazi" className="px-3 py-1.5 text-sm tracking-[-0.02em] hover:text-jade transition-colors">{t(lang, "nav.bazi")}</Link>
-          <Link href="/naming" className="px-3 py-1.5 text-sm tracking-[-0.02em] hover:text-jade transition-colors">{t(lang, "nav.naming")}</Link>
-          <Link href="/yinyuan" className="px-3 py-1.5 text-sm tracking-[-0.02em] hover:text-jade transition-colors">{t(lang, "nav.yinyuan")}</Link>
-          <Link href="/fengshui" className="px-3 py-1.5 text-sm tracking-[-0.02em] hover:text-jade transition-colors">{t(lang, "nav.fengshui")}</Link>
-          <Link href="/dream" className="px-3 py-1.5 text-sm tracking-[-0.02em] hover:text-jade transition-colors">{t(lang, "nav.dream")}</Link>
-          <Link href="/huangli" className="px-3 py-1.5 text-sm tracking-[-0.02em] hover:text-jade transition-colors">{t(lang, "nav.huangli")}</Link>
-          <Link href="/daily" className="px-3 py-1.5 text-sm tracking-[-0.02em] hover:text-jade transition-colors">{t(lang, "nav.daily")}</Link>
-          <Link href="/my" className="px-3 py-1.5 text-sm tracking-[-0.02em] hover:text-jade transition-colors">{t(lang, "nav.my")}</Link>
+        <nav className="hidden min-w-0 flex-1 items-center justify-center gap-0.5 md:flex lg:gap-1">
+          <Link href="/hexagram" className={navLinkClass}>{t(lang, "nav.hexagram")}</Link>
+          <Link href="/qian" className={navLinkClass}>{t(lang, "nav.qian")}</Link>
+          <Link href="/ziwei" className={navLinkClass}>{t(lang, "nav.ziwei")}</Link>
+          <Link href="/bazi" className={navLinkClass}>{t(lang, "nav.bazi")}</Link>
+          <Link href="/naming" className={navLinkClass}>{t(lang, "nav.naming")}</Link>
+          <Link href="/yinyuan" className={navLinkClass}>{t(lang, "nav.yinyuan")}</Link>
+          <Link href="/fengshui" className={navLinkClass}>{t(lang, "nav.fengshui")}</Link>
+          <Link href="/dream" className={navLinkClass}>{t(lang, "nav.dream")}</Link>
+          <Link href="/huangli" className={navLinkClass}>{t(lang, "nav.huangli")}</Link>
+          <Link href="/daily" className={navLinkClass}>{t(lang, "nav.daily")}</Link>
+          <Link href="/my" className={navLinkClass}>{t(lang, "nav.my")}</Link>
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <LangSwitcher />
           {loading ? (
             <div className="w-20 h-8" />
           ) : user ? (
             <div className="flex items-center gap-2">
               <CreditBadge userId={user.id} lang={lang} />
-              <div className="hidden sm:flex flex-col items-end">
-                <span className="text-sm tracking-[-0.02em]">{user.nickname || user.email || t(lang, "common.myReadings")}</span>
-                <span className="text-[10px] text-muted-foreground tracking-[-0.02em]">{providerLabel(user.provider, Boolean(user.email), lang)}</span>
-              </div>
-              <Button onClick={logout} variant="ghost" size="sm" className="rounded-full">{t(lang, "common.logout")}</Button>
+              <AccountMenu user={user} lang={lang} onLogout={logout} />
+              <Button onClick={logout} variant="ghost" size="sm" className="rounded-full sm:hidden">{t(lang, "common.logout")}</Button>
             </div>
           ) : (
             <Button onClick={onLoginClick} size="sm" className="rounded-full">

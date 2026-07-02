@@ -15,6 +15,9 @@ export type CreditEventType =
   | 'subscription_canceling'
   | 'subscription_canceled'
   | 'subscription_past_due'
+  | 'referral_signup_bonus'
+  | 'referral_subscription_bonus'
+  | 'daily_checkin'
   | 'manual_topup'
   | 'expired';
 
@@ -51,6 +54,43 @@ async function logCreditEvent(input: {
     subscriptionId: input.subscriptionId || null,
     metadata: input.metadata ? JSON.stringify(input.metadata) : null,
     createdAt: new Date(),
+  });
+}
+
+export async function grantCredits(input: {
+  userId: string;
+  credits: number;
+  eventType: CreditEventType;
+  readingId?: string | null;
+  subscriptionId?: string | null;
+  metadata?: Record<string, unknown> | null;
+}): Promise<void> {
+  await ensureSchema();
+  if (!Number.isFinite(input.credits) || input.credits <= 0) return;
+
+  const nextExpiry = signupCreditsExpireAt();
+  const [user] = await db.select({
+    creditsExpiresAt: users.creditsExpiresAt,
+  }).from(users).where(eq(users.id, input.userId)).limit(1);
+
+  const currentExpiry = user?.creditsExpiresAt || null;
+  const creditsExpiresAt = currentExpiry && currentExpiry > nextExpiry ? currentExpiry : nextExpiry;
+
+  await db.update(users).set({
+    creditsRemaining: sql`${users.creditsRemaining} + ${input.credits}`,
+    creditsExpiresAt,
+  }).where(eq(users.id, input.userId));
+
+  await logCreditEvent({
+    userId: input.userId,
+    eventType: input.eventType,
+    creditsDelta: input.credits,
+    readingId: input.readingId || null,
+    subscriptionId: input.subscriptionId || null,
+    metadata: {
+      ...(input.metadata || {}),
+      creditsExpiresAt: creditsExpiresAt.toISOString(),
+    },
   });
 }
 
@@ -175,7 +215,7 @@ export async function upsertSubscriptionFromWaffo(input: {
   cancelAtPeriodEnd?: boolean;
   canceledAt?: Date | null;
   metadata?: Record<string, unknown> | null;
-}) {
+}): Promise<{ subscriptionId: string }> {
   await ensureSchema();
   const now = new Date();
   const [existing] = await db.select().from(subscriptions)
@@ -218,6 +258,8 @@ export async function upsertSubscriptionFromWaffo(input: {
     subscriptionId,
     metadata: input.metadata || null,
   });
+
+  return { subscriptionId };
 }
 
 export async function markWebhookProcessed(input: {

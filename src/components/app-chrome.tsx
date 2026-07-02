@@ -63,6 +63,23 @@ function AppChromeInner({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    const url = new URL(window.location.href);
+    const ref = url.searchParams.get("ref") || url.searchParams.get("invite") || url.searchParams.get("r");
+    if (!ref) return;
+
+    fetch("/api/referral/capture", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ref }),
+    }).catch(() => {});
+
+    url.searchParams.delete("ref");
+    url.searchParams.delete("invite");
+    url.searchParams.delete("r");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }, []);
+
+  useEffect(() => {
     if (user) {
       window.localStorage.removeItem(GUEST_MODE_KEY);
       setGuestSeen(false);

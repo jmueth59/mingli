@@ -7,9 +7,11 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-zh-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-zh-serif);
+  --font-serif: var(--font-zh-serif);
+  --font-display: var(--font-zh-display);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-vermilion: var(--vermilion);
@@ -91,6 +93,7 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-feature-settings: "kern" 1;
     background:
       radial-gradient(circle at 50% -10%, rgba(194, 155, 69, 0.12), transparent 34rem),
       radial-gradient(circle at 78% 18%, rgba(118, 220, 199, 0.11), transparent 30rem),
@@ -100,6 +103,37 @@
   html {
     @apply font-sans;
   }
+
+  body,
+  input,
+  textarea,
+  select,
+  button {
+    font-family: var(--font-zh-sans), var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-heading {
+    font-family: var(--font-zh-serif), var(--font-zh-sans), serif;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+
+  .font-serif {
+    font-family: var(--font-zh-serif), var(--font-zh-sans), serif;
+  }
+}
+
+.font-display {
+  font-family: var(--font-zh-display), var(--font-zh-serif), serif;
+  letter-spacing: 0;
+}
+
+html:not([data-lang="en"]) header .font-heading {
+  font-family: var(--font-zh-display), var(--font-zh-serif), serif;
+  font-weight: 400;
 }
 
 /* English UI: match the reference site's clean system-sans feeling. */

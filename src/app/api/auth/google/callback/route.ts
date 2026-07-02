@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
+import { REFERRAL_COOKIE } from '@/lib/referrals';
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
@@ -45,6 +46,7 @@ export async function GET(req: NextRequest) {
 
   const cookieStore = await cookies();
   const expectedState = cookieStore.get(STATE_COOKIE)?.value;
+  const referralCode = cookieStore.get(REFERRAL_COOKIE)?.value || null;
   cookieStore.delete(STATE_COOKIE);
   if (!expectedState || expectedState !== state) return redirectWithError('google_state_mismatch');
 
@@ -90,14 +92,17 @@ export async function GET(req: NextRequest) {
 
   try {
     const { loginWithSocialProfile } = await import('@/lib/auth');
-    const result = await loginWithSocialProfile({
-      provider: 'google',
-      providerUserId: profile.sub,
-      email: profile.email || null,
-      emailVerified: profile.email_verified === true,
-      nickname: profile.name || null,
-      avatarUrl: profile.picture || null,
-    });
+    const result = await loginWithSocialProfile(
+      {
+        provider: 'google',
+        providerUserId: profile.sub,
+        email: profile.email || null,
+        emailVerified: profile.email_verified === true,
+        nickname: profile.name || null,
+        avatarUrl: profile.picture || null,
+      },
+      referralCode,
+    );
     if (!result.ok || !result.sessionId) {
       console.error('[google/callback] session failed:', result.error);
       return redirectWithError('google_session_failed');
@@ -110,6 +115,7 @@ export async function GET(req: NextRequest) {
       maxAge: 30 * 24 * 60 * 60,
       path: '/',
     });
+    cookieStore.delete(REFERRAL_COOKIE);
   } catch (e) {
     console.error('[google/callback] login failed:', e);
     return redirectWithError('google_session_failed');

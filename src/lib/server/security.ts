@@ -7,6 +7,7 @@ export interface ApiUser {
   nickname: string | null;
   avatarUrl: string | null;
   provider: AuthProvider;
+  referralCode: string | null;
 }
 
 export function isProductionRuntime(): boolean {

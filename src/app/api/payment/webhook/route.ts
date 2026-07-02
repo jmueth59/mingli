@@ -9,6 +9,7 @@ import {
   webhookEnvironment,
 } from '@/lib/payment/waffo';
 import { markWebhookProcessed, upsertSubscriptionFromWaffo } from '@/lib/payment/credits';
+import { grantSubscriptionReferralReward } from '@/lib/referrals';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -57,7 +58,7 @@ export async function POST(req: Request) {
   const status = statusFromEvent(event.eventType);
   const userId = userIdFromWebhook(event.data);
   if (status && userId) {
-    await upsertSubscriptionFromWaffo({
+    const subscription = await upsertSubscriptionFromWaffo({
       userId,
       waffoSubscriptionId: event.data.orderId,
       waffoCustomerId: event.data.buyerEmail || null,
@@ -76,6 +77,17 @@ export async function POST(req: Request) {
         productName: event.data.productName,
       },
     });
+    if (status === 'active') {
+      await grantSubscriptionReferralReward({
+        refereeUserId: userId,
+        subscriptionId: subscription.subscriptionId,
+        metadata: {
+          eventId: event.eventId,
+          eventType: event.eventType,
+          waffoSubscriptionId: event.data.orderId,
+        },
+      });
+    }
   } else {
     console.warn('[waffo-webhook] event ignored:', {
       eventType: event.eventType,

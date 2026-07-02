@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Noto_Serif_SC } from "next/font/google";
+import { Geist, Geist_Mono, Noto_Sans_SC, Noto_Serif_SC, ZCOOL_XiaoWei } from "next/font/google";
 import { AppChrome } from "@/components/app-chrome";
 import "./globals.css";
 
@@ -16,7 +16,19 @@ const geistMono = Geist_Mono({
 const zhSerif = Noto_Serif_SC({
   variable: "--font-zh-serif",
   subsets: ["latin"],
-  weight: ["400", "500", "700"],
+  weight: ["500", "700"],
+});
+
+const zhSans = Noto_Sans_SC({
+  variable: "--font-zh-sans",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+});
+
+const zhDisplay = ZCOOL_XiaoWei({
+  variable: "--font-zh-display",
+  subsets: ["latin"],
+  weight: "400",
 });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://mingli.dev";
@@ -106,7 +118,7 @@ export default function RootLayout({
   return (
     <html
       lang="zh-CN"
-      className={`${geistSans.variable} ${geistMono.variable} ${zhSerif.variable} dark h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${zhSans.variable} ${zhSerif.variable} ${zhDisplay.variable} dark h-full antialiased`}
     >
       <head>
         {/* JSON-LD: SoftwareApplication */}
@@ -138,7 +150,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col font-serif">
+      <body className="min-h-full flex flex-col font-sans">
         <AppChrome>{children}</AppChrome>
       </body>
     </html>
