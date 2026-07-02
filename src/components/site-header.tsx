@@ -240,7 +240,7 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex max-w-[172px] flex-col items-end rounded-lg px-1.5 py-1 text-right transition-colors hover:bg-jade/10"
+        className="flex max-w-[172px] flex-col items-end rounded-lg border border-transparent px-1.5 py-1 text-right transition-all hover:border-jade/30 hover:bg-jade/18 hover:shadow-[0_0_24px_-14px_var(--jade)]"
       >
         <span className="truncate text-sm tracking-[-0.01em] text-foreground">{honorific}{name}</span>
         <span className="truncate text-[10px] text-muted-foreground tracking-[-0.01em]">{subscriptionLine}</span>
@@ -291,7 +291,7 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
               onClick={copyReferral}
               className="flex h-8 w-full items-center justify-between rounded-md border border-border/50 px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
-              <span>{copied ? (lang === "en" ? "Copied" : "已复制") : (lang === "en" ? "Copy referral link" : "复制推广链接")}</span>
+              <span>{copied ? (lang === "en" ? "Copied" : "已复制") : (lang === "en" ? "Refer for 10 credits" : "推广得10credit")}</span>
               <span>{status?.referralCode || "..."}</span>
             </button>
           </div>
