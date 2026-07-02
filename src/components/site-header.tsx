@@ -43,10 +43,15 @@ function creditCopy(lang: Lang, status: CreditStatus | null) {
   }
 
   if (status.hasActiveSubscription) {
+    const credits = status.creditsRemaining;
     return {
-      title: lang === "en" ? "Mingli Pro active" : lang === "zh-TW" ? "Mingli Pro 已啟用" : "Mingli Pro 已启用",
-      line1: lang === "en" ? "Pro" : "Pro",
-      line2: lang === "en" ? "Unlimited" : lang === "zh-TW" ? "無限解讀" : "无限解读",
+      title: lang === "en"
+        ? `Mingli Pro · ${credits} credits banked`
+        : lang === "zh-TW"
+          ? `Mingli Pro · ${credits} 次額度備用`
+          : `Mingli Pro · ${credits} 次额度备用`,
+      line1: String(credits),
+      line2: "Pro",
       href: "/account/subscription",
     };
   }
@@ -198,11 +203,11 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
   const isPro = Boolean(status?.hasActiveSubscription);
   const name = displayName(user, lang);
   const honorific = isPro
-    ? (lang === "en" ? "Patron" : "尊友")
+    ? (lang === "en" ? "Patron" : "享友")
     : (lang === "en" ? "Friend" : "问友");
   const subscriptionLine = isPro
     ? `${lang === "en" ? "Expires" : "到期"} ${formatDate(status?.subscriptionCurrentPeriodEnd, lang)}`
-    : (lang === "en" ? "Subscribe as Patron" : "订阅为尊友");
+    : (lang === "en" ? "Subscribe as Patron" : "订阅为享友");
 
   async function claimCheckin() {
     setBusy(true);
@@ -271,7 +276,7 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
                 onClick={() => setOpen(false)}
                 className="flex h-8 items-center justify-center rounded-md border border-brand/35 bg-brand/10 text-xs text-brand transition-colors hover:bg-brand/15"
               >
-                {lang === "en" ? "Subscribe as Patron" : "订阅为尊友"}
+                {lang === "en" ? "Subscribe as Patron" : "订阅为享友"}
               </Link>
             )}
           </div>
