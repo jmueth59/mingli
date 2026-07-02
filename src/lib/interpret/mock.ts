@@ -208,7 +208,7 @@ function baziTargetedHint(ctx: import('./prompts').BaziContext): string {
   if (/健|病|身/.test(q)) {
     return `从日主 ${ctx.dayMaster} 看,你的身体 ${ctx.dayMasterElement === '金' ? '呼吸系统/皮肤' : ctx.dayMasterElement === '木' ? '肝胆/情绪' : ctx.dayMasterElement === '水' ? '肾/泌尿' : ctx.dayMasterElement === '火' ? '心脏/眼' : '脾胃/消化'}是关注重点`;
   }
-  return `你的问题落在"${ctx.useGod.replace(/[()]/g, '')}"的方向 — 用神越强,事越顺;用神越弱,事越拖`;
+  return `你的问题落在"${(ctx.useGod ?? '中和').replace(/[()]/g, '')}"的方向 — 用神越强,事越顺;用神越弱,事越拖`;
 }
 
 function baziCurrentYear(ctx: import('./prompts').BaziContext): string {
@@ -262,7 +262,7 @@ export async function* mockNamingStream(ctx: import('./prompts').NamingContext):
 
 日主: ${ctx.dayMaster} · 用神: ${ctx.useGod}
 
-起名核心是补到用神。你命里需要的元素是 "${ctx.useGod.replace(/[()]/g, '')}",所以名字里应该多出现这个五行的字根,少用忌神字根。
+起名核心是补到用神。你命里需要的元素是 "${(ctx.useGod ?? '中和').replace(/[()]/g, '')}",所以名字里应该多出现这个五行的字根,少用忌神字根。
 
 `;
 
