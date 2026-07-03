@@ -113,7 +113,7 @@ function calcYearlyFortune(bazi: BaziResult): TimeWindow[] {
  * 主入口: 算红线测算
  */
 export function calcRedLine(input: YinyuanInput): RedLineResult {
-  const bazi = calcBazi(input.year, input.month, input.day, input.hour);
+  const bazi = calcBazi(input.year, input.month, input.day, input.hour, 0, input.gender, 'branchIndex');
   const yearZhi = bazi.fourPillars.year.zhi;
   const dayZhi = bazi.fourPillars.day.zhi;
   const dayMasterElement = bazi.dayMasterElement;

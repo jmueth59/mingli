@@ -12,10 +12,15 @@ import { callAIStream } from '@/lib/interpret/client';
 import { isAIEnabled } from '@/lib/interpret/client';
 import type { YinyuanInput } from '@/lib/yinyuan/types';
 import { requireApiUser } from '@/lib/server/security';
-import { requireAiEntitlement } from '@/lib/payment/entitlements';
+import { reserveAiEntitlement } from '@/lib/payment/entitlements';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+function isInputError(e: unknown): boolean {
+  const message = e instanceof Error ? e.message : String(e);
+  return /year|month|day|hour|minute|日期|出生时间/.test(message);
+}
 
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as Partial<YinyuanInput>;
@@ -42,11 +47,6 @@ export async function POST(req: Request) {
   const auth = await requireApiUser();
   if (auth.response) return auth.response;
   if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
-  const entitlementError = await requireAiEntitlement({
-    userId: auth.user.id,
-    feature: 'yinyuan',
-  });
-  if (entitlementError) return entitlementError;
 
   // 2. 算红线 (纯结构化,无 AI)
   let redResult;
@@ -54,10 +54,18 @@ export async function POST(req: Request) {
     redResult = calcRedLine({ year, month, day, hour, gender, birthPlace, relationship, focus, question });
   } catch (e) {
     return new Response(JSON.stringify({ error: '排盘失败: ' + String(e instanceof Error ? e.message : e) }), {
-      status: 500,
+      status: isInputError(e) ? 400 : 500,
       headers: { 'content-type': 'application/json' },
     });
   }
+
+  const entitlement = await reserveAiEntitlement({
+    userId: auth.user.id,
+    feature: 'yinyuan',
+    charge: isAIEnabled(),
+  });
+  if (!entitlement.ok) return entitlement.response;
+  const creditReservation = entitlement.reservation;
 
   // 3. 取登录态 (可选)
   // 4. 写 readings (匿名限流也写 — 仅占位)
@@ -106,13 +114,15 @@ export async function POST(req: Request) {
               controller.enqueue(encoder.encode(`event: done\ndata: ${JSON.stringify({ full: text })}\n\n`));
               controller.close();
             },
-            onError: (e) => {
+            onError: async (e) => {
+              await creditReservation.refund('ai_stream_error', { message: e.message });
               controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`));
               controller.close();
             },
           }
         );
       } catch (e) {
+        await creditReservation.refund('ai_stream_exception', { message: String(e) });
         controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: String(e) })}\n\n`));
         controller.close();
       }

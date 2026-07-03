@@ -10,6 +10,11 @@ import { suggestNames, type Gender } from '@/lib/naming/suggest';
 import { saveReading } from '@/lib/readings';
 import { requireApiUser } from '@/lib/server/security';
 
+function isInputError(e: unknown): boolean {
+  const message = e instanceof Error ? e.message : String(e);
+  return /year|month|day|hour|minute|日期|出生时间/.test(message);
+}
+
 export async function POST(req: NextRequest) {
   // 单独解析 body: parse 失败 → 400, 业务错误 → 400/500
   let raw: unknown;
@@ -94,7 +99,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     return Response.json(
       { error: e instanceof Error ? e.message : '起名失败' },
-      { status: 500 }
+      { status: isInputError(e) ? 400 : 500 }
     );
   }
 }

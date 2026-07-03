@@ -152,8 +152,6 @@ export function getAccurateMonthGanZhi(solar: any): { gan: Tiangan; zhi: Dizhi }
     const prevDayLunar = prevDaySolar.getLunar();
     const prevMonthGZ = prevDayLunar.getMonthInGanZhi();
     
-    console.error(`[节气校正] ${solar.toYmd()} ${solar.getHour()}:${solar.getMinute()} 在${currentJieQi}前，使用${prevMonthGZ}月`);
-    
     return parseGanZhi(prevMonthGZ);
   }
   

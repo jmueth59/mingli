@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "verify:ziwei": "tsx scripts/verify-ziwei-baseline.ts",
+    "verify:credits": "tsx scripts/verify-ai-credits.ts",
+    "verify:bazi": "tsx scripts/verify-bazi-baseline.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

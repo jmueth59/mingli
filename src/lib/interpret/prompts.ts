@@ -221,13 +221,15 @@ ${ctx.question}
 【出生信息】${ctx.year} 年 ${ctx.month} 月 ${ctx.day} 日 ${ctx.hour} 时 · ${ctx.gender === 'male' ? '男' : '女'}
 
 【四柱】
-年柱: ${ctx.fourPillars.year}
-月柱: ${ctx.fourPillars.month}
-日柱: ${ctx.fourPillars.day}
-时柱: ${ctx.fourPillars.hour}
+年柱: ${ctx.fourPillars.year?.ganzhi || ''}
+月柱: ${ctx.fourPillars.month?.ganzhi || ''}
+日柱: ${ctx.fourPillars.day?.ganzhi || ''}
+时柱: ${ctx.fourPillars.hour?.ganzhi || ''}
 
 【日主】${ctx.dayMaster}（${ctx.dayMasterElement}）· 强弱: ${ctx.strongWeak}
 【用神】${ctx.useGod}
+【喜神】${ctx.likeGod || '未标注'}
+【忌神】${ctx.avoidGod || '未标注'}
 
 请按 4 段式输出解读。`;
 

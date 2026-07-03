@@ -29,8 +29,8 @@ export async function POST(req: Request) {
     if (!Number.isFinite(yearNum) || yearNum < 1900 || yearNum > 2100) {
       return NextResponse.json({ error: "year 必须在 1900-2100 之间" }, { status: 400 });
     }
-    if (!Number.isFinite(hourNum) || hourNum < 0 || hourNum > 11) {
-      return NextResponse.json({ error: "hour 必须是 0-11 的时辰支" }, { status: 400 });
+    if (!Number.isFinite(hourNum) || hourNum < 0 || hourNum > 12) {
+      return NextResponse.json({ error: "hour 必须是 0-12 的时辰索引 (0=早子, 12=晚子)" }, { status: 400 });
     }
 
     const auth = await requireApiUser();

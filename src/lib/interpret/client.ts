@@ -1,5 +1,5 @@
 // MiniMax M3 API wrapper - OpenAI compatible
-// Stream real API when available; always keep mock fallback for launch resilience.
+// Stream real API when available. Mock mode is explicit so failed paid calls can refund credits.
 
 import OpenAI from 'openai';
 import type { InterpretContext } from './prompts';
@@ -7,9 +7,9 @@ import { buildInterpretPrompt } from './prompts';
 import { mockInterpretStream, mockQianStream, mockBaziStream, mockNamingStream, mockDreamStream, mockYinyuanRedStream, mockFengshuiBazhaiStream, mockFengshuiHouseStream, mockFengshuiDateStream, mockFengshuiShaStream, mockFengshuiBaziStream } from './mock';
 
 export interface StreamCallbacks {
-  onChunk: (text: string) => void;
-  onDone: (fullText: string) => void;
-  onError: (e: Error) => void;
+  onChunk: (text: string) => void | Promise<void>;
+  onDone: (fullText: string) => void | Promise<void>;
+  onError: (e: Error) => void | Promise<void>;
 }
 
 const DEFAULT_BASE_URL = 'https://api.minimax.io/v1';
@@ -39,6 +39,10 @@ export function isAIEnabled(): boolean {
   return !!process.env.MINIMAX_API_KEY && process.env.MINIMAX_API_KEY !== 'mock';
 }
 
+function isExplicitMockMode(): boolean {
+  return process.env.MINIMAX_API_KEY === 'mock';
+}
+
 async function runMockStream(ctx: InterpretContext, cb: StreamCallbacks): Promise<void> {
   let acc = '';
   try {
@@ -56,17 +60,18 @@ async function runMockStream(ctx: InterpretContext, cb: StreamCallbacks): Promis
     else stream = mockInterpretStream(ctx as any);
     for await (const chunk of stream) {
       acc += chunk;
-      cb.onChunk(chunk);
+      await cb.onChunk(chunk);
     }
-    cb.onDone(acc);
+    await cb.onDone(acc);
   } catch (e) {
-    cb.onError(e instanceof Error ? e : new Error(String(e)));
+    await cb.onError(e instanceof Error ? e : new Error(String(e)));
   }
 }
 
 /**
  * 流式调用 MiniMax
- * 如果没 key 或 MiniMax 请求失败,自动 fallback 到 mock
+ * 只有显式 MINIMAX_API_KEY=mock 时才使用 mock。
+ * 真实 API 失败必须透出错误, 由路由层处理 credit refund。
  */
 export async function callAIStream(
   ctx: InterpretContext,
@@ -74,7 +79,11 @@ export async function callAIStream(
 ): Promise<void> {
   const c = getClient();
   if (!c) {
-    await runMockStream(ctx, cb);
+    if (isExplicitMockMode()) {
+      await runMockStream(ctx, cb);
+      return;
+    }
+    await cb.onError(new Error('AI 解读服务暂不可用，请稍后再试'));
     return;
   }
 
@@ -95,13 +104,13 @@ export async function callAIStream(
       const delta = chunk.choices?.[0]?.delta?.content;
       if (delta) {
         acc += delta;
-        cb.onChunk(delta);
+        await cb.onChunk(delta);
       }
     }
-    cb.onDone(acc);
+    await cb.onDone(acc);
   } catch (e) {
-    console.error('[MiniMax] stream failed, falling back to mock:', e);
-    await runMockStream(ctx, cb);
+    console.error('[MiniMax] stream failed:', e);
+    await cb.onError(e instanceof Error ? e : new Error(String(e)));
   }
 }
 

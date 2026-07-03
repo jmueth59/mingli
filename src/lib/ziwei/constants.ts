@@ -6,7 +6,7 @@ export const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未',
 
 // 时辰对应地支
 export const SHICHEN = [
-  { branch: 0, name: '子时', range: '23:00-01:00' },
+  { branch: 0, name: '早子时', range: '00:00-01:00' },
   { branch: 1, name: '丑时', range: '01:00-03:00' },
   { branch: 2, name: '寅时', range: '03:00-05:00' },
   { branch: 3, name: '卯时', range: '05:00-07:00' },
@@ -18,6 +18,7 @@ export const SHICHEN = [
   { branch: 9, name: '酉时', range: '17:00-19:00' },
   { branch: 10, name: '戌时', range: '19:00-21:00' },
   { branch: 11, name: '亥时', range: '21:00-23:00' },
+  { branch: 12, name: '晚子时', range: '23:00-00:00' },
 ];
 
 // 十二宫名，从命宫顺时针

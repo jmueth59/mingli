@@ -1,10 +1,11 @@
 // 八字排盘核心算法（使用lunar-javascript库）
 
 import { BirthInfo, BaziChart, SiZhu, Tiangan, DayunDetail, LiuNian, GanZhi } from './types';
-import { Lunar, Solar } from 'lunar-typescript';
+import { Solar } from 'lunar-typescript';
 import { getSiZhuChangSheng } from './zhangsheng';
 import { getSiZhuNaYin } from './nayin';
 import { getAccurateMonthGanZhi } from './jieqi';
+import { birthInfoToSolar } from './time';
 
 /**
  * 十神关系映射
@@ -88,7 +89,6 @@ function getAdjustedSolarForZiShi(solar: Solar): Solar {
   
   // 如果是晚子时（23:00-24:00），使用第二天的日期计算日柱
   if (hour === 23) {
-    console.error('[晚子时处理] 23点，使用第二天的日柱');
     // 获取第二天的日期
     const nextDay = solar.next(1); // 下一天
     return nextDay;
@@ -104,15 +104,7 @@ function getAdjustedSolarForZiShi(solar: Solar): Solar {
  */
 export function createBaziChart(birthInfo: BirthInfo): BaziChart {
   try {
-    // 创建Solar对象（公历日期）
-    const solar = Solar.fromYmdHms(
-      birthInfo.year, 
-      birthInfo.month, 
-      birthInfo.day, 
-      birthInfo.hour, 
-      birthInfo.minute, 
-      0
-    );
+    const solar = birthInfoToSolar(birthInfo);
 
     // 处理晚子时（23:00-24:00），使用第二天的日柱
     const solarForDay = getAdjustedSolarForZiShi(solar);
@@ -214,9 +206,6 @@ export function createBaziChart(birthInfo: BirthInfo): BaziChart {
 
     // 计算纳音
     const naYin = getSiZhuNaYin(siZhu);
-
-    console.error('🔍 八字计算结果 - zhangSheng:', zhangSheng);
-    console.error('🔍 八字计算结果 - naYin:', naYin);
 
     return {
       birthInfo,

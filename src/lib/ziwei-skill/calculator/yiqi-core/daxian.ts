@@ -28,14 +28,12 @@ export interface DaXianInfo {
  * @param mingGongIndex 命宫索引（0-11，子=0）
  * @param yinYang 阴阳男女
  * @param wuXingJuNumber 五行局数（2,3,4,5,6）
- * @param currentAge 当前年龄（虚岁），用于标记当前大运
  * @returns 大运信息数组（10个大运）
  */
 export function calculateDaXian(
   mingGongIndex: number,
   yinYang: '阳男' | '阴男' | '阳女' | '阴女',
-  wuXingJuNumber: number,
-  currentAge: number = 0
+  wuXingJuNumber: number
 ): DaXianInfo[] {
   const daXianList: DaXianInfo[] = [];
   

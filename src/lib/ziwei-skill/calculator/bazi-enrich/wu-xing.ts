@@ -1,6 +1,6 @@
 // 五行统计 + 旺相休囚死
 
-import { Tiangan, Dizhi, WuXing, GAN_WUXING, ZHI_WUXING, ZHI_CANG_GAN, getWuXingMonthStatus, getShiShen, ShiShen } from './tables';
+import { Tiangan, Dizhi, WuXing, GAN_WUXING, ZHI_WUXING, ZHI_CANG_GAN, getWuXingMonthStatus, getShiShen } from './tables';
 
 type Pillar = '年'|'月'|'日'|'时';
 

@@ -1,9 +1,10 @@
 // 紫微斗数排盘核心算法（按照标准安星法重写）
 
-import { BirthInfo, ZiweiChart, ZiweiGongInfo, GanZhi } from './types';
+import { BirthInfo, ZiweiChart, ZiweiGongInfo } from './types';
 import { Solar, Lunar } from 'lunar-typescript';
 import { addBenMingSiHua } from './sihua';
 import { calculateDaXian, calculateXuSui } from './daxian';
+import { birthInfoToSolar } from './time';
 
 /**
  * 天干数组
@@ -18,7 +19,7 @@ const DIZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '�
 /**
  * 十二宫名称（从命宫开始，逆时针排列）
  */
-const GONG_NAMES = ['命宫', '兄弟', '夫妻', '子女', '财帛', '疾厄', '迁移', '交友', '官禄', '田宅', '福德', '父母'];
+const GONG_NAMES = ['命宫', '兄弟宫', '夫妻宫', '子女宫', '财帛宫', '疾厄宫', '迁移宫', '交友宫', '官禄宫', '田宅宫', '福德宫', '父母宫'];
 
 /**
  * 时辰转换为地支索引
@@ -31,8 +32,9 @@ function getHourZhiIndex(hour: number): number {
 /**
  * 判断阴阳男女
  */
-function getYinYang(year: number, gender: 'male' | 'female'): string {
-  const ganIndex = (year - 4) % 10; // 修正公式：2014年 → (2014-4)%10 = 0 → 甲
+function getYinYang(yearGan: string, gender: 'male' | 'female'): string {
+  const ganIndex = TIANGAN.indexOf(yearGan);
+  if (ganIndex < 0) throw new Error(`无法识别年干: ${yearGan}`);
   const isYangYear = ganIndex % 2 === 0; // 甲丙戊庚壬为阳（索引0,2,4,6,8）
   
   if (gender === 'male') {
@@ -40,6 +42,17 @@ function getYinYang(year: number, gender: 'male' | 'female'): string {
   } else {
     return isYangYear ? '阳女' : '阴女';
   }
+}
+
+function getZiweiLunarDayForStars(solar: Solar, hour: number): number {
+  if (hour === 23) {
+    return solar.next(1).getLunar().getDay();
+  }
+  return solar.getLunar().getDay();
+}
+
+function normalizeLunarMonth(lunarMonth: number): number {
+  return Math.abs(lunarMonth);
 }
 
 /**
@@ -143,7 +156,7 @@ function calculateWuXingJu(tiangan: string, dizhi: string): { name: string; numb
  */
 function calculateZiweiPosition(lunarDay: number, juShu: number): number {
   let shang = Math.floor(lunarDay / juShu);
-  let yu = lunarDay % juShu;
+  const yu = lunarDay % juShu;
   
   if (yu === 0) {
     // 整除
@@ -157,7 +170,7 @@ function calculateZiweiPosition(lunarDay: number, juShu: number): number {
     shang = Math.floor((lunarDay + tian) / juShu);
     
     if (shang > 12) shang = shang - 12;
-    let baseIndex = (2 + shang - 1) % 12;
+    const baseIndex = (2 + shang - 1) % 12;
     
     // 添加数为单数：逆时针退tian位（阳退，不包括本位）
     // 添加数为双数：顺时针进tian位（阴进，不包括本位）
@@ -440,20 +453,17 @@ function installKuiYue(yearGan: string): Map<string, number> {
  */
 export function createZiweiChart(birthInfo: BirthInfo): ZiweiChart {
   try {
-    // 1. 转换为农历
-    const solar = Solar.fromYmdHms(
-      birthInfo.year,
-      birthInfo.month,
-      birthInfo.day,
-      birthInfo.hour,
-      birthInfo.minute,
-      0
-    );
+    // 1. 转换为公历对象，再取农历信息
+    const solar = birthInfoToSolar(birthInfo);
+    const solarBirthYear = solar.getYear();
     const lunar: Lunar = solar.getLunar();
     
     const lunarYear = lunar.getYear();
-    const lunarMonth = lunar.getMonth();
+    const rawLunarMonth = lunar.getMonth();
+    const lunarMonth = normalizeLunarMonth(rawLunarMonth);
+    const isLeapMonth = rawLunarMonth < 0;
     const lunarDay = lunar.getDay();
+    const ziweiLunarDay = getZiweiLunarDayForStars(solar, birthInfo.hour);
     
     // 2. 获取四柱
     const yearGan = lunar.getYearGan();
@@ -473,7 +483,7 @@ export function createZiweiChart(birthInfo: BirthInfo): ZiweiChart {
     };
     
     // 3. 判断阴阳男女
-    const yinYang = getYinYang(birthInfo.year, birthInfo.gender) as any;
+    const yinYang = getYinYang(yearGan, birthInfo.gender) as any;
     
     // 4. 计算命宫、身宫
     const mingGongIndex = calculateMingGong(lunarMonth, birthInfo.hour);
@@ -487,7 +497,7 @@ export function createZiweiChart(birthInfo: BirthInfo): ZiweiChart {
     const wuXingJu = calculateWuXingJu(mingGongGan, mingGongZhi);
     
     // 7. 计算紫微星位置
-    const ziweiPos = calculateZiweiPosition(lunarDay, wuXingJu.number);
+    const ziweiPos = calculateZiweiPosition(ziweiLunarDay, wuXingJu.number);
     
     // 8. 安14主星
     const ziweiSeries = installZiweiSeries(ziweiPos);
@@ -562,7 +572,7 @@ export function createZiweiChart(birthInfo: BirthInfo): ZiweiChart {
     const gongsWithSiHua = addBenMingSiHua(gongs, yearGan as any);
     
     // 12. 计算大运信息
-    const currentAge = calculateXuSui(birthInfo.year);
+    const currentAge = calculateXuSui(solarBirthYear);
     const daXianList = calculateDaXian(mingGongIndex, yinYang as any, wuXingJu.number);
     
     // 13. 为每个宫位添加大运信息和流年
@@ -575,7 +585,7 @@ export function createZiweiChart(birthInfo: BirthInfo): ZiweiChart {
     let liunianYearStart: number | undefined;
     let liunianYearEnd: number | undefined;
     if (currentDaXian) {
-      const birthYear = birthInfo.year;
+      const birthYear = solarBirthYear;
       // 大限开始年份 = 出生年份 + 大限开始年龄 - 1
       liunianYearStart = birthYear + currentDaXian.startAge - 1;
       // 大限结束年份 = 出生年份 + 大限结束年龄 - 1
@@ -676,6 +686,7 @@ export function createZiweiChart(birthInfo: BirthInfo): ZiweiChart {
         year: lunarYear,
         month: lunarMonth,
         day: lunarDay,
+        isLeapMonth,
         monthCn: lunar.getMonthInChinese(),
         dayCn: lunar.getDayInChinese()
       },

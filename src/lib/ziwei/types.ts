@@ -2,7 +2,7 @@ export interface BirthInfo {
   year: number;      // Gregorian year
   month: number;     // Gregorian month (1-12)
   day: number;       // Gregorian day
-  hour: number;      // 时辰支索引 (0=子, 1=丑, 2=寅, 3=卯, 4=辰, 5=巳, 6=午, 7=未, 8=申, 9=酉, 10=戌, 11=亥)
+  hour: number;      // 时辰索引 (0=早子, 1=丑, ..., 11=亥, 12=晚子)
   gender: 'male' | 'female';
   name?: string;
   province?: string;   // 出生省份

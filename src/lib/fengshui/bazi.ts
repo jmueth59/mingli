@@ -134,7 +134,7 @@ export interface BaziFengshuiResult {
 
 /** 八字配合风水 主入口 */
 export function calcBaziFengshui(input: BaziFengshuiInput): BaziFengshuiResult {
-  const bazi = calcBazi(input.year, input.month, input.day, input.hour);
+  const bazi = calcBazi(input.year, input.month, input.day, input.hour, 0, input.gender, 'branchIndex');
 
   // 解析用神 / 喜神 / 忌神 → 五行
   const primaryElement = parseWuXing(bazi.useGod) || bazi.dayMasterElement;

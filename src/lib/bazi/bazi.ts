@@ -50,6 +50,9 @@ export interface BaziResult {
   yearNayin: string;
 }
 
+export type BaziGender = 'male' | 'female';
+export type BaziHourMode = 'clock' | 'branchIndex';
+
 /** 0-11 时辰支, 跟 iztro 一致 (lunar-javascript 期望 0-23 但能接受 0-12) */
 const HOUR_ZHI_MAP: { name: string; start: number; end: number; zhi: string }[] = [
   { name: '子时 (23-01)', start: 23, end: 24, zhi: '子' },
@@ -70,6 +73,28 @@ const HOUR_ZHI_MAP: { name: string; start: number; end: number; zhi: string }[] 
 export function zhiToHour(zhiIndex: number): number {
   const map = [23, 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21];
   return map[zhiIndex] ?? 12;
+}
+
+function normalizeHour(hour: number, mode: BaziHourMode): number {
+  if (!Number.isInteger(hour)) throw new Error('hour 必须是整数');
+  if (mode === 'branchIndex') {
+    if (hour < 0 || hour > 11) throw new Error('hour 时辰索引必须是 0-11');
+    return zhiToHour(hour);
+  }
+  if (hour < 0 || hour > 23) throw new Error('hour 必须是 0-23 的小时');
+  return hour;
+}
+
+function assertValidSolarDate(year: number, month: number, day: number, hour: number, minute: number) {
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new Error('year 必须在 1900-2100 之间');
+  if (!Number.isInteger(month) || month < 1 || month > 12) throw new Error('month 必须是 1-12');
+  if (!Number.isInteger(day) || day < 1 || day > 31) throw new Error('day 必须是有效日期');
+  if (!Number.isInteger(minute) || minute < 0 || minute > 59) throw new Error('minute 必须是 0-59');
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) {
+    throw new Error('日期不存在，请检查年月日');
+  }
+  normalizeHour(hour, 'clock');
 }
 
 const GAN_ELEMENT: Record<string, '木' | '火' | '土' | '金' | '水'> = {
@@ -102,16 +127,27 @@ function tenShen(dayMaster: string, other: string): string {
 
 /** 排八字 */
 export function calcBazi(
-  year: number, month: number, day: number, hour: number, _minute = 0
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  _minute = 0,
+  gender: BaziGender = 'male',
+  hourMode: BaziHourMode = 'clock'
 ): BaziResult {
-  const solar = (Solar as any).fromYmdHms(year, month, day, hour, _minute, 0);
+  const clockHour = normalizeHour(hour, hourMode);
+  assertValidSolarDate(year, month, day, clockHour, _minute);
+
+  const solar = (Solar as any).fromYmdHms(year, month, day, clockHour, _minute, 0);
   const lunar = solar.getLunar();
   const ec: any = lunar.getEightChar();
+  const solarForDay = clockHour === 23 ? solar.next(1) : solar;
+  const ecForDay: any = solarForDay.getLunar().getEightChar();
 
   // 四柱干支
   const yz = ec.getYear();
   const mz = ec.getMonth();
-  const dz = ec.getDay();
+  const dz = ecForDay.getDay();
   const hz = ec.getTime();
 
   const dayGan = dz[0]; // 日主
@@ -176,30 +212,14 @@ export function calcBazi(
     avoidGod = keElement[dayElement];
   }
 
-  // 大运手算: 阳年男 / 阴年女 顺排, 阴年男 / 阳年女 逆排
-  // 起运岁数: 简化用 3 岁起 (通用值)
-  const yearGan2 = pillars.year.gan;
-  const isYangYear = '甲丙戊庚壬'.includes(yearGan2);
-  const isMale = true;
-  const forward = (isYangYear && isMale) || (!isYangYear && !isMale);
-  const startAge = 3;
   const dayun: BaziResult['dayun'] = [];
-  const monthGZ = pillars.month.ganzhi;
-  // 60 甲子序列
-  const GAN_LIST = ['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'];
-  const ZHI_LIST = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
-  const jiaZi: string[] = [];
-  for (let i = 0; i < 60; i++) {
-    jiaZi.push(GAN_LIST[i % 10] + ZHI_LIST[i % 12]);
-  }
-  const startIdx = jiaZi.indexOf(monthGZ);
-  for (let i = 1; i <= 8; i++) {
-    const idx = forward ? ((startIdx + i) % 60) : ((startIdx - i + 60 * 10) % 60);
-    const gz = jiaZi[idx];
-    const year = solar.getYear() + startAge + (i - 1) * 10;
+  const yun = ec.getYun(gender === 'male' ? 1 : 0);
+  for (const d of yun.getDaYun().slice(1, 9)) {
+    const gz = d.getGanZhi();
+    if (!gz) continue;
     dayun.push({
-      age: startAge + (i - 1) * 10,
-      year,
+      age: d.getStartAge(),
+      year: d.getStartYear(),
       ganzhi: gz,
       gan: gz[0],
       zhi: gz[1] || '',
@@ -208,17 +228,17 @@ export function calcBazi(
 
   // 当前流年
   const now = new Date();
-  const curYearSolar = Solar.fromYmd(now.getFullYear(), 1, 1);
+  const curYearSolar = Solar.fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
   const curYearLunar = curYearSolar.getLunar();
   const curYearGZ = (curYearLunar as any).getYearInGanZhi?.() || (curYearLunar as any).getYearInGanZhi;
 
   return {
-    solar: { year, month, day, hour, minute: _minute },
+    solar: { year, month, day, hour: clockHour, minute: _minute },
     lunar: {
       year: lunar.getYear(),
       month: lunar.getMonth(),
       day: lunar.getDay(),
-      hour: hour,
+      hour: clockHour,
       isLeapMonth: (lunar as any).isLeapMonth?.() || false,
       yearInChinese: lunar.getYearInChinese(),
     },

@@ -4,6 +4,11 @@ import { calcBazi } from '@/lib/bazi/bazi';
 import { saveReading } from '@/lib/readings';
 import { requireApiUser } from '@/lib/server/security';
 
+function isInputError(e: unknown): boolean {
+  const message = e instanceof Error ? e.message : String(e);
+  return /year|month|day|hour|minute|日期|出生时间/.test(message);
+}
+
 export async function POST(req: NextRequest) {
   // 单独解析 body: parse 失败 → 400, 业务错误 → 400/500
   let raw: unknown;
@@ -32,11 +37,14 @@ export async function POST(req: NextRequest) {
     const question = String(body.question ?? '');
     const gender = (body.gender ?? 'male') as 'male' | 'female';
 
-    if (!year || !month || !day || hour === undefined) {
+    if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day) || !Number.isFinite(hour)) {
       return Response.json({ error: '请填写完整出生时间' }, { status: 400 });
     }
-    if (hour < 0 || hour > 11) {
-      return Response.json({ error: 'hour 必须是 0-11 的时辰支' }, { status: 400 });
+    if (hour < 0 || hour > 23) {
+      return Response.json({ error: 'hour 必须是 0-23 的小时' }, { status: 400 });
+    }
+    if (minute < 0 || minute > 59) {
+      return Response.json({ error: 'minute 必须是 0-59' }, { status: 400 });
     }
     if (year < 1900 || year > 2100) {
       return Response.json({ error: 'year 必须在 1900-2100 之间' }, { status: 400 });
@@ -45,7 +53,7 @@ export async function POST(req: NextRequest) {
     const auth = await requireApiUser();
     if (auth.response) return auth.response;
 
-    const bazi = calcBazi(Number(year), Number(month), Number(day), Number(hour), Number(minute));
+    const bazi = calcBazi(Number(year), Number(month), Number(day), Number(hour), Number(minute), gender, 'clock');
 
     const result = {
       bazi,
@@ -71,7 +79,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     return Response.json(
       { error: e instanceof Error ? e.message : '排盘失败' },
-      { status: 500 }
+      { status: isInputError(e) ? 400 : 500 }
     );
   }
 }

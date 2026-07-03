@@ -482,7 +482,7 @@ export function suggestNames(
   gender: Gender = 'male',
   count = 3
 ): NameCandidate[] {
-  const bazi = calcBazi(year, month, day, hour);
+  const bazi = calcBazi(year, month, day, hour, 0, gender, 'clock');
   const candidates = dedupe(buildCandidates(surname, bazi, gender));
   const sliced = candidates.slice(0, count);
   // 把 bazi.dayMaster / useGod / dayMasterElement 附加到每个 candidate

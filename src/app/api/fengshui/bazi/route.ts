@@ -6,10 +6,15 @@ import { saveReading } from '@/lib/readings';
 import { calcBaziFengshui } from '@/lib/fengshui/bazi';
 import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
 import { requireApiUser } from '@/lib/server/security';
-import { requireAiEntitlement } from '@/lib/payment/entitlements';
+import { reserveAiEntitlement } from '@/lib/payment/entitlements';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+function isInputError(e: unknown): boolean {
+  const message = e instanceof Error ? e.message : String(e);
+  return /year|month|day|hour|minute|日期|出生时间/.test(message);
+}
 
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as {
@@ -45,11 +50,6 @@ export async function POST(req: Request) {
   const auth = await requireApiUser();
   if (auth.response) return auth.response;
   if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
-  const entitlementError = await requireAiEntitlement({
-    userId: auth.user.id,
-    feature: 'fengshui-bazi',
-  });
-  if (entitlementError) return entitlementError;
 
   let result;
   try {
@@ -62,9 +62,17 @@ export async function POST(req: Request) {
     });
   } catch (e) {
     return new Response(JSON.stringify({ error: '八字配合风水计算失败: ' + String(e instanceof Error ? e.message : e) }), {
-      status: 500, headers: { 'content-type': 'application/json' },
+      status: isInputError(e) ? 400 : 500, headers: { 'content-type': 'application/json' },
     });
   }
+
+  const entitlement = await reserveAiEntitlement({
+    userId: auth.user.id,
+    feature: 'fengshui-bazi',
+    charge: isAIEnabled(),
+  });
+  if (!entitlement.ok) return entitlement.response;
+  const creditReservation = entitlement.reservation;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -111,13 +119,15 @@ export async function POST(req: Request) {
               controller.enqueue(encoder.encode(`event: done\ndata: ${JSON.stringify({ full: text })}\n\n`));
               controller.close();
             },
-            onError: (e) => {
+            onError: async (e) => {
+              await creditReservation.refund('ai_stream_error', { message: e.message });
               controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`));
               controller.close();
             },
           }
         );
       } catch (e) {
+        await creditReservation.refund('ai_stream_exception', { message: String(e) });
         controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: String(e) })}\n\n`));
         controller.close();
       }

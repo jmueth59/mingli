@@ -1,6 +1,6 @@
 // 旺衰判定 — 得令(月令) + 长生修正 + 得地(余三支) + 得势(余三干)
 
-import { Tiangan, Dizhi, GAN_WUXING, ZHI_CANG_GAN, getShiShen, getChangSheng, ShiShen } from './tables';
+import { Tiangan, Dizhi, ZHI_CANG_GAN, getShiShen, getChangSheng } from './tables';
 
 type Pillar = '年'|'月'|'日'|'时';
 
@@ -32,7 +32,7 @@ function scoreMonthOrder(dayMaster: Tiangan, monthZhi: Dizhi): {score: number, d
   // 余气是否含同行 / 印
   const yuqi = cangGan.slice(1);
   let extra = 0;
-  let extraDesc: string[] = [];
+  const extraDesc: string[] = [];
   for (const cg of yuqi) {
     const ssY = getShiShen(dayMaster, cg.gan);
     if (ssY === '比肩' || ssY === '劫财') { extra += 1; extraDesc.push(`月余气${cg.gan}比劫+1`); }

@@ -69,7 +69,7 @@ export function generateChart(birthInfo: BirthInfo): ZiweiChart {
   // 调用 iztro 排盘
   const solarDate = `${year}-${month}-${day}`;
   const iztroGender = gender === 'male' ? '男' : '女';
-  // iztro 期望 hour=0-11 时辰支 (0=子, 1=丑, ..., 11=亥)
+  // iztro 期望 timeIndex=0-12 (0=早子, 1=丑, ..., 11=亥, 12=晚子)
   const astrolabe = astro.bySolar(solarDate, hour, iztroGender, true, 'zh-CN');
 
   // ── 组装十二宫 ──

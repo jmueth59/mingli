@@ -4,6 +4,8 @@ import { BirthInfo, ChartResult } from './types';
 import { createBaziChart, runBaziTests } from './bazi';
 import { createZiweiChart, runZiweiTests } from './ziwei-standard';
 
+const DIZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+
 /**
  * 创建完整的排盘（八字 + 紫微斗数）
  * @param birthInfo 生辰信息
@@ -11,6 +13,11 @@ import { createZiweiChart, runZiweiTests } from './ziwei-standard';
  */
 export function createChart(birthInfo: BirthInfo): ChartResult {
   try {
+    const validation = validateBirthInfo(birthInfo);
+    if (!validation.valid) {
+      throw new Error(validation.errors.join('；'));
+    }
+
     const bazi = createBaziChart(birthInfo);
     const ziwei = createZiweiChart(birthInfo);
     
@@ -32,27 +39,31 @@ export function validateBirthInfo(birthInfo: BirthInfo): { valid: boolean; error
   const errors: string[] = [];
   
   // 验证年份
-  if (birthInfo.year < 1900 || birthInfo.year > 2100) {
+  if (!Number.isInteger(birthInfo.year) || birthInfo.year < 1900 || birthInfo.year > 2100) {
     errors.push('年份应在1900-2100之间');
   }
   
   // 验证月份
-  if (birthInfo.month < 1 || birthInfo.month > 12) {
-    errors.push('月份应在1-12之间');
+  const monthAbs = Math.abs(birthInfo.month);
+  if (
+    !Number.isInteger(birthInfo.month) ||
+    (birthInfo.isLunar ? monthAbs < 1 || monthAbs > 12 : birthInfo.month < 1 || birthInfo.month > 12)
+  ) {
+    errors.push(birthInfo.isLunar ? '农历月份应在1-12之间，闰月用负数表示' : '月份应在1-12之间');
   }
   
   // 验证日期
-  if (birthInfo.day < 1 || birthInfo.day > 31) {
+  if (!Number.isInteger(birthInfo.day) || birthInfo.day < 1 || birthInfo.day > 31) {
     errors.push('日期应在1-31之间');
   }
   
   // 验证时辰
-  if (birthInfo.hour < 0 || birthInfo.hour > 23) {
+  if (!Number.isInteger(birthInfo.hour) || birthInfo.hour < 0 || birthInfo.hour > 23) {
     errors.push('小时应在0-23之间');
   }
   
   // 验证分钟
-  if (birthInfo.minute < 0 || birthInfo.minute > 59) {
+  if (!Number.isInteger(birthInfo.minute) || birthInfo.minute < 0 || birthInfo.minute > 59) {
     errors.push('分钟应在0-59之间');
   }
   
@@ -126,7 +137,7 @@ export function formatChartResult(chart: ChartResult): string {
   // 紫微斗数部分
   result += '【紫微斗数】\n';
   result += `命宫: ${chart.ziwei.gongs[0].dizhi}宫\n`;
-  const shenGongDizhi = chart.ziwei.gongs[chart.ziwei.shenGongIndex]?.dizhi || '未知';
+  const shenGongDizhi = DIZHI[chart.ziwei.shenGongIndex] || '未知';
   result += `身宫: ${shenGongDizhi}宫\n`;
   
   // 显示有主星的宫位

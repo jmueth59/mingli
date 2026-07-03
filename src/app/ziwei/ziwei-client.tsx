@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 const STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
 const BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
 const HOURS = [
-  { branch: 0, name: "子时", range: "23:00-01:00" },
+  { branch: 0, name: "早子时", range: "00:00-01:00" },
   { branch: 1, name: "丑时", range: "01:00-03:00" },
   { branch: 2, name: "寅时", range: "03:00-05:00" },
   { branch: 3, name: "卯时", range: "05:00-07:00" },
@@ -25,11 +25,14 @@ const HOURS = [
   { branch: 9, name: "酉时", range: "17:00-19:00" },
   { branch: 10, name: "戌时", range: "19:00-21:00" },
   { branch: 11, name: "亥时", range: "21:00-23:00" },
+  { branch: 12, name: "晚子时", range: "23:00-00:00" },
 ];
 
 function hourLabel(name: string, range: string, lang: ReturnType<typeof useLang>) {
   if (lang !== "en") return `${name} (${range})`;
   return `${name
+    .replace("早子时", "Early Zi hour")
+    .replace("晚子时", "Late Zi hour")
     .replace("子时", "Zi hour")
     .replace("丑时", "Chou hour")
     .replace("寅时", "Yin hour")
@@ -86,7 +89,6 @@ export default function ZiweiClient() {
   const [dayStr, setDayStr] = useState("15");
   const [hour, setHour] = useState("7");
   const [gender, setGender] = useState<"male" | "female">("male");
-  const [longitudeStr, setLongitudeStr] = useState("120");
   const [loading, setLoading] = useState(false);
   const [chart, setChart] = useState<ChartResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,12 +115,6 @@ export default function ZiweiClient() {
       setError(lang === "en" ? "Day should be 1-31" : "日期须在 1-31 之间");
       return;
     }
-    // 经度: 允许为 0 (本初子午线),空时用默认 120;范围 70-140
-    const longitude = longitudeStr === "" ? 120 : parseFloat(longitudeStr);
-    if (Number.isNaN(longitude) || longitude < 70 || longitude > 140) {
-      setError(lang === "en" ? "Longitude should be 70-140" : "经度须在 70-140 之间");
-      return;
-    }
     setLoading(true);
     setChart(null);
     try {
@@ -129,7 +125,6 @@ export default function ZiweiClient() {
           year, month, day,
           hour: parseInt(hour, 10),
           gender,
-          longitude,
         }),
       });
       const data = await r.json();
@@ -174,7 +169,7 @@ export default function ZiweiClient() {
             </Select>
           </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div className="grid grid-cols-1 gap-4 mb-4">
           <div>
             <Label htmlFor="hour" className="text-xs">{t(lang, "form.hour")}</Label>
             <Select value={hour} onValueChange={(v) => v && setHour(v)}>
@@ -187,10 +182,6 @@ export default function ZiweiClient() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div>
-            <Label htmlFor="lon" className="text-xs">{t(lang, "form.longitude")}</Label>
-            <Input id="lon" type="number" min={70} max={140} step={0.1} value={longitudeStr} onChange={(e) => setLongitudeStr(e.target.value)} />
           </div>
         </div>
         <Button onClick={cast} disabled={loading} className="w-full font-heading" size="lg">
@@ -242,7 +233,7 @@ function ChartDisplay({ chart }: { chart: ChartResult }) {
           {lang === 'en' ? 'AI Deep Reading' : 'AI 深度解读 · 八字紫微综合印证'} →
         </Link>
         <p className="mt-2 text-xs text-muted-foreground/70">
-          {lang === 'en' ? 'Cross-validated analysis powered by Yiqi algorithm' : '八字 + 紫微 综合印证 · Yiqi 精准排盘'}
+          {lang === 'en' ? 'Cross-validated analysis powered by Yiqi algorithm' : '八字 + 紫微 综合印证 · Yiqi 算法排盘'}
         </p>
       </div>
     </div>

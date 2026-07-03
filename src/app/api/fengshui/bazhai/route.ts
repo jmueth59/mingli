@@ -11,7 +11,7 @@ import { calcBazhai } from '@/lib/fengshui/bazhai';
 import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
 import type { BazhaiInput } from '@/lib/fengshui/types';
 import { requireApiUser } from '@/lib/server/security';
-import { requireAiEntitlement } from '@/lib/payment/entitlements';
+import { reserveAiEntitlement } from '@/lib/payment/entitlements';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,11 +37,6 @@ export async function POST(req: Request) {
   const auth = await requireApiUser();
   if (auth.response) return auth.response;
   if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
-  const entitlementError = await requireAiEntitlement({
-    userId: auth.user.id,
-    feature: 'fengshui-bazhai',
-  });
-  if (entitlementError) return entitlementError;
 
   // 2. 算八宅命卦 (纯查表)
   let bazhaiResult;
@@ -53,6 +48,14 @@ export async function POST(req: Request) {
       headers: { 'content-type': 'application/json' },
     });
   }
+
+  const entitlement = await reserveAiEntitlement({
+    userId: auth.user.id,
+    feature: 'fengshui-bazhai',
+    charge: isAIEnabled(),
+  });
+  if (!entitlement.ok) return entitlement.response;
+  const creditReservation = entitlement.reservation;
 
   // 3. 取登录态
   // 4. 起 SSE
@@ -96,13 +99,15 @@ export async function POST(req: Request) {
               controller.enqueue(encoder.encode(`event: done\ndata: ${JSON.stringify({ full: text })}\n\n`));
               controller.close();
             },
-            onError: (e) => {
+            onError: async (e) => {
+              await creditReservation.refund('ai_stream_error', { message: e.message });
               controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`));
               controller.close();
             },
           }
         );
       } catch (e) {
+        await creditReservation.refund('ai_stream_exception', { message: String(e) });
         controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: String(e) })}\n\n`));
         controller.close();
       }

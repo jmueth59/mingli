@@ -20,7 +20,9 @@
 
 import { NextRequest } from 'next/server';
 import OpenAI from 'openai';
-import { prepareAnalyze, type AnalysisMode, type Gender } from '@/lib/ziwei-skill';
+import { prepareAnalyze, type AnalysisMode } from '@/lib/ziwei-skill';
+import { validateBirthInfo } from '@/lib/ziwei-skill/calculator/yiqi-core';
+import type { AiCreditReservation } from '@/lib/payment/entitlements';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,6 +45,10 @@ function getClient(): OpenAI | null {
   });
 }
 
+function isExplicitMockMode(): boolean {
+  return process.env.MINIMAX_API_KEY === 'mock';
+}
+
 function buildSystemPrompt(mode: AnalysisMode, question?: string, baziReport?: string, ziweiReport?: string): string {
   // 系统层人格定位: mingli 资深玄学师, 严谨不武断
   const persona = `你是 mingli（mingli.dev）的资深命理分析师。
@@ -51,6 +57,8 @@ function buildSystemPrompt(mode: AnalysisMode, question?: string, baziReport?: s
 - 输出末尾必带：「本分析仅供文化研究与娱乐参考，不构成医疗、投资、婚姻、法律等任何决策依据。命运由个人选择与客观环境共同塑造。」
 - 边界情况（旺衰临界、格局模糊、两盘对立）必须显式标注"置信度：低"。
 - 不替用户做决策（投资、择偶、医疗、堕胎等给信号不给指令）。
+- 禁止使用"必然""一定""注定""必离""必病""必发财"等决定论措辞；只能使用"倾向""需要留意""信号较强/较弱"。
+- 涉及健康、投资、婚姻、生育、法律时，只给文化层面的风险提示和准备建议，不给诊断、买卖、离婚、治疗等指令。
 - 拒绝回答下蛊、害人命运、违禁内容。`;
 
   switch (mode) {
@@ -79,14 +87,27 @@ export async function POST(req: NextRequest) {
   }
 
   const birth = body.birth;
-  if (mode !== 'zonghe-poster') {
-    // bazi / ziwei / zonghe-long 都需要 birth
-    if (!birth || !birth.year || !birth.month || !birth.day || birth.hour === undefined) {
-      return Response.json({ error: '请提供完整生辰: birth.year/month/day/hour' }, { status: 400 });
-    }
-    if (!['male', 'female'].includes(birth.gender)) {
-      return Response.json({ error: 'gender 必须是 male 或 female' }, { status: 400 });
-    }
+  if (!birth || !birth.year || !birth.month || !birth.day || birth.hour === undefined) {
+    return Response.json({ error: '请提供完整生辰: birth.year/month/day/hour' }, { status: 400 });
+  }
+  if (!['male', 'female'].includes(birth.gender)) {
+    return Response.json({ error: 'gender 必须是 male 或 female' }, { status: 400 });
+  }
+  const normalizedBirth = {
+    year: birth.year,
+    month: birth.month,
+    day: birth.day,
+    hour: birth.hour,
+    minute: birth.minute ?? 0,
+    gender: birth.gender,
+    isLunar: birth.isLunar === true,
+    timeZone: birth.timeZone ?? 8,
+  };
+  const validation = validateBirthInfo({
+    ...normalizedBirth,
+  });
+  if (!validation.valid) {
+    return Response.json({ error: validation.errors.join('；') }, { status: 400 });
   }
 
   // 鉴权 (跟其他 AI 路由一致)
@@ -94,16 +115,13 @@ export async function POST(req: NextRequest) {
   const auth = await requireApiUser();
   if (auth.response) return auth.response;
 
-  // Credits 扣减
-  if (auth.user && mode !== 'zonghe-poster') {  // 海报不重复扣 (跟 ai 解读同 reading)
-    const { requireAiEntitlement } = await import('@/lib/payment/entitlements');
-    const entErr = await requireAiEntitlement({
-      userId: auth.user.id,
-      feature: 'ziwei',  // 复用 ziwei feature flag (或新加 ziwei-skill)
-      readingId: undefined,
-    });
-    if (entErr) return entErr;
+  const client = getClient();
+  const mockMode = isExplicitMockMode();
+  if (!client && !mockMode) {
+    return Response.json({ error: 'AI 解读服务暂不可用，请稍后再试' }, { status: 503 });
   }
+
+  let creditReservation: AiCreditReservation | null = null;
 
   // 准备 (排盘 + 文本盘 + prompt + 海报)
   let prepare;
@@ -114,42 +132,21 @@ export async function POST(req: NextRequest) {
         return Response.json({ error: 'zonghe-poster 模式需要 birth + posterAnalysis' }, { status: 400 });
       }
       prepare = prepareAnalyze({
-        birth: {
-          year: birth.year,
-          month: birth.month,
-          day: birth.day,
-          hour: birth.hour,
-          minute: birth.minute ?? 0,
-          gender: birth.gender,
-        },
+        birth: normalizedBirth,
         mode: 'zonghe-poster',
         posterAnalysis: body.posterAnalysis,
         currentYear: body.currentYear,
       });
     } else if (mode === 'zonghe-long') {
       prepare = prepareAnalyze({
-        birth: {
-          year: birth.year,
-          month: birth.month,
-          day: birth.day,
-          hour: birth.hour,
-          minute: birth.minute ?? 0,
-          gender: birth.gender,
-        },
+        birth: normalizedBirth,
         mode: 'zonghe-long',
         baziReport: body.baziReport,
         ziweiReport: body.ziweiReport,
       });
     } else {
       prepare = prepareAnalyze({
-        birth: {
-          year: birth.year,
-          month: birth.month,
-          day: birth.day,
-          hour: birth.hour,
-          minute: birth.minute ?? 0,
-          gender: birth.gender,
-        },
+        birth: normalizedBirth,
         mode,
       });
     }
@@ -157,7 +154,6 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: `排盘失败: ${e instanceof Error ? e.message : String(e)}` }, { status: 500 });
   }
 
-  const client = getClient();
   const aiEnabled = !!client;
 
   // 海报模式: 直接出 HTML, 不调 LLM
@@ -174,6 +170,19 @@ export async function POST(req: NextRequest) {
       },
     });
     return sseResponse(stream);
+  }
+
+  // Credits 扣减: 排盘成功且确实要调用真实 LLM 时才预扣。海报模式不重复扣。
+  if (client) {
+    if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+    const { reserveAiEntitlement } = await import('@/lib/payment/entitlements');
+    const entitlement = await reserveAiEntitlement({
+      userId: auth.user.id,
+      feature: 'ziwei',
+      readingId: undefined,
+    });
+    if (!entitlement.ok) return entitlement.response;
+    creditReservation = entitlement.reservation;
   }
 
   // 长文模式: 调 LLM (或 mock)
@@ -234,6 +243,7 @@ export async function POST(req: NextRequest) {
         ));
         controller.close();
       } catch (e) {
+        await creditReservation?.refund('ai_stream_error', { message: e instanceof Error ? e.message : String(e) });
         controller.enqueue(encoder.encode(
           `event: error\ndata: ${JSON.stringify({ message: e instanceof Error ? e.message : String(e) })}\n\n`
         ));
@@ -261,7 +271,7 @@ async function mockStream(
   mode: AnalysisMode,
   prepare: ReturnType<typeof prepareAnalyze>
 ): Promise<void> {
-  // Mock fallback: 直接输出基于命盘的硬编码解读
+  // Mock fallback: 仅用于显式开发模式，不作为真实 AI 解读收费或展示为生产结果。
   // 让 prod 没有真 LLM key 时也能给用户完整体验
   const dm = prepare.chartJson.bazi?.dayMaster || '?';
   const e = prepare.chartJson.bazi?.element || '?';
@@ -275,7 +285,7 @@ async function mockStream(
 
 # 八字命盘概览
 
-此命日主为 **${dm}**（属${e}），生于阳历 ${prepare.chartJson.birth?.year || ''} 年。
+此命日主为 **${dm}**（属${e}）。
 
 # 格局与旺衰
 
@@ -288,15 +298,15 @@ ${JSON.stringify(prepare.chartJson.bazi?.enrichment?.['五行旺相'] || {}, nul
 
 # 事业财运
 
-依用神方向，事业宜从事与 **${e}** 相关行业；财运稳中有升，宜守不宜攻。
+依用神方向，事业和资源配置可参考 **${e}** 的象意；此处仅作开发环境占位，不作实际判断。
 
 # 婚恋感情
 
-夫妻宫主星状态决定婚姻质量，宜晚婚择良缘。
+婚恋需结合配偶宫、流年与现实互动综合判断；此处仅作开发环境占位。
 
 # 健康
 
-${e}过旺或过弱均影响相关脏腑，宜调养。
+健康内容只作体质关注提醒，不作医学诊断；此处仅作开发环境占位。
 
 > 本分析基于传统八字理论框架，仅供文化研究与娱乐参考，不构成任何决策依据。`;
   } else if (mode === 'ziwei') {
@@ -308,7 +318,7 @@ ${e}过旺或过弱均影响相关脏腑，宜调养。
 
 # 命宫主星
 
-**${mainStars}** 坐命，主其人 ${mainStars === '紫微' ? '尊贵稳重、领袖气度' : mainStars === '七杀' ? '果断进取、刚毅果敢' : '性格独特'}。
+**${mainStars}** 坐命，可作为性格象意参考；此处仅作开发环境占位，不作实际判断。
 
 # 十二宫
 

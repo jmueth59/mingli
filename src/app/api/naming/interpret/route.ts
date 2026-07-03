@@ -8,7 +8,7 @@ import { parseInterpretSections, getPreviewProgress } from '@/lib/interpret/form
 import { saveReading, getReading } from '@/lib/readings';
 import type { NamingContext } from '@/lib/interpret/prompts';
 import { requireApiUser } from '@/lib/server/security';
-import { requireAiEntitlement } from '@/lib/payment/entitlements';
+import { reserveAiEntitlement } from '@/lib/payment/entitlements';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,12 +31,14 @@ export async function POST(req: NextRequest) {
   }
 
   if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
-  const entitlementError = await requireAiEntitlement({
+  const entitlement = await reserveAiEntitlement({
     userId: auth.user.id,
     feature: 'naming',
     readingId,
+    charge: isAIEnabled(),
   });
-  if (entitlementError) return entitlementError;
+  if (!entitlement.ok) return entitlement.response;
+  const creditReservation = entitlement.reservation;
 
   const ctx: NamingContext = {
     mode: 'naming',
@@ -110,7 +112,8 @@ export async function POST(req: NextRequest) {
           );
           controller.close();
         },
-        onError: (e) => {
+        onError: async (e) => {
+          await creditReservation.refund('ai_stream_error', { message: e.message });
           controller.enqueue(
             encoder.encode(
               `event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`

@@ -76,12 +76,6 @@ export function runChart(birth: BirthInfo): any {
 
 const DIZHI = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
 
-function padRight(s: string, n: number): string {
-  let w = 0;
-  for (const ch of s) w += /[一-龥＀-￿]/.test(ch) ? 2 : 1;
-  return s + ' '.repeat(Math.max(0, n - w));
-}
-
 function dumpZiwei(z: any, bi: BirthInfo): string[] {
   const lines: string[] = [];
   lines.push('紫微斗数命盘');
@@ -147,7 +141,7 @@ function dumpZiwei(z: any, bi: BirthInfo): string[] {
   return lines;
 }
 
-function dumpBazi(b: any, bi: BirthInfo): string[] {
+function dumpBazi(b: any): string[] {
   const lines: string[] = [];
   lines.push('');
   lines.push('八字命盘');
@@ -243,7 +237,7 @@ function dumpBazi(b: any, bi: BirthInfo): string[] {
 export function dumpText(chart: any, birth: BirthInfo): string {
   const lines = [
     ...dumpZiwei(chart.ziwei, birth),
-    ...dumpBazi(chart.bazi, birth),
+    ...dumpBazi(chart.bazi),
   ];
   return lines.join('\n');
 }

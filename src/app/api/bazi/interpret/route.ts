@@ -8,7 +8,7 @@ import { parseInterpretSections, getPreviewProgress } from '@/lib/interpret/form
 import { saveReading, getReading } from '@/lib/readings';
 import type { BaziContext } from '@/lib/interpret/prompts';
 import { requireApiUser } from '@/lib/server/security';
-import { requireAiEntitlement } from '@/lib/payment/entitlements';
+import { reserveAiEntitlement } from '@/lib/payment/entitlements';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   let body: any;
   try { body = await req.json(); } catch { return new Response('{"error":"Invalid JSON"}', { status: 400, headers: { 'content-type': 'application/json' } }); }
 
-  if (!body.question?.trim() && !body.bazi) {
+  if (!body.bazi) {
     return new Response('{"error":"缺少八字信息"}', { status: 400, headers: { 'content-type': 'application/json' } });
   }
 
@@ -31,12 +31,14 @@ export async function POST(req: NextRequest) {
   }
 
   if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
-  const entitlementError = await requireAiEntitlement({
+  const entitlement = await reserveAiEntitlement({
     userId: auth.user.id,
     feature: 'bazi',
     readingId,
+    charge: isAIEnabled(),
   });
-  if (entitlementError) return entitlementError;
+  if (!entitlement.ok) return entitlement.response;
+  const creditReservation = entitlement.reservation;
 
   const b = body.bazi;
   const ctx: BaziContext = {
@@ -119,7 +121,8 @@ export async function POST(req: NextRequest) {
           );
           controller.close();
         },
-        onError: (e) => {
+        onError: async (e) => {
+          await creditReservation.refund('ai_stream_error', { message: e.message });
           controller.enqueue(
             encoder.encode(
               `event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`

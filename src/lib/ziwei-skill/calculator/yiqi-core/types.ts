@@ -140,6 +140,7 @@ export interface ZiweiChart {
     year: number;
     month: number;
     day: number;
+    isLeapMonth?: boolean;
     monthCn?: string; // 中文月份
     dayCn?: string; // 中文日期
   };

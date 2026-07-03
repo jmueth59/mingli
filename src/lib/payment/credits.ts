@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
 
 import { db, ensureSchema } from '@/db';
 import { aiCreditEvents, subscriptions, users, webhookEvents } from '@/db/schema';
@@ -11,6 +11,7 @@ const CANCELING_GRACE_DAYS = 3;
 export type CreditEventType =
   | 'signup_bonus'
   | 'reading_consumed'
+  | 'reading_refunded'
   | 'subscription_grant'
   | 'subscription_canceling'
   | 'subscription_canceled'
@@ -44,9 +45,10 @@ async function logCreditEvent(input: {
   readingId?: string | null;
   subscriptionId?: string | null;
   metadata?: Record<string, unknown> | null;
-}) {
+}): Promise<string> {
+  const id = randomUUID();
   await db.insert(aiCreditEvents).values({
-    id: randomUUID(),
+    id,
     userId: input.userId,
     eventType: input.eventType,
     creditsDelta: input.creditsDelta,
@@ -55,6 +57,7 @@ async function logCreditEvent(input: {
     metadata: input.metadata ? JSON.stringify(input.metadata) : null,
     createdAt: new Date(),
   });
+  return id;
 }
 
 export async function grantCredits(input: {
@@ -137,7 +140,11 @@ export async function getActiveSubscription(userId: string) {
   const graceEnd = new Date(now.getTime() - CANCELING_GRACE_DAYS * 24 * 60 * 60 * 1000);
 
   const [active] = await db.select().from(subscriptions)
-    .where(and(eq(subscriptions.userId, userId), eq(subscriptions.status, 'active')))
+    .where(and(
+      eq(subscriptions.userId, userId),
+      eq(subscriptions.status, 'active'),
+      or(isNull(subscriptions.currentPeriodEnd), gt(subscriptions.currentPeriodEnd, now))
+    ))
     .limit(1);
   if (active) return active;
 
@@ -177,7 +184,7 @@ export async function consumeAiCredit(input: {
   userId: string;
   readingId?: string | null;
   metadata?: Record<string, unknown> | null;
-}): Promise<{ ok: true; unlimited: boolean; remaining: number } | { ok: false; status: CreditStatus }> {
+}): Promise<{ ok: true; unlimited: boolean; remaining: number; eventId?: string } | { ok: false; status: CreditStatus }> {
   await ensureSchema();
   const status = await getCreditStatus(input.userId);
   if (status.hasActiveSubscription) {
@@ -187,11 +194,16 @@ export async function consumeAiCredit(input: {
     return { ok: false, status };
   }
 
-  await db.update(users)
+  const [updated] = await db.update(users)
     .set({ creditsRemaining: sql`${users.creditsRemaining} - 1` })
-    .where(and(eq(users.id, input.userId), gt(users.creditsRemaining, 0)));
+    .where(and(eq(users.id, input.userId), gt(users.creditsRemaining, 0)))
+    .returning({ creditsRemaining: users.creditsRemaining });
 
-  await logCreditEvent({
+  if (!updated) {
+    return { ok: false, status: await getCreditStatus(input.userId) };
+  }
+
+  const eventId = await logCreditEvent({
     userId: input.userId,
     eventType: 'reading_consumed',
     creditsDelta: -1,
@@ -199,8 +211,32 @@ export async function consumeAiCredit(input: {
     metadata: input.metadata || null,
   });
 
-  const latest = await getCreditStatus(input.userId);
-  return { ok: true, unlimited: false, remaining: latest.creditsRemaining };
+  return { ok: true, unlimited: false, remaining: updated.creditsRemaining, eventId };
+}
+
+export async function refundAiCredit(input: {
+  userId: string;
+  readingId?: string | null;
+  consumedEventId?: string | null;
+  reason: string;
+  metadata?: Record<string, unknown> | null;
+}): Promise<void> {
+  await ensureSchema();
+  await db.update(users)
+    .set({ creditsRemaining: sql`${users.creditsRemaining} + 1` })
+    .where(eq(users.id, input.userId));
+
+  await logCreditEvent({
+    userId: input.userId,
+    eventType: 'reading_refunded',
+    creditsDelta: 1,
+    readingId: input.readingId || null,
+    metadata: {
+      ...(input.metadata || {}),
+      reason: input.reason,
+      consumedEventId: input.consumedEventId || null,
+    },
+  });
 }
 
 export async function upsertSubscriptionFromWaffo(input: {

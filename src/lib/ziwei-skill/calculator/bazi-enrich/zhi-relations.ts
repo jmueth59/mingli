@@ -1,6 +1,6 @@
 // 地支关系检测 — 刑冲合害、三合三会、暗合、拱合拱会
 
-import { Dizhi, DIZHI, ZHI_CANG_GAN, Tiangan } from './tables';
+import { Dizhi, ZHI_CANG_GAN, Tiangan } from './tables';
 
 export type ZhiRelation = {
   type: '六冲'|'六合'|'三合'|'三会'|'相刑'|'自刑'|'六害'|'暗合'|'拱合'|'拱会';
