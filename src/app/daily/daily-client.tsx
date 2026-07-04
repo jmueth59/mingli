@@ -13,7 +13,8 @@ interface Props {
 
 export function DailyPageClient({ qian, dateStr }: Props) {
   const lang = useLang();
-  const displayDate = new Date(dateStr).toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", {
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const displayDate = new Date(year, month - 1, day).toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", {
     year: "numeric",
     month: "long",
     day: "numeric",

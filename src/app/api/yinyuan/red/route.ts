@@ -17,31 +17,39 @@ import { reserveAiEntitlement } from '@/lib/payment/entitlements';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+function jsonError(error: string, status: number) {
+  return Response.json({ error }, { status });
+}
+
 function isInputError(e: unknown): boolean {
   const message = e instanceof Error ? e.message : String(e);
   return /year|month|day|hour|minute|日期|出生时间/.test(message);
 }
 
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as Partial<YinyuanInput>;
-  const { year, month, day, hour, gender, birthPlace, relationship, focus, question } = body;
+  let body: Partial<YinyuanInput>;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonError('Invalid JSON', 400);
+  }
+
+  const year = Number(body.year);
+  const month = Number(body.month);
+  const day = Number(body.day);
+  const hour = Number(body.hour);
+  const { gender, birthPlace, relationship, focus } = body;
+  const question = typeof body.question === 'string' ? body.question.trim().slice(0, 500) : undefined;
 
   // 1. 基础校验
   if (
-    typeof year !== 'number' || typeof month !== 'number' ||
-    typeof day !== 'number' || typeof hour !== 'number' ||
+    ![year, month, day, hour].every(Number.isInteger) ||
     (gender !== 'male' && gender !== 'female')
   ) {
-    return new Response(JSON.stringify({ error: '参数不完整: 需要 year/month/day/hour/gender' }), {
-      status: 400,
-      headers: { 'content-type': 'application/json' },
-    });
+    return jsonError('参数不完整: 需要 year/month/day/hour/gender', 400);
   }
   if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 11) {
-    return new Response(JSON.stringify({ error: '日期/时辰超出合理范围' }), {
-      status: 400,
-      headers: { 'content-type': 'application/json' },
-    });
+    return jsonError('日期/时辰超出合理范围', 400);
   }
 
   const auth = await requireApiUser();

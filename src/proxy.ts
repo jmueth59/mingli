@@ -1,6 +1,6 @@
-// P0 #6 — 全局 middleware: Rate limit + CSRF Origin check
+// P0 #6 — 全局 proxy: Rate limit + CSRF Origin check
 // 内存级 rate limit (单 Vercel function instance 有效, 多实例不严格共享但够用)
-// 不引入新依赖 — 用 Next.js 内置 middleware
+// 不引入新依赖 — 用 Next.js 内置 proxy
 
 import { NextRequest, NextResponse } from "next/server";
 
@@ -123,7 +123,7 @@ function csrfCheck(req: NextRequest): boolean {
   }
 }
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // === P0 #6.1 — CSRF Origin check (所有非 GET) ===
@@ -161,7 +161,7 @@ export function middleware(req: NextRequest) {
   return NextResponse.next();
 }
 
-// 只对 /api/* 应用 middleware (页面用 Next.js 路由, 不需)
+// 只对 /api/* 应用 proxy (页面用 Next.js 路由, 不需)
 export const config = {
   matcher: "/api/:path*",
 };

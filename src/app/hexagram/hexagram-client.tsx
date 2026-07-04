@@ -17,6 +17,16 @@ interface HexagramResult {
   guaci?: string;
   xiang?: string;
   yaoci?: { position: number; text: string }[];
+  lines?: { position: number; coins: number[]; value: number; yinYang: 0 | 1; moving: boolean }[];
+  movingLines?: { position: number; value: number; text: string }[];
+  changedHexagram?: {
+    id: number;
+    name: string;
+    sequence: number;
+    upperName: string;
+    lowerName: string;
+    guaci?: string | null;
+  } | null;
   readingId?: string;  // Day 9d: cast API 返回, 用于触发支付
 }
 
@@ -94,6 +104,9 @@ export default function HexagramClient() {
           guaci: hex.guaci,
           xiang: hex.xiang,
           yaoci: hex.yaoci,
+          movingLines: hex.movingLines,
+          changedHexagramName: hex.changedHexagram?.name || null,
+          readingId: hex.readingId,
         }),
       });
       if (r.status === 402) {
@@ -222,6 +235,27 @@ function HexagramDisplay({ hex, question, lang }: { hex: HexagramResult; questio
         <div className="mt-4">
           <div className="text-xs text-muted-foreground mb-1">{lang === "en" ? "Hexagram Text" : "卦辞"}</div>
           <p className="text-sm leading-loose font-serif">{hex.guaci.split('。')[0]}。</p>
+        </div>
+      )}
+
+      {hex.movingLines && hex.movingLines.length > 0 && (
+        <div className="mt-4 rounded-md border border-brand/25 bg-brand/5 p-3">
+          <div className="text-xs text-muted-foreground mb-2">{lang === "en" ? "Changing Lines" : "动爻与变卦"}</div>
+          <div className="space-y-1 text-sm">
+            {hex.movingLines.map((line) => (
+              <div key={line.position}>
+                <span className="text-brand">
+                  {line.position === 0 ? "初爻" : line.position === 5 ? "上爻" : `${["二", "三", "四", "五"][line.position - 1]}爻`}
+                </span>
+                <span className="text-muted-foreground"> · {line.value}</span>
+              </div>
+            ))}
+            {hex.changedHexagram && (
+              <div className="pt-1 text-muted-foreground">
+                {lang === "en" ? "Changed hexagram" : "变卦"}: {hex.changedHexagram.name} · #{hex.changedHexagram.sequence}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

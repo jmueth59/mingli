@@ -21,6 +21,16 @@ export interface Trigram {
   yinYang: string;
 }
 
+export type LineValue = 6 | 7 | 8 | 9;
+
+export interface CastLine {
+  position: number;
+  coins: number[];
+  value: LineValue;
+  yinYang: 0 | 1;
+  moving: boolean;
+}
+
 // 8卦定义
 export const TRIGRAMS: Trigram[] = hexagramsData.trigrams;
 
@@ -49,6 +59,64 @@ export function coinsToHexagram(coins: number[]): Hexagram {
   }
 
   return hexagram;
+}
+
+export function lineValueToYinYang(value: LineValue): 0 | 1 {
+  return value === 7 || value === 9 ? 1 : 0;
+}
+
+export function lineValuesToCoins(lineValues: LineValue[]): number[] {
+  if (lineValues.length !== 6) {
+    throw new Error('需要6爻结果');
+  }
+  return lineValues.map(lineValueToYinYang);
+}
+
+export function lineValuesToHexagram(lineValues: LineValue[]): Hexagram {
+  return coinsToHexagram(lineValuesToCoins(lineValues));
+}
+
+export function movingLinePositions(lineValues: LineValue[]): number[] {
+  if (lineValues.length !== 6) {
+    throw new Error('需要6爻结果');
+  }
+  return lineValues
+    .map((value, position) => (value === 6 || value === 9 ? position : -1))
+    .filter((position) => position >= 0);
+}
+
+export function changedLineValues(lineValues: LineValue[]): LineValue[] {
+  if (lineValues.length !== 6) {
+    throw new Error('需要6爻结果');
+  }
+  return lineValues.map((value) => {
+    if (value === 6) return 7;
+    if (value === 9) return 8;
+    return value;
+  });
+}
+
+export function changedHexagramFromLineValues(lineValues: LineValue[]): Hexagram | null {
+  if (movingLinePositions(lineValues).length === 0) return null;
+  return lineValuesToHexagram(changedLineValues(lineValues));
+}
+
+export function castCoinLine(random: () => number = Math.random): Omit<CastLine, 'position'> {
+  const coins: number[] = Array.from({ length: 3 }, () => (random() < 0.5 ? 0 : 1));
+  const value = (6 + coins.reduce((sum, coin) => sum + coin, 0)) as LineValue;
+  return {
+    coins,
+    value,
+    yinYang: lineValueToYinYang(value),
+    moving: value === 6 || value === 9,
+  };
+}
+
+export function castSixLines(random: () => number = Math.random): CastLine[] {
+  return Array.from({ length: 6 }, (_, position) => ({
+    position,
+    ...castCoinLine(random),
+  }));
 }
 
 /**

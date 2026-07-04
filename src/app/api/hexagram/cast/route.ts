@@ -1,10 +1,37 @@
 import { NextResponse } from "next/server";
-import { coinsToHexagram } from "@/lib/zhouyi/hexagram";
+import {
+  castSixLines,
+  changedHexagramFromLineValues,
+  lineValuesToCoins,
+  lineValuesToHexagram,
+  type LineValue,
+} from "@/lib/zhouyi/hexagram";
 import hexagramsEnriched from "@/lib/zhouyi/hexagrams-enriched.json";
 import { saveReading } from "@/lib/readings";
 import { requireApiUser } from "@/lib/server/security";
 
 const TRIGRAM_NAMES = ["坤", "震", "坎", "艮", "巽", "离", "兑", "乾"];
+
+function enrichHexagram(hex: { id: number; name: string; lowerTrigram: number; upperTrigram: number; sequence: number }) {
+  const enriched = (hexagramsEnriched as Record<string, any>)[String(hex.id)];
+  return {
+    id: hex.id,
+    name: hex.name,
+    lowerTrigram: hex.lowerTrigram,
+    upperTrigram: hex.upperTrigram,
+    sequence: hex.sequence,
+    upperName: TRIGRAM_NAMES[hex.upperTrigram],
+    lowerName: TRIGRAM_NAMES[hex.lowerTrigram],
+    guaci: enriched?.guaci || null,
+    xiang: enriched?.xiang || null,
+    yaoci: enriched?.yaos
+      ? enriched.yaos.map((y: any, idx: number) => ({
+          position: idx,
+          text: y.yaoci || y.name,
+        }))
+      : [],
+  };
+}
 
 export async function POST(req: Request) {
   // 单独解析 body: parse 失败 → 400, 业务错误 → 400/500
@@ -28,29 +55,27 @@ export async function POST(req: Request) {
     const auth = await requireApiUser();
     if (auth.response) return auth.response;
 
-    // 投掷 6 次铜钱,每次随机 0 (阴) 或 1 (阳)
-    const coins = Array.from({ length: 6 }, () => (Math.random() < 0.5 ? 0 : 1));
-    const hex = coinsToHexagram(coins);
-
-    const enriched = (hexagramsEnriched as Record<string, any>)[String(hex.id)];
+    // 三枚铜钱起六爻: 6 老阴, 7 少阳, 8 少阴, 9 老阳; 6/9 为动爻。
+    const lines = castSixLines();
+    const lineValues = lines.map((line) => line.value) as LineValue[];
+    const coins = lineValuesToCoins(lineValues);
+    const hex = lineValuesToHexagram(lineValues);
+    const changedHex = changedHexagramFromLineValues(lineValues);
+    const main = enrichHexagram(hex);
+    const changed = changedHex ? enrichHexagram(changedHex) : null;
 
     const result = {
-      id: hex.id,
-      name: hex.name,
-      lowerTrigram: hex.lowerTrigram,
-      upperTrigram: hex.upperTrigram,
-      sequence: hex.sequence,
-      upperName: TRIGRAM_NAMES[hex.upperTrigram],
-      lowerName: TRIGRAM_NAMES[hex.lowerTrigram],
+      ...main,
       coins,
-      guaci: enriched?.guaci || null,
-      xiang: enriched?.xiang || null,
-      yaoci: enriched?.yaos
-        ? enriched.yaos.map((y: any, idx: number) => ({
-            position: idx,
-            text: y.yaoci || y.name,
-          }))
-        : [],
+      lines,
+      movingLines: lines
+        .filter((line) => line.moving)
+        .map((line) => ({
+          position: line.position,
+          value: line.value,
+          text: main.yaoci[line.position]?.text || '',
+        })),
+      changedHexagram: changed,
       question,
       castAt: new Date().toISOString(),
     };

@@ -22,6 +22,8 @@ interface RequestBody {
   guaci: string;
   xiang?: string;
   yaoci: { position: number; text: string }[];
+  movingLines?: { position: number; value?: number; text: string }[];
+  changedHexagramName?: string | null;
   readingId?: string;
   mode?: 'minimax' | 'mock';
 }
@@ -37,7 +39,12 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  if (!body.question?.trim() || !body.hexagramName) {
+  if (
+    !body.question?.trim() ||
+    !body.hexagramName ||
+    typeof body.guaci !== 'string' ||
+    !Array.isArray(body.yaoci)
+  ) {
     return new Response(JSON.stringify({ error: '缺少问题或卦象' }), {
       status: 400,
       headers: { 'content-type': 'application/json' },
@@ -81,6 +88,8 @@ export async function POST(req: NextRequest) {
     guaci: body.guaci,
     xiang: body.xiang,
     yaociList: body.yaoci || [],
+    movingLines: Array.isArray(body.movingLines) ? body.movingLines : [],
+    changedHexagramName: body.changedHexagramName || null,
     nihaiQuotes,
     classicsQuotes,
   };

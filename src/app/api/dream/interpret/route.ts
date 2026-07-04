@@ -15,23 +15,37 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 interface RequestBody {
-  dreamText: string;
-  question: string;
+  dreamText?: unknown;
+  question?: unknown;
   readingId?: string;
+}
+
+function jsonError(error: string, status = 400) {
+  return Response.json({ error }, { status });
 }
 
 export async function POST(req: NextRequest) {
   let body: RequestBody;
-  try { body = await req.json(); } catch { return new Response('{"error":"Invalid JSON"}', { status: 400, headers: { 'content-type': 'application/json' } }); }
+  try {
+    body = (await req.json()) as RequestBody;
+  } catch {
+    return jsonError('Invalid JSON');
+  }
 
-  if (!body.dreamText?.trim()) {
-    return new Response('{"error":"请描述你做的梦"}', { status: 400, headers: { 'content-type': 'application/json' } });
+  const dreamText = typeof body.dreamText === 'string' ? body.dreamText.trim() : '';
+  const question = typeof body.question === 'string' ? body.question.trim().slice(0, 200) : '';
+
+  if (!dreamText) {
+    return jsonError('请描述你做的梦');
+  }
+  if (dreamText.length > 1000) {
+    return jsonError('梦境描述最多 1000 字');
   }
 
   const auth = await requireApiUser();
   if (auth.response) return auth.response;
 
-  let readingId = body.readingId;
+  let readingId = typeof body.readingId === 'string' ? body.readingId : undefined;
   if (readingId) {
     const row = await getReading(readingId, auth.user?.id || null);
     if (!row) readingId = undefined;
@@ -47,11 +61,11 @@ export async function POST(req: NextRequest) {
   if (!entitlement.ok) return entitlement.response;
   const creditReservation = entitlement.reservation;
 
-  const matched = findDreamEntry(body.dreamText);
+  const matched = findDreamEntry(dreamText);
   const ctx: DreamContext = {
     mode: 'dream',
-    question: body.question?.trim() || '这个梦是什么意思?',
-    dreamText: body.dreamText,
+    question: question || '这个梦是什么意思?',
+    dreamText,
     matchedEntry: matched
       ? {
           keywords: matched.keywords,

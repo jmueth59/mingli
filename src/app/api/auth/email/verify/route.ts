@@ -2,7 +2,7 @@
 // P0: dynamic import 避免 Vercel 无 Turso env 时顶层 import 失败
 import { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
-import { checkVerifyLockout, recordVerifyFailure, clearVerifyFailures } from '@/middleware';
+import { checkVerifyLockout, recordVerifyFailure, clearVerifyFailures } from '@/proxy';
 import { REFERRAL_COOKIE } from '@/lib/referrals';
 
 export async function POST(req: NextRequest) {

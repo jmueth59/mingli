@@ -9,7 +9,16 @@
     "lint": "eslint",
     "verify:ziwei": "tsx scripts/verify-ziwei-baseline.ts",
     "verify:credits": "tsx scripts/verify-ai-credits.ts",
-    "verify:bazi": "tsx scripts/verify-bazi-baseline.ts"
+    "verify:bazi": "tsx scripts/verify-bazi-baseline.ts",
+    "verify:naming": "tsx scripts/verify-naming-baseline.ts",
+    "verify:account": "tsx scripts/verify-account-baseline.ts",
+    "verify:hexagram": "tsx scripts/verify-hexagram-baseline.ts",
+    "verify:qian": "tsx scripts/verify-qian-baseline.ts",
+    "verify:yinyuan": "tsx scripts/verify-yinyuan-baseline.ts",
+    "verify:fengshui": "tsx scripts/verify-fengshui-baseline.ts",
+    "verify:dream": "tsx scripts/verify-dream-baseline.ts",
+    "verify:daily": "tsx scripts/verify-daily-huangli-baseline.ts",
+    "verify:all": "npm run verify:bazi && npm run verify:ziwei && npm run verify:credits && npm run verify:naming && npm run verify:account && npm run verify:hexagram && npm run verify:qian && npm run verify:yinyuan && npm run verify:fengshui && npm run verify:dream && npm run verify:daily"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

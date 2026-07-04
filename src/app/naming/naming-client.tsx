@@ -39,6 +39,12 @@ function hourLabel(name: string, lang: ReturnType<typeof useLang>) {
     .replace("亥时", "Hai hour");
 }
 
+function formatUseCaseLabel(useCase: string, lang: ReturnType<typeof useLang>) {
+  if (useCase === "男孩更佳") return t(lang, "page.naming.maleUseCase");
+  if (useCase === "女孩更佳") return t(lang, "page.naming.femaleUseCase");
+  return useCase;
+}
+
 export function NamingClient() {
   const lang = useLang();
   const [surname, setSurname] = useState('');
@@ -255,11 +261,11 @@ export function NamingClient() {
           <Card className="mb-4 bg-gradient-to-r from-brand/10 to-brand/5 border-brand/30">
             <CardContent className="pt-4 pb-4">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">命主日主</span>
+                <span className="text-muted-foreground">{t(lang, "page.naming.dayMaster")}</span>
                 <span className="font-semibold" style={{ color: ELEMENT_COLOR[result.dayMasterElement] }}>{result.dayMaster} · {result.dayMasterElement}</span>
               </div>
               <div className="flex items-center justify-between text-sm mt-2">
-                <span className="text-muted-foreground">起名用神</span>
+                <span className="text-muted-foreground">{t(lang, "page.naming.useGod")}</span>
                 <span className="font-semibold text-emerald-400">{result.useGod}</span>
               </div>
             </CardContent>
@@ -270,7 +276,7 @@ export function NamingClient() {
             {result.candidates.map((c, i) => (
               <Card key={i} className="hover:border-brand/50 transition-colors">
                 <CardContent className="pt-4 pb-4 text-center">
-                  <div className="text-xs text-muted-foreground mb-1">第 {i + 1} 候选</div>
+                  <div className="text-xs text-muted-foreground mb-1">{t(lang, "page.naming.candidate")} {i + 1}</div>
                   <div className="font-heading text-3xl mb-1">
                     {surname}
                     <span style={{ color: ELEMENT_COLOR[result.dayMasterElement] }}>{c.name}</span>
@@ -278,9 +284,9 @@ export function NamingClient() {
                   <div className="text-xs text-muted-foreground mb-2">{c.pinyin}</div>
                   <div className="text-xs text-foreground/80 leading-relaxed">{c.meaning}</div>
                   <div className="mt-3 pt-3 border-t border-border/30 text-[10px] text-muted-foreground space-y-1">
-                    <div>三才: {c.wuge.sancai}</div>
-                    <div>总格: {c.wuge.zongGe} · 评分: {c.score}</div>
-                    <div>{c.useCase}</div>
+                    <div>{t(lang, "page.naming.sancai")}: {c.wuge.sancai}</div>
+                    <div>{t(lang, "page.naming.totalGrid")}: {c.wuge.zongGe} · {t(lang, "page.naming.score")}: {c.score}</div>
+                    <div>{formatUseCaseLabel(c.useCase, lang)}</div>
                   </div>
                 </CardContent>
               </Card>
@@ -289,18 +295,18 @@ export function NamingClient() {
 
           {!interpretation && !interpretLoading && (
             <Button onClick={interpret} className="w-full bg-brand text-brand-foreground mb-4" size="lg">
-              ✨ AI 深度点评
+              {t(lang, "page.naming.aiBtn")}
             </Button>
           )}
 
           {interpretLoading && !interpretation && (
-            <div className="text-center py-4 text-muted-foreground text-sm mb-4">点评生成中...</div>
+            <div className="text-center py-4 text-muted-foreground text-sm mb-4">{t(lang, "page.naming.aiLoading")}</div>
           )}
 
           {interpretation && (
             <Card className="mb-4">
               <CardContent className="pt-6">
-                <div className="text-xs text-muted-foreground mb-2">AI 点评</div>
+                <div className="text-xs text-muted-foreground mb-2">{t(lang, "page.naming.aiTitle")}</div>
                 <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap font-serif leading-relaxed">
                   {interpretation}
                 </div>

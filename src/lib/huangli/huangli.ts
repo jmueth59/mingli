@@ -51,7 +51,41 @@ function luckFromYiJi(yi: string[], ji: string[]): '吉' | '平' | '凶' {
   return '平';
 }
 
+function assertValidSolarDate(year: number, month: number, day: number) {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
+    throw new Error('date must use integer year/month/day');
+  }
+  if (year < 1900 || year > 2100) {
+    throw new Error('year must be between 1900 and 2100');
+  }
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const isValid = date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+  if (!isValid) {
+    throw new Error('invalid Gregorian date');
+  }
+}
+
+export function getHuangliDateKey(date: Date = new Date(), timeZone = 'Asia/Shanghai'): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === 'year')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  const day = parts.find((part) => part.type === 'day')?.value;
+  if (!year || !month || !day) {
+    throw new Error('failed to format huangli date key');
+  }
+  return `${year}-${month}-${day}`;
+}
+
 export function getHuangli(year: number, month: number, day: number): HuangliResult {
+  assertValidSolarDate(year, month, day);
+
   const Solar = (lunar as any).Solar;
   const s = Solar.fromYmd(year, month, day);
   const l1 = s.getLunar();
@@ -114,8 +148,8 @@ export function getHuangli(year: number, month: number, day: number): HuangliRes
 }
 
 export function getTodayHuangli(): HuangliResult {
-  const now = new Date();
-  return getHuangli(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  const [year, month, day] = getHuangliDateKey().split('-').map(Number);
+  return getHuangli(year, month, day);
 }
 
 export const HOURS_META = ZHI_LIST.map((z, i) => ({

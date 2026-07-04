@@ -1,7 +1,7 @@
 // POST /api/auth/email/request — 请求邮箱 OTP
 // P0: dynamic import 避免 Vercel 无 Turso env 时顶层 import 失败导致整个路由 500
 import { NextRequest } from 'next/server';
-import { rateLimitEmailOtp } from '@/middleware';
+import { rateLimitEmailOtp } from '@/proxy';
 
 export async function POST(req: NextRequest) {
   let body: { email?: string };

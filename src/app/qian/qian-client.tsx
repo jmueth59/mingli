@@ -24,6 +24,19 @@ interface QianState {
   readingId: string;
 }
 
+function categoryLabel(category: string, lang: ReturnType<typeof useLang>) {
+  const keys: Record<string, Parameters<typeof t>[1]> = {
+    "上上": "page.qian.cat.topTop",
+    "上": "page.qian.cat.top",
+    "中上": "page.qian.cat.midTop",
+    "中": "page.qian.cat.mid",
+    "中下": "page.qian.cat.midLow",
+    "下": "page.qian.cat.low",
+    "下下": "page.qian.cat.lowLow",
+  };
+  return keys[category] ? t(lang, keys[category]) : category;
+}
+
 export function QianClient() {
   const lang = useLang();
   const [question, setQuestion] = useState("");
@@ -46,11 +59,11 @@ export function QianClient() {
 
   async function draw() {
     if (!question.trim()) {
-      setError("请先写你的问题");
+      setError(lang === "en" ? "Please write your question first" : "请先写你的问题");
       return;
     }
     if (question.length > 200) {
-      setError("问题不能超过 200 字");
+      setError(lang === "en" ? "Question must be 200 characters or fewer" : "问题不能超过 200 字");
       return;
     }
     setError(null);
@@ -70,7 +83,7 @@ export function QianClient() {
         body: JSON.stringify({ question: question.trim() }),
       });
       const data = await r.json();
-      if (!r.ok) throw new Error(data.error || "抽签失败");
+      if (!r.ok) throw new Error(data.error || (lang === "en" ? "Failed to draw fortune stick" : "抽签失败"));
       setDrawn({
         qian: data.qian,
         drawnAt: data.drawnAt,
@@ -103,7 +116,7 @@ export function QianClient() {
       }
       if (!r.ok || !r.body) {
         const data = await r.json();
-        throw new Error(data.error || "解读失败");
+        throw new Error(data.error || (lang === "en" ? "Failed to interpret" : "解读失败"));
       }
       const reader = r.body.getReader();
       const decoder = new TextDecoder();
@@ -177,7 +190,7 @@ export function QianClient() {
         <Card className="mb-6 border-brand/40 bg-brand/5">
           <CardContent className="py-16 text-center">
             <div className="text-6xl animate-bounce">🥢</div>
-            <p className="text-muted-foreground mt-4 font-heading">签筒摇动中...</p>
+            <p className="text-muted-foreground mt-4 font-heading">{t(lang, "page.qian.shaking")}</p>
           </CardContent>
         </Card>
       )}
@@ -188,36 +201,36 @@ export function QianClient() {
           <div className="bg-gradient-to-br from-amber-950/40 via-amber-900/20 to-amber-950/40 p-8 text-center">
             <div className="text-xs text-amber-300/80 tracking-widest mb-2">{drawn.qian.number}</div>
             <div className={`inline-block px-4 py-1 rounded-full text-sm font-semibold mb-4 ${CATEGORY_BADGE[drawn.qian.category] || CATEGORY_BADGE['中']}`}>
-              {drawn.qian.category} · {drawn.qian.title}
+              {categoryLabel(drawn.qian.category, lang)} · {drawn.qian.title}
             </div>
             <div className="font-heading text-2xl md:text-3xl font-semibold text-amber-100 leading-relaxed whitespace-pre-line mt-4">
               {drawn.qian.poem}
             </div>
             <div className="text-xs text-amber-300/60 mt-4">
-              五行属 <span className="text-amber-200">{drawn.qian.element}</span> · 常见场景: {drawn.qian.scenarios.join(' · ')}
+              {t(lang, "page.qian.element")} <span className="text-amber-200">{drawn.qian.element}</span> · {t(lang, "page.qian.scenarios")}: {drawn.qian.scenarios.join(' · ')}
             </div>
           </div>
 
           {/* 传统解读 */}
           <CardContent className="py-6 space-y-4">
             <div>
-              <div className="text-xs text-muted-foreground mb-2">传统解读</div>
+              <div className="text-xs text-muted-foreground mb-2">{t(lang, "page.qian.traditional")}</div>
               <p className="text-sm leading-relaxed text-foreground/90">{drawn.qian.interpretation}</p>
             </div>
 
             {!interpretation && !interpretLoading && (
               <Button onClick={interpret} className="w-full bg-brand text-brand-foreground hover:bg-brand/90" size="lg">
-                ✨ AI 智能解签
+                {t(lang, "page.qian.aiBtn")}
               </Button>
             )}
 
             {interpretLoading && !interpretation && (
-              <div className="text-center py-4 text-muted-foreground text-sm">解读生成中...</div>
+              <div className="text-center py-4 text-muted-foreground text-sm">{t(lang, "page.qian.aiLoading")}</div>
             )}
 
             {interpretation && (
               <div className="space-y-3">
-                <div className="text-xs text-muted-foreground">AI 解读</div>
+                <div className="text-xs text-muted-foreground">{t(lang, "page.qian.aiTitle")}</div>
                 <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap font-serif leading-relaxed">
                   {interpretation}
                 </div>

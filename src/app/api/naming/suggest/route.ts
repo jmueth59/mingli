@@ -35,18 +35,21 @@ export async function POST(req: NextRequest) {
       question?: string;
       gender?: string;
     };
-    const surname = String(body.surname ?? '');
+    const surname = String(body.surname ?? '').trim();
     const year = Number(body.year);
     const month = Number(body.month);
     const day = Number(body.day);
     const hour = Number(body.hour);
     const question = String(body.question ?? '');
+    if (body.gender !== undefined && body.gender !== 'male' && body.gender !== 'female') {
+      return Response.json({ error: '性别参数不正确' }, { status: 400 });
+    }
     const gender: Gender = body.gender === 'female' ? 'female' : 'male';
 
     if (!surname || surname.length > 4) {
       return Response.json({ error: '姓氏不能为空或超过 4 字' }, { status: 400 });
     }
-    if (!year || !month || !day || hour === undefined) {
+    if (![year, month, day, hour].every(Number.isFinite)) {
       return Response.json({ error: '请填写完整出生时间' }, { status: 400 });
     }
 
@@ -55,7 +58,7 @@ export async function POST(req: NextRequest) {
 
     const candidates = suggestNames(
       surname,
-      Number(year), Number(month), Number(day), Number(hour),
+      year, month, day, hour,
       gender,
       3
     );
@@ -90,12 +93,12 @@ export async function POST(req: NextRequest) {
     });
 
     return Response.json({
-    ...result,
-    dayMaster: candidates.length > 0 ? (candidates[0] as any).dayMaster : '',
-    useGod: candidates.length > 0 ? (candidates[0] as any).useGod : '',
-    dayMasterElement: candidates.length > 0 ? (candidates[0] as any).dayMasterElement : '',
-    readingId: saved.id,
-  });
+      ...result,
+      dayMaster: candidates.length > 0 ? (candidates[0] as any).dayMaster : '',
+      useGod: candidates.length > 0 ? (candidates[0] as any).useGod : '',
+      dayMasterElement: candidates.length > 0 ? (candidates[0] as any).dayMasterElement : '',
+      readingId: saved.id,
+    });
   } catch (e) {
     return Response.json(
       { error: e instanceof Error ? e.message : '起名失败' },

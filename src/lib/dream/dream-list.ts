@@ -11,15 +11,15 @@ export interface DreamEntry {
 export const DREAM_LIST: DreamEntry[] = [
   { keywords: ['蛇', '蟒蛇', '青蛇'], category: '吉', meaning: '梦见蛇,主百事顺遂,财运亨通。古人云:梦蛇者,主得贵子。', modern: '近期可能有意外收获,适合做新尝试。' },
   { keywords: ['龙', '金龙', '飞龙'], category: '吉', meaning: '梦见龙,主大贵至,事业飞黄腾达。', modern: '你可能即将进入人生上升期,大胆抓住机会。' },
-  { keywords: ['掉牙', '牙齿掉落', '掉门牙'], category: '中', meaning: '梦见掉牙,主亲人安康。古人云:齿落者,主父母兄弟有忧。', modern: '注意家人健康,这个梦在提醒你多关心他们。' },
+  { keywords: ['掉牙', '牙齿掉落', '掉门牙'], category: '中', meaning: '梦见掉牙,传统多解作家事牵挂或对亲缘关系的担心。', modern: '更适合理解为失控感、关系牵挂或近期压力的象征,不作健康预言。' },
   { keywords: ['水', '洪水', '大海'], category: '中', meaning: '梦见大水,主财运将至,但需谨慎。', modern: '近期情绪波动大,留心冲动决策。' },
   { keywords: ['火', '火灾', '大火'], category: '中', meaning: '梦见火,主心绪烦乱,需静心。', modern: '压力在累积,找时间休息和倾诉。' },
   { keywords: ['钱', '捡钱', '金钱'], category: '吉', meaning: '梦见得钱,主近期进财。', modern: '可能有意外收入或报销到账。' },
   { keywords: ['死', '死人', '去世'], category: '吉', meaning: '梦见死人,主有喜事至。古人云:死人出官,生人得财。', modern: '暗示某段关系或阶段的结束,新机会即将出现。' },
   { keywords: ['飞', '飞翔', '飞天'], category: '吉', meaning: '梦见飞,主志向得展,事业上升。', modern: '内心渴望突破,可能马上有好事。' },
   { keywords: ['考试', '高考', '迟到'], category: '中', meaning: '梦见考试或迟到,主近期压力较大,源于自我要求高。', modern: '提示你当前有 deadline 焦虑,合理规划。' },
-  { keywords: ['蛇咬', '被蛇咬'], category: '凶', meaning: '梦见被蛇咬,主近期需防小人。', modern: '留意身边口舌是非,不要透露重要决定。' },
-  { keywords: ['失火', '家中失火', '楼起火'], category: '凶', meaning: '梦见失火,主近期需注意健康。', modern: '注意用火用电安全,身体检查可安排。' },
+  { keywords: ['蛇咬', '被蛇咬'], category: '凶', meaning: '梦见被蛇咬,传统多解作受扰、口舌或边界被侵犯。', modern: '留意近期的人际边界和压力来源,重要决定先放慢半拍。' },
+  { keywords: ['失火', '家中失火', '楼起火'], category: '凶', meaning: '梦见失火,传统多解作心火扰动、家宅不宁。', modern: '更像压力、愤怒或安全感下降的象征,现实层面可顺手检查用火用电。' },
   { keywords: ['猫', '黑猫', '白猫'], category: '中', meaning: '梦见猫,主近期有口舌是非。古人云:梦猫者,主忧疑事。', modern: '可能有误会需要解释清楚。' },
   { keywords: ['狗', '黑狗', '狗叫'], category: '吉', meaning: '梦见狗,主朋友相助,事业有贵人。', modern: '近期会有朋友提供帮助,留意身边。' },
   { keywords: ['鬼', '鬼魂', '灵异'], category: '凶', meaning: '梦见鬼,主近期压力过大,心神不宁。', modern: '睡眠质量差,建议运动或冥想。' },
@@ -35,10 +35,14 @@ export const DREAM_LIST: DreamEntry[] = [
 ];
 
 export function findDreamEntry(text: string): DreamEntry | null {
-  for (const d of DREAM_LIST) {
-    if (d.keywords.some((k) => text.includes(k))) {
-      return d;
-    }
-  }
-  return null;
+  const matches = DREAM_LIST
+    .map((entry, index) => {
+      const matchedKeywords = entry.keywords.filter((keyword) => text.includes(keyword));
+      const longestKeywordLength = Math.max(0, ...matchedKeywords.map((keyword) => keyword.length));
+      return { entry, index, longestKeywordLength };
+    })
+    .filter((item) => item.longestKeywordLength > 0)
+    .sort((a, b) => b.longestKeywordLength - a.longestKeywordLength || a.index - b.index);
+
+  return matches[0]?.entry || null;
 }

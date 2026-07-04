@@ -18,8 +18,8 @@ export async function POST(req: Request) {
 
   try {
     const body = raw as { question?: unknown };
-    const { question } = body;
-    if (!question || typeof question !== "string" || !question.trim()) {
+    const question = String(body.question ?? "").trim();
+    if (!question) {
       return NextResponse.json({ error: "问题不能为空" }, { status: 400 });
     }
     if (question.length > 200) {
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
         element: qian.element,
         scenarios: qian.scenarios,
       },
-      question: question.trim(),
+      question,
       drawnAt: new Date().toISOString(),
     };
 
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
     const saved = await saveReading({
       userId: auth.user?.id || null,
       kind: 'qian',
-      question: question.trim(),
+      question,
       payload: result as unknown as Record<string, unknown>,
       ip,
       userAgent: req.headers.get('user-agent'),

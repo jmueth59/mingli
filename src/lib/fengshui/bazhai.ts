@@ -2,10 +2,11 @@
 // 源自《八宅明镜》(唐朝风水经典, 当代堪舆必修课)
 //
 // 命卦计算:
-//   男命: 后两位数字相加至个位, 用 10 减之 = 命卦数
-//   女命: 后两位数字相加至个位, 用 5 加之, 超 10 则减 9 (例: 14 → 5)
-//
-// 2000 年后出生: 后两位 (例: 2005 → 05 → 0+5=5)
+//   1900-1999 男命: 后两位数字相加至个位, 用 10 减之 = 命卦数
+//   1900-1999 女命: 后两位数字相加至个位, 用 5 加之, 再归一至个位
+//   2000-2100 男命: 后两位数字相加至个位, 用 9 减之 = 命卦数
+//   2000-2100 女命: 后两位数字相加至个位, 用 6 加之, 再归一至个位
+//   中宫 5 不作命卦: 男命 5 → 坤 2, 女命 5 → 艮 8
 
 import type {
   BazhaiInput, BazhaiResult, MingguaNumber, MingGroup,
@@ -78,12 +79,22 @@ const CURRENT_YUN = { number: 9 as const, period: '九运 (2024-2043)' };
 
 /** 命卦公式: 输入出生年+性别, 返回命卦数 (1-9, 不含 5 — 5 是中宫男用坤女用艮) */
 export function calcMinggua(year: number, gender: 'male' | 'female'): MingguaNumber {
-  // 2000 年后: 取后两位 (例: 2005 → 5); 2000 前: 取后两位
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) {
+    throw new Error('year must be an integer between 1900 and 2100');
+  }
+
   const lastTwo = year % 100;
-  const sum = lastTwo < 10 ? lastTwo : Math.floor(lastTwo / 10) + (lastTwo % 10);
+  const sum = reduceToOneDigit(lastTwo);
 
   let minggua: number;
-  if (gender === 'male') {
+  if (year >= 2000 && gender === 'male') {
+    minggua = 9 - sum;
+    if (minggua === 0) minggua = 9;
+    if (minggua === 5) minggua = 2; // 男命 5 → 坤 (西四命)
+  } else if (year >= 2000 && gender === 'female') {
+    minggua = reduceToOneDigit(6 + sum);
+    if (minggua === 5) minggua = 8; // 女命 5 → 艮 (西四命)
+  } else if (gender === 'male') {
     minggua = 10 - sum;
     if (minggua === 10) minggua = 1;
     if (minggua === 5) minggua = 2; // 男命 5 → 坤 (西四命)
@@ -93,6 +104,14 @@ export function calcMinggua(year: number, gender: 'male' | 'female'): MingguaNum
     if (minggua === 5) minggua = 8; // 女命 5 → 艮 (西四命)
   }
   return minggua as MingguaNumber;
+}
+
+function reduceToOneDigit(value: number): number {
+  let n = Math.abs(Math.trunc(value));
+  while (n >= 10) {
+    n = String(n).split('').reduce((sum, digit) => sum + Number(digit), 0);
+  }
+  return n;
 }
 
 /** 八宅明镜主入口 */

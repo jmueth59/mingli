@@ -29,22 +29,38 @@ interface RequestBody {
   readingId?: string;
 }
 
+function jsonError(error: string, status: number) {
+  return Response.json({ error }, { status });
+}
+
+function isValidQian(qian: any): qian is QianData {
+  return (
+    qian &&
+    Number.isFinite(qian.id) &&
+    typeof qian.number === 'string' &&
+    typeof qian.category === 'string' &&
+    typeof qian.title === 'string' &&
+    typeof qian.poem === 'string' &&
+    typeof qian.element === 'string' &&
+    Array.isArray(qian.scenarios) &&
+    qian.number.length > 0 &&
+    qian.category.length > 0 &&
+    qian.title.length > 0 &&
+    qian.poem.length > 0
+  );
+}
+
 export async function POST(req: NextRequest) {
   let body: RequestBody;
   try {
     body = await req.json();
   } catch {
-    return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
-      status: 400,
-      headers: { 'content-type': 'application/json' },
-    });
+    return jsonError('Invalid JSON', 400);
   }
 
-  if (!body.question?.trim() || !body.qian) {
-    return new Response(JSON.stringify({ error: '缺少问题或签' }), {
-      status: 400,
-      headers: { 'content-type': 'application/json' },
-    });
+  const question = String(body.question ?? '').trim().slice(0, 500);
+  if (!question || !isValidQian(body.qian)) {
+    return jsonError('缺少问题或签', 400);
   }
 
   const auth = await requireApiUser();
@@ -69,7 +85,7 @@ export async function POST(req: NextRequest) {
 
   const ctx: QianContext = {
     mode: 'qian',
-    question: body.question.trim().slice(0, 500),
+    question,
     qianNumber: body.qian.number,
     qianCategory: body.qian.category,
     qianTitle: body.qian.title,
@@ -116,7 +132,7 @@ export async function POST(req: NextRequest) {
               const saved = await saveReading({
                 userId: auth.user?.id || null,
                 kind: 'qian',
-                question: body.question.trim(),
+                question,
                 payload: {
                   qianNumber: ctx.qianNumber,
                   qianCategory: ctx.qianCategory,

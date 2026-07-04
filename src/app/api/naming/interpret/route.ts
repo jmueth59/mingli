@@ -13,12 +13,56 @@ import { reserveAiEntitlement } from '@/lib/payment/entitlements';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+function jsonError(error: string, status: number) {
+  return Response.json({ error }, { status });
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isValidCandidate(candidate: any): boolean {
+  const wuge = candidate?.wuge;
+  return (
+    typeof candidate?.name === 'string' &&
+    candidate.name.length > 0 &&
+    typeof candidate?.pinyin === 'string' &&
+    typeof candidate?.meaning === 'string' &&
+    wuge &&
+    isFiniteNumber(wuge.tianGe) &&
+    isFiniteNumber(wuge.renGe) &&
+    isFiniteNumber(wuge.diGe) &&
+    isFiniteNumber(wuge.waiGe) &&
+    isFiniteNumber(wuge.zongGe) &&
+    typeof wuge.sancai === 'string'
+  );
+}
+
 export async function POST(req: NextRequest) {
   let body: any;
-  try { body = await req.json(); } catch { return new Response('{"error":"Invalid JSON"}', { status: 400, headers: { 'content-type': 'application/json' } }); }
+  try { body = await req.json(); } catch { return jsonError('Invalid JSON', 400); }
 
-  if (!body.surname || !body.candidates || body.candidates.length === 0) {
-    return new Response('{"error":"缺少姓氏或候选名字"}', { status: 400, headers: { 'content-type': 'application/json' } });
+  const surname = String(body.surname ?? '').trim();
+  const candidates = Array.isArray(body.candidates) ? body.candidates : [];
+  const birthInfo = body.birthInfo ?? {};
+  if (
+    !surname ||
+    surname.length > 4 ||
+    candidates.length === 0 ||
+    candidates.length > 10 ||
+    !candidates.every(isValidCandidate)
+  ) {
+    return jsonError('缺少姓氏或候选名字', 400);
+  }
+  if (
+    !isFiniteNumber(birthInfo.year) ||
+    !isFiniteNumber(birthInfo.month) ||
+    !isFiniteNumber(birthInfo.day) ||
+    !isFiniteNumber(birthInfo.hour) ||
+    typeof body.dayMaster !== 'string' ||
+    typeof body.useGod !== 'string'
+  ) {
+    return jsonError('缺少出生或命盘信息', 400);
   }
 
   const auth = await requireApiUser();
@@ -42,12 +86,12 @@ export async function POST(req: NextRequest) {
 
   const ctx: NamingContext = {
     mode: 'naming',
-    question: (body.question || '').trim() || '请从候选中点评并给建议',
-    surname: body.surname,
-    birthInfo: body.birthInfo,
+    question: String(body.question ?? '').trim().slice(0, 500) || '请从候选中点评并给建议',
+    surname,
+    birthInfo,
     dayMaster: body.dayMaster,
     useGod: body.useGod,
-    candidates: body.candidates,
+    candidates,
   };
 
   const encoder = new TextEncoder();

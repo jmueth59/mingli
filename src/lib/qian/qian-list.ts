@@ -1,4 +1,4 @@
-// 100 签库 — 灵签
+// 50 签库 — 灵签
 // 类别: 上上 / 上 / 中上 / 中 / 中下 / 下 / 下下
 // 来源: 经典寺庙签诗 (简化,只取名 + 类别 + 签诗 + 解读方向)
 
@@ -419,13 +419,13 @@ export const QIAN_LIST: Qian[] = [
   },
 ];
 
-// 完整 100 签模板
+// 当前 50 签基础库
 export function getQian(id: number): Qian | null {
   return QIAN_LIST.find((q) => q.id === id) || null;
 }
 
 export function getRandomQian(seed?: number): Qian {
-  // 用确定算法: 1-50 签循环 + sha hash -> 1-50
+  // 用确定算法: 1-50 签循环
   // 简化: 从 50 签中按权重抽
   // 权重视觉: 上上 1, 上 3, 中上 5, 中 8, 中下 5, 下 3, 下下 1 → 总 26
   // 不加权,均匀抽
@@ -452,9 +452,24 @@ export function getQianByDate(dateStr: string): Qian {
   return QIAN_LIST[hash % QIAN_LIST.length];
 }
 
+/** 指定时区的 YYYY-MM-DD, 避免 Vercel/本地时区不同导致每日签错日 */
+export function getDateKeyInTimeZone(date: Date = new Date(), timeZone = 'Asia/Shanghai'): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === 'year')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  const day = parts.find((part) => part.type === 'day')?.value;
+  if (!year || !month || !day) {
+    throw new Error('failed to format date key');
+  }
+  return `${year}-${month}-${day}`;
+}
+
 /** 今日签 */
 export function getTodayQian(): Qian {
-  const today = new Date();
-  const ymd = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
-  return getQianByDate(ymd);
+  return getQianByDate(getDateKeyInTimeZone());
 }

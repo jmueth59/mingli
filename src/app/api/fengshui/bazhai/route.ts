@@ -16,22 +16,32 @@ import { reserveAiEntitlement } from '@/lib/payment/entitlements';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+function jsonError(error: string, status = 400) {
+  return Response.json({ error }, { status });
+}
+
+function toFiniteInteger(value: unknown): number | null {
+  const number = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  return Number.isFinite(number) && Number.isInteger(number) ? number : null;
+}
+
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as Partial<BazhaiInput>;
-  const { year, gender, houseFacing, question } = body;
+  let body: Partial<BazhaiInput>;
+  try {
+    body = (await req.json()) as Partial<BazhaiInput>;
+  } catch {
+    return jsonError('Invalid JSON body');
+  }
+  const year = toFiniteInteger(body.year);
+  const { gender, houseFacing } = body;
+  const question = typeof body.question === 'string' ? body.question.trim().slice(0, 500) : undefined;
 
   // 1. 基础校验
-  if (typeof year !== 'number' || (gender !== 'male' && gender !== 'female')) {
-    return new Response(JSON.stringify({ error: '参数不完整: 需要 year/gender' }), {
-      status: 400,
-      headers: { 'content-type': 'application/json' },
-    });
+  if (year === null || (gender !== 'male' && gender !== 'female')) {
+    return jsonError('参数不完整: 需要 year/gender');
   }
   if (year < 1900 || year > 2100) {
-    return new Response(JSON.stringify({ error: '年份应在 1900-2100 之间' }), {
-      status: 400,
-      headers: { 'content-type': 'application/json' },
-    });
+    return jsonError('年份应在 1900-2100 之间');
   }
 
   const auth = await requireApiUser();
@@ -43,10 +53,7 @@ export async function POST(req: Request) {
   try {
     bazhaiResult = calcBazhai({ year, gender, houseFacing });
   } catch (e) {
-    return new Response(JSON.stringify({ error: '算命卦失败: ' + String(e instanceof Error ? e.message : e) }), {
-      status: 500,
-      headers: { 'content-type': 'application/json' },
-    });
+    return jsonError('算命卦失败: ' + String(e instanceof Error ? e.message : e), 500);
   }
 
   const entitlement = await reserveAiEntitlement({

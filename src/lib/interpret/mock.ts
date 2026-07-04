@@ -33,7 +33,7 @@ ${ctx.hexagramName}卦。${ctx.guaci.split('。')[0]}。
 
 本卦下${lowerName(ctx.hexagramName)}上${upperName(ctx.hexagramName)},象征${ctx.hexagramName === '乾' ? '纯阳至刚' : ctx.hexagramName === '坤' ? '纯阴至柔' : '阴阳交应'}。从卦辞看,核心信号是"${extractKeyword(ctx.guaci)}"。
 
-爻辞中,初爻讲"起手",上爻讲"收尾",中间四爻讲"过程"。你现在问的事,在六爻中所处的位置,基本对应到"${yaoPositionHint(ctx.yaociList.length)}"的阶段。
+${ctx.movingLines?.length ? `动爻落在${ctx.movingLines.map((line) => yaoLabel(line.position)).join('、')},变卦为${ctx.changedHexagramName || '未标注'}。` : '本卦无动爻,以本卦卦辞和整体卦象为主。'}你现在问的事,基本对应到"${yaoPositionHint(ctx.movingLines?.[0]?.position ?? -1)}"的阶段。
 
 `;
 
@@ -273,7 +273,7 @@ export async function* mockNamingStream(ctx: import('./prompts').NamingContext):
 候选 ${ctx.candidates.length} 个名字,都按以下标准筛过:
 1. 读音: 声调起伏,不拗口
 2. 五行: 与日主 ${dm} 和用神 ${ug} 配合
-3. 三才五格: 天格/人格/地格/外格/总格数理都过 80 分
+3. 三才五格: 优先选择人格、地格、总格较稳的组合
 4. 寓意: 字面意思积极,不要冷僻、谐音不雅
 
 `;
@@ -331,9 +331,9 @@ ${match
 你的问题:"${ctx.question || `这个梦什么意思?`}"。
 
 ${cat === '吉'
-  ? '你的梦整体偏吉,通常反映你内心有积极期待。问事业/财运/感情,大概率是你内心想"动一动"——别浪费这个信号。'
+  ? '你的梦整体偏舒展,通常反映你内心有积极期待。问事业/财运/感情时,更像是你正在等待一个"动一动"的契机。'
   : cat === '凶'
-  ? '你的梦整体偏"忧",但"忧"在心理学上是"自我保护机制"——你的潜意识在提前演练最坏情况,反而让你能提前准备。不是预言,是预警。'
+  ? '你的梦整体偏"忧",但"忧"在心理学上常是一种自我保护机制——潜意识把压力演成画面,提醒你整理边界和节奏。它不是预言,更不是灾祸判断。'
   : '你的梦偏中性,反映你内心比较平衡。但既然你问,说明某件事在你心里没放下。'}
 
 把梦境和你的问题放在一起看,梦境在提示你"这件事你比嘴上说的更在意"。这种在意,值得你认真对待。
@@ -427,8 +427,18 @@ function extractKeyword(guaci: string): string {
   return '谨慎观察,顺势而行';
 }
 
-function yaoPositionHint(_len: number): string {
-  return '中间';
+function yaoLabel(position: number): string {
+  if (position === 0) return '初爻';
+  if (position === 5) return '上爻';
+  return `${['二', '三', '四', '五'][position - 1] || '?'}爻`;
+}
+
+function yaoPositionHint(position: number): string {
+  if (position === 0) return '起手阶段';
+  if (position === 1 || position === 2) return '事情正在成形';
+  if (position === 3 || position === 4) return '事情进入关键推进处';
+  if (position === 5) return '结果或收尾阶段';
+  return '以整体卦象为主';
 }
 
 function mockCommentary(hexagramName: string): string {

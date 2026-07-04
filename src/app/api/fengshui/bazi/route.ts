@@ -16,35 +16,47 @@ function isInputError(e: unknown): boolean {
   return /year|month|day|hour|minute|日期|出生时间/.test(message);
 }
 
+function jsonError(error: string, status = 400) {
+  return Response.json({ error }, { status });
+}
+
+function toFiniteInteger(value: unknown): number | null {
+  const number = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  return Number.isFinite(number) && Number.isInteger(number) ? number : null;
+}
+
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as {
+  let body: {
     gender?: 'male' | 'female';
-    year?: number;
-    month?: number;
-    day?: number;
-    hour?: number;
+    year?: unknown;
+    month?: unknown;
+    day?: unknown;
+    hour?: unknown;
     question?: string;
   };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return jsonError('Invalid JSON body');
+  }
 
-  if (!body.year || !body.month || !body.day || body.hour === undefined || !body.gender) {
-    return new Response(JSON.stringify({ error: '缺少必填字段 (year/month/day/hour/gender)' }), {
-      status: 400, headers: { 'content-type': 'application/json' },
-    });
+  const year = toFiniteInteger(body.year);
+  const month = toFiniteInteger(body.month);
+  const day = toFiniteInteger(body.day);
+  const hour = toFiniteInteger(body.hour);
+  const question = typeof body.question === 'string' ? body.question.trim().slice(0, 500) : undefined;
+
+  if (year === null || month === null || day === null || hour === null || !body.gender) {
+    return jsonError('缺少必填字段 (year/month/day/hour/gender)');
   }
   if (body.gender !== 'male' && body.gender !== 'female') {
-    return new Response(JSON.stringify({ error: 'gender 必须是 male 或 female' }), {
-      status: 400, headers: { 'content-type': 'application/json' },
-    });
+    return jsonError('gender 必须是 male 或 female');
   }
-  if (body.hour < 0 || body.hour > 11) {
-    return new Response(JSON.stringify({ error: 'hour 必须是 0-11 的时辰支' }), {
-      status: 400, headers: { 'content-type': 'application/json' },
-    });
+  if (hour < 0 || hour > 11) {
+    return jsonError('hour 必须是 0-11 的时辰支');
   }
-  if (body.year < 1900 || body.year > 2100) {
-    return new Response(JSON.stringify({ error: 'year 必须在 1900-2100 之间' }), {
-      status: 400, headers: { 'content-type': 'application/json' },
-    });
+  if (year < 1900 || year > 2100) {
+    return jsonError('year 必须在 1900-2100 之间');
   }
 
   const auth = await requireApiUser();
@@ -55,15 +67,13 @@ export async function POST(req: Request) {
   try {
     result = calcBaziFengshui({
       gender: body.gender,
-      year: body.year,
-      month: body.month,
-      day: body.day,
-      hour: body.hour,
+      year,
+      month,
+      day,
+      hour,
     });
   } catch (e) {
-    return new Response(JSON.stringify({ error: '八字配合风水计算失败: ' + String(e instanceof Error ? e.message : e) }), {
-      status: isInputError(e) ? 400 : 500, headers: { 'content-type': 'application/json' },
-    });
+    return jsonError('八字配合风水计算失败: ' + String(e instanceof Error ? e.message : e), isInputError(e) ? 400 : 500);
   }
 
   const entitlement = await reserveAiEntitlement({
@@ -86,14 +96,14 @@ export async function POST(req: Request) {
             mode: 'fengshui-bazi',
             input: {
               gender: body.gender!,
-              year: body.year!,
-              month: body.month!,
-              day: body.day!,
-              hour: body.hour!,
-              question: body.question,
+              year,
+              month,
+              day,
+              hour,
+              question,
             },
             result,
-            question: body.question,
+            question,
           },
           {
             onChunk: (chunk) => {
@@ -104,10 +114,10 @@ export async function POST(req: Request) {
                 await saveReading({
                   userId: auth.user?.id || null,
                   kind: 'fengshui',
-                  question: body.question || `八字配合风水 · ${body.gender === 'male' ? '男' : '女'} · ${body.year}-${body.month}-${body.day}`,
+                  question: question || `八字配合风水 · ${body.gender === 'male' ? '男' : '女'} · ${year}-${month}-${day}`,
                   payload: {
                     mode: 'bazi',
-                    input: body,
+                    input: { gender: body.gender, year, month, day, hour, question },
                     result,
                   },
                   interpretation: text,
