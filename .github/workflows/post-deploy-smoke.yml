@@ -1,0 +1,28 @@
+name: post-deploy-smoke
+
+# Anonymous prod smoke after every push to main.
+# Verifies the gates that don't require an auth session — see scripts/prod-smoke.sh.
+# For full correctness (bazi pillars, late-Zi, credit decrement) we still need
+# a test user fixture, see HANDOVER-CODEX-2026-07-04-BAZI-CREDITS-DEPLOY.md.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: prod-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: prod smoke (anon)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run anonymous prod smoke against mingli.dev
+        env:
+          SMOKE_BASE_URL: https://mingli.dev
+        run: bash scripts/prod-smoke.sh
