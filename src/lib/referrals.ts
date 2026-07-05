@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 
 import { db, ensureSchema } from '@/db';
 import { dailyCheckins, referrals, users } from '@/db/schema';
@@ -41,8 +41,17 @@ export async function ensureReferralCode(userId: string): Promise<string> {
   for (let i = 0; i < 8; i += 1) {
     const referralCode = newReferralCode();
     try {
-      await db.update(users).set({ referralCode }).where(eq(users.id, userId));
-      return referralCode;
+      const [updated] = await db.update(users)
+        .set({ referralCode })
+        .where(and(eq(users.id, userId), isNull(users.referralCode)))
+        .returning({ referralCode: users.referralCode });
+      if (updated?.referralCode) return updated.referralCode;
+
+      const [current] = await db.select({ referralCode: users.referralCode })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+      if (current?.referralCode) return current.referralCode;
     } catch {
       // Retry on rare unique collisions.
     }
@@ -96,16 +105,19 @@ export async function grantSubscriptionReferralReward(input: {
   metadata?: Record<string, unknown> | null;
 }): Promise<boolean> {
   await ensureSchema();
-  const [referral] = await db.select().from(referrals)
-    .where(eq(referrals.refereeUserId, input.refereeUserId))
-    .limit(1);
-
-  if (!referral || referral.subscriptionRewardedAt) return false;
-
   const now = new Date();
-  await db.update(referrals).set({
-    subscriptionRewardedAt: now,
-  }).where(eq(referrals.id, referral.id));
+  const [referral] = await db.update(referrals)
+    .set({ subscriptionRewardedAt: now })
+    .where(and(
+      eq(referrals.refereeUserId, input.refereeUserId),
+      isNull(referrals.subscriptionRewardedAt),
+    ))
+    .returning({
+      referrerUserId: referrals.referrerUserId,
+      referralCode: referrals.referralCode,
+    });
+
+  if (!referral) return false;
 
   await grantCredits({
     userId: referral.referrerUserId,
@@ -164,4 +176,3 @@ export async function claimDailyCheckin(userId: string): Promise<{
 
   return { ok: true, checkedToday: true, checkinDate, creditsGranted: DAILY_CHECKIN_CREDITS };
 }
-

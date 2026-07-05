@@ -27,6 +27,7 @@ async function main() {
   const { claimDailyCheckin, ensureReferralCode, grantSubscriptionReferralReward } = await import('../src/lib/referrals');
 
   await ensureSchema();
+  const future = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
   const referrerEmail = `referrer-${randomUUID()}@example.test`;
   const referrerLogin = await loginWithSocialProfile({
@@ -40,6 +41,22 @@ async function main() {
   const referrerId = referrerLogin.userId;
   const referrerCode = await ensureReferralCode(referrerId);
   assert(referrerCode.length > 0, 'referrer should have referral code');
+
+  const codeRaceUserId = `code-race-${randomUUID()}`;
+  await db.insert(users).values({
+    id: codeRaceUserId,
+    email: `${codeRaceUserId}@example.test`,
+    creditsRemaining: 3,
+    creditsExpiresAt: future,
+  });
+  const codeRaceResults = await Promise.all([
+    ensureReferralCode(codeRaceUserId),
+    ensureReferralCode(codeRaceUserId),
+    ensureReferralCode(codeRaceUserId),
+  ]);
+  assertEqual('concurrent referral code generation returns one code', new Set(codeRaceResults).size, 1);
+  const [codeRaceUser] = await db.select({ referralCode: users.referralCode }).from(users).where(eq(users.id, codeRaceUserId)).limit(1);
+  assertEqual('stored referral code matches concurrent callers', codeRaceUser.referralCode, codeRaceResults[0]);
 
   let referrerStatus = await getCreditStatus(referrerId);
   assertEqual('new registered referrer credits', referrerStatus.creditsRemaining, 3);
@@ -86,7 +103,22 @@ async function main() {
   const checkinRows = await db.select().from(dailyCheckins).where(eq(dailyCheckins.userId, refereeId));
   assertEqual('only one daily checkin row per day', checkinRows.length, 1);
 
-  const future = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const checkinRaceUserId = `checkin-race-${randomUUID()}`;
+  await db.insert(users).values({
+    id: checkinRaceUserId,
+    email: `${checkinRaceUserId}@example.test`,
+    creditsRemaining: 3,
+    creditsExpiresAt: future,
+  });
+  const checkinRace = await Promise.all([
+    claimDailyCheckin(checkinRaceUserId),
+    claimDailyCheckin(checkinRaceUserId),
+    claimDailyCheckin(checkinRaceUserId),
+  ]);
+  assertEqual('concurrent checkin grants once', checkinRace.reduce((sum, item) => sum + item.creditsGranted, 0), 1);
+  const checkinRaceRows = await db.select().from(dailyCheckins).where(eq(dailyCheckins.userId, checkinRaceUserId));
+  assertEqual('concurrent checkin creates one row', checkinRaceRows.length, 1);
+
   const subscription = await upsertSubscriptionFromWaffo({
     userId: refereeId,
     waffoSubscriptionId: `sub-${randomUUID()}`,
@@ -111,6 +143,41 @@ async function main() {
   assert(!rewardedAgain, 'duplicate subscription referral reward should be blocked');
   referrerStatus = await getCreditStatus(referrerId);
   assertEqual('referrer gets one 20-credit subscription bonus', referrerStatus.creditsRemaining, 33);
+
+  const concurrentRefereeLogin = await loginWithSocialProfile({
+    provider: 'google',
+    providerUserId: `google-concurrent-referee-${randomUUID()}`,
+    email: `concurrent-referee-${randomUUID()}@example.test`,
+    emailVerified: true,
+    nickname: 'Concurrent referee',
+  }, referrerCode);
+  assert(concurrentRefereeLogin.ok && concurrentRefereeLogin.userId, 'concurrent reward referee signup should succeed');
+  const concurrentRefereeId = concurrentRefereeLogin.userId;
+  const concurrentSubscription = await upsertSubscriptionFromWaffo({
+    userId: concurrentRefereeId,
+    waffoSubscriptionId: `sub-concurrent-${randomUUID()}`,
+    waffoCustomerId: 'concurrent-buyer@example.test',
+    status: 'active',
+    currentPeriodStart: new Date(),
+    currentPeriodEnd: future,
+    amountCents: 499,
+    currency: 'USD',
+  });
+  const concurrentRewards = await Promise.all([
+    grantSubscriptionReferralReward({
+      refereeUserId: concurrentRefereeId,
+      subscriptionId: concurrentSubscription.subscriptionId,
+      metadata: { source: 'verify-account-concurrent-a' },
+    }),
+    grantSubscriptionReferralReward({
+      refereeUserId: concurrentRefereeId,
+      subscriptionId: concurrentSubscription.subscriptionId,
+      metadata: { source: 'verify-account-concurrent-b' },
+    }),
+  ]);
+  assertEqual('concurrent subscription referral reward grants once', concurrentRewards.filter(Boolean).length, 1);
+  referrerStatus = await getCreditStatus(referrerId);
+  assertEqual('referrer gets one concurrent 20-credit subscription bonus', referrerStatus.creditsRemaining, 63);
 
   const beforeUnlimited = await getCreditStatus(refereeId);
   const unlimited = await reserveAiEntitlement({
@@ -152,11 +219,14 @@ async function main() {
     ok: true,
     checks: {
       signupCredits: true,
+      concurrentReferralCodeGeneration: true,
       referralSignupBonus: {
         referrerCreditsAfterSignupReward: 13,
       },
       dailyCheckinSingleGrant: true,
+      concurrentDailyCheckinSingleGrant: true,
       referralSubscriptionBonusOnce: true,
+      concurrentReferralSubscriptionBonusOnce: true,
       activeSubscriptionUnlimited: true,
       exhaustedUserBlockedWithPricing: true,
       eventsLogged: true,

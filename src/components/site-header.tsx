@@ -182,7 +182,19 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
       }
     }
     loadStatus();
-    return () => { alive = false; };
+    function refreshOnFocus() {
+      if (document.visibilityState === "visible") loadStatus();
+    }
+
+    window.addEventListener("focus", loadStatus);
+    window.addEventListener("mingli:credits-updated", loadStatus);
+    document.addEventListener("visibilitychange", refreshOnFocus);
+    return () => {
+      alive = false;
+      window.removeEventListener("focus", loadStatus);
+      window.removeEventListener("mingli:credits-updated", loadStatus);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
+    };
   }, [pathname]);
 
   useEffect(() => {
