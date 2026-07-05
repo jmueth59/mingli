@@ -3,7 +3,7 @@
 // 字库: 100 男 + 100 女 + 50 中性 ≈ 250 字 (去重后约 202), 基础覆盖
 // TODO(Codex): 从康熙字典/起名网/词林正韵扩展到 1000+ 字 + 加 5 行笔画精确版
 
-import { calcBazi } from '../bazi/bazi';
+import { calcBazi, type BaziCalcOptions, type BaziTimeAdjustment } from '../bazi/bazi';
 import { HOURS_LIST } from '../bazi/bazi';
 export { HOURS_LIST };
 
@@ -430,6 +430,13 @@ export interface NameCandidate {
   wuge: ReturnType<typeof wuge>;
   useCase: string;
   score: number;
+  inputSolar?: { year: number; month: number; day: number; hour: number; minute: number };
+  solar?: { year: number; month: number; day: number; hour: number; minute: number };
+  timeAdjustment?: BaziTimeAdjustment;
+}
+
+export interface NamingTimeOptions extends BaziCalcOptions {
+  minute?: number;
 }
 
 function buildCandidates(surname: string, bazi: ReturnType<typeof calcBazi>, gender: Gender): NameCandidate[] {
@@ -480,9 +487,11 @@ export function suggestNames(
   surname: string,
   year: number, month: number, day: number, hour: number,
   gender: Gender = 'male',
-  count = 3
+  count = 3,
+  options?: NamingTimeOptions
 ): NameCandidate[] {
-  const bazi = calcBazi(year, month, day, hour, 0, gender, 'clock');
+  const minute = options?.minute ?? 0;
+  const bazi = calcBazi(year, month, day, hour, minute, gender, 'clock', options);
   const candidates = dedupe(buildCandidates(surname, bazi, gender));
   const sliced = candidates.slice(0, count);
   // 把 bazi.dayMaster / useGod / dayMasterElement 附加到每个 candidate
@@ -492,6 +501,9 @@ export function suggestNames(
     (c as any).dayMaster = bazi.dayMaster;
     (c as any).dayMasterElement = bazi.dayMasterElement;
     (c as any).useGod = bazi.useGod;
+    c.inputSolar = bazi.inputSolar;
+    c.solar = bazi.solar;
+    c.timeAdjustment = bazi.timeAdjustment;
   }
   return sliced;
 }

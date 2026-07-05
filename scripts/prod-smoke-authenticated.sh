@@ -10,6 +10,7 @@
 #   - /api/bazi/cast returns known baseline pillars
 #   - late-Zi bazi uses next day pillar
 #   - true solar time adjusts a boundary hour and requires longitude
+#   - /api/naming/suggest uses the same true solar time correction
 #   - invalid Gregorian date is rejected as 400
 #   - /api/ziwei/cast early-Zi and late-Zi produce different star placement
 #
@@ -168,11 +169,25 @@ assert "Bazi true-solar longitude correction" "$(json_get "$bazi_true_solar" "ba
 assert "Bazi true-solar missing longitude returns 400" \
   "$(post_status "$BASE/api/bazi/cast" '{"year":2024,"month":1,"day":1,"hour":1,"minute":10,"gender":"male","trueSolarTime":true}')" "400"
 
-# --- 6. Invalid Gregorian date is 400, not 500 ---
+# --- 6. Naming true solar time matches Bazi correction ---
+naming_true_solar="$(post_body "$BASE/api/naming/suggest" '{"surname":"赵","year":2024,"month":1,"day":1,"hour":1,"minute":10,"gender":"male","trueSolarTime":true,"longitude":104.07,"question":"smoke naming true solar"}')" || {
+  echo "POST /api/naming/suggest true-solar failed" >&2
+  exit 1
+}
+assert "Naming true-solar adjusted hour" "$(json_get "$naming_true_solar" "solar.hour")" "0"
+assert "Naming true-solar adjusted minute" "$(json_get "$naming_true_solar" "solar.minute")" "3"
+assert "Naming true-solar dayMaster matches Bazi" "$(json_get "$naming_true_solar" "dayMaster")" "甲"
+assert "Naming true-solar useGod matches Bazi" "$(json_get "$naming_true_solar" "useGod")" "金 (克)"
+assert "Naming true-solar longitude correction" "$(json_get "$naming_true_solar" "timeAdjustment.longitudeCorrectionMinutes")" "-63.72"
+
+assert "Naming true-solar missing longitude returns 400" \
+  "$(post_status "$BASE/api/naming/suggest" '{"surname":"赵","year":2024,"month":1,"day":1,"hour":1,"minute":10,"gender":"male","trueSolarTime":true}')" "400"
+
+# --- 7. Invalid Gregorian date is 400, not 500 ---
 assert "Bazi invalid Gregorian date returns 400" \
   "$(post_status "$BASE/api/bazi/cast" '{"year":2023,"month":2,"day":29,"hour":12,"minute":0,"gender":"male"}')" "400"
 
-# --- 7. Ziwei early-Zi and late-Zi differ ---
+# --- 8. Ziwei early-Zi and late-Zi differ ---
 ziwei_early="$(post_body "$BASE/api/ziwei/cast" '{"year":2024,"month":1,"day":1,"hour":0,"gender":"male"}')" || {
   echo "POST /api/ziwei/cast early-Zi failed" >&2
   exit 1
@@ -191,7 +206,7 @@ else
   RESULTS+=("✗ Ziwei early-Zi and late-Zi signatures are identical ($early_signature)")
 fi
 
-# --- 8. Optional AI stream smoke ---
+# --- 9. Optional AI stream smoke ---
 if [[ "${RUN_AI_SMOKE:-0}" == "1" ]]; then
   ai_status="$(post_status "$BASE/api/ziwei-skill/analyze" '{"mode":"bazi","birth":{"year":1979,"month":5,"day":4,"hour":6,"minute":0,"gender":"male"},"question":"smoke test"}')"
   if [[ "$ai_status" == "200" || "$ai_status" == "402" || "$ai_status" == "503" ]]; then

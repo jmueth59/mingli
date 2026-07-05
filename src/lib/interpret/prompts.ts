@@ -61,7 +61,27 @@ export interface NamingContext {
   mode: 'naming';
   question: string;
   surname: string;
-  birthInfo: { year: number; month: number; day: number; hour: number };
+  birthInfo: {
+    year: number;
+    month: number;
+    day: number;
+    hour: number;
+    minute?: number;
+    trueSolarTime?: boolean;
+    longitude?: number | null;
+    standardMeridian?: number;
+  };
+  inputSolar?: { year: number; month: number; day: number; hour: number; minute: number };
+  solar?: { year: number; month: number; day: number; hour: number; minute: number };
+  timeAdjustment?: {
+    enabled: boolean;
+    longitude?: number;
+    standardMeridian: number;
+    equationOfTimeMinutes: number;
+    longitudeCorrectionMinutes: number;
+    totalCorrectionMinutes: number;
+    dayOffset: number;
+  };
   dayMaster: string;
   useGod: string;
   candidates: { name: string; wuge: any; pinyin: string; meaning: string }[];
@@ -275,11 +295,20 @@ function buildNamingPrompt(ctx: NamingContext) {
     const wugeText = `天格${w.tianGe}(${w.tianEl})，人格${w.renGe}(${w.renEl})，地格${w.diGe}(${w.diEl})，外格${w.waiGe}，总格${w.zongGe}，三才${w.sancai}`;
     return `${i + 1}. ${ctx.surname}${c.name} (${c.pinyin}) — ${wugeText} — 寓意: ${c.meaning}`;
   }).join('\n');
+  const minute = ctx.birthInfo.minute ?? 0;
+  const timeAdjustmentText = ctx.timeAdjustment?.enabled
+    ? `\n【真太阳时校正】
+原始输入: ${ctx.inputSolar?.year ?? ctx.birthInfo.year} 年 ${ctx.inputSolar?.month ?? ctx.birthInfo.month} 月 ${ctx.inputSolar?.day ?? ctx.birthInfo.day} 日 ${ctx.inputSolar?.hour ?? ctx.birthInfo.hour}:${String(ctx.inputSolar?.minute ?? minute).padStart(2, '0')}
+起名采用: ${ctx.solar?.year ?? ctx.birthInfo.year} 年 ${ctx.solar?.month ?? ctx.birthInfo.month} 月 ${ctx.solar?.day ?? ctx.birthInfo.day} 日 ${ctx.solar?.hour ?? ctx.birthInfo.hour}:${String(ctx.solar?.minute ?? minute).padStart(2, '0')}
+出生经度: ${ctx.timeAdjustment.longitude}° · 标准经线: ${ctx.timeAdjustment.standardMeridian}°
+经度校正: ${ctx.timeAdjustment.longitudeCorrectionMinutes} 分钟 · 均时差: ${ctx.timeAdjustment.equationOfTimeMinutes} 分钟 · 总校正: ${ctx.timeAdjustment.totalCorrectionMinutes} 分钟${ctx.timeAdjustment.dayOffset ? ` · 跨日 ${ctx.timeAdjustment.dayOffset > 0 ? '+' : ''}${ctx.timeAdjustment.dayOffset}` : ''}`
+    : '\n【时间校正】未启用真太阳时, 按用户输入的标准时间起名。';
   const user = `【起名需求】
 ${ctx.question}
 
 【姓氏】${ctx.surname}
-【出生】${ctx.birthInfo.year} 年 ${ctx.birthInfo.month} 月 ${ctx.birthInfo.day} 日 ${ctx.birthInfo.hour} 时
+【出生】${ctx.birthInfo.year} 年 ${ctx.birthInfo.month} 月 ${ctx.birthInfo.day} 日 ${ctx.birthInfo.hour}:${String(minute).padStart(2, '0')}
+${timeAdjustmentText}
 【日主】${ctx.dayMaster} · 【用神】${ctx.useGod}
 
 【候选名字】

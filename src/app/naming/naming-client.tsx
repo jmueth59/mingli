@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
-import { HOURS_LIST } from "@/lib/bazi/bazi";
 import { useLang, t } from "@/lib/i18n";
 
 interface Wuge {
@@ -22,21 +21,53 @@ interface Candidate {
   score: number;
 }
 
-function hourLabel(name: string, lang: ReturnType<typeof useLang>) {
-  if (lang !== "en") return name;
-  return name
-    .replace("子时", "Zi hour")
-    .replace("丑时", "Chou hour")
-    .replace("寅时", "Yin hour")
-    .replace("卯时", "Mao hour")
-    .replace("辰时", "Chen hour")
-    .replace("巳时", "Si hour")
-    .replace("午时", "Wu hour")
-    .replace("未时", "Wei hour")
-    .replace("申时", "Shen hour")
-    .replace("酉时", "You hour")
-    .replace("戌时", "Xu hour")
-    .replace("亥时", "Hai hour");
+interface NamingBirthInfo {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  trueSolarTime?: boolean;
+  longitude?: number | null;
+  standardMeridian?: number;
+}
+
+interface NamingSolarTime {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+}
+
+interface NamingTimeAdjustment {
+  enabled: boolean;
+  longitude?: number;
+  standardMeridian: number;
+  equationOfTimeMinutes: number;
+  longitudeCorrectionMinutes: number;
+  totalCorrectionMinutes: number;
+  dayOffset: number;
+}
+
+const CITY_PRESETS = [
+  { label: "北京 Beijing", longitude: 116.4 },
+  { label: "上海 Shanghai", longitude: 121.47 },
+  { label: "广州 Guangzhou", longitude: 113.26 },
+  { label: "深圳 Shenzhen", longitude: 114.06 },
+  { label: "成都 Chengdu", longitude: 104.07 },
+  { label: "重庆 Chongqing", longitude: 106.55 },
+  { label: "西安 Xi'an", longitude: 108.94 },
+  { label: "杭州 Hangzhou", longitude: 120.16 },
+  { label: "南京 Nanjing", longitude: 118.8 },
+  { label: "武汉 Wuhan", longitude: 114.31 },
+  { label: "香港 Hong Kong", longitude: 114.17 },
+  { label: "台北 Taipei", longitude: 121.56 },
+  { label: "新加坡 Singapore", longitude: 103.85 },
+];
+
+function formatTime(hour: number, minute: number) {
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 
 function formatUseCaseLabel(useCase: string, lang: ReturnType<typeof useLang>) {
@@ -51,7 +82,11 @@ export function NamingClient() {
   const [yearStr, setYearStr] = useState("2024");
   const [monthStr, setMonthStr] = useState("6");
   const [dayStr, setDayStr] = useState("1");
-  const [hourIdx, setHourIdx] = useState(6);
+  const [hourStr, setHourStr] = useState("12");
+  const [minuteStr, setMinuteStr] = useState("0");
+  const [trueSolarTime, setTrueSolarTime] = useState(false);
+  const [longitudeStr, setLongitudeStr] = useState("116.4");
+  const [cityPreset, setCityPreset] = useState("116.4");
   const [gender, setGender] = useState<'male' | 'female'>('male');
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
@@ -61,6 +96,10 @@ export function NamingClient() {
     useGod: string;
     dayMasterElement: string;
     readingId: string;
+    birthInfo: NamingBirthInfo;
+    inputSolar?: NamingSolarTime;
+    solar?: NamingSolarTime;
+    timeAdjustment?: NamingTimeAdjustment;
   } | null>(null);
   const [interpretation, setInterpretation] = useState('');
   const [interpretLoading, setInterpretLoading] = useState(false);
@@ -73,38 +112,54 @@ export function NamingClient() {
       return;
     }
     // 解析 + 校验 (允许空,提交时校验)
-    if (yearStr === "" || monthStr === "" || dayStr === "") {
-      setError(lang === "en" ? "Please fill in year/month/day" : "请输入完整年/月/日");
+    if (yearStr === "" || monthStr === "" || dayStr === "" || hourStr === "" || minuteStr === "") {
+      setError(lang === "en" ? "Please fill in full birth date and time" : "请输入完整出生年月日时分");
       return;
     }
-    const year = parseInt(yearStr, 10);
-    const month = parseInt(monthStr, 10);
-    const day = parseInt(dayStr, 10);
-    if (Number.isNaN(year) || year < 1900 || year > 2100) {
+    const year = Number(yearStr);
+    const month = Number(monthStr);
+    const day = Number(dayStr);
+    const hour = Number(hourStr);
+    const minute = Number(minuteStr);
+    const longitude = Number(longitudeStr);
+    if (!Number.isInteger(year) || year < 1900 || year > 2100) {
       setError(lang === "en" ? "Year should be 1900-2100" : "年份须在 1900-2100 之间");
       return;
     }
-    if (Number.isNaN(month) || month < 1 || month > 12) {
+    if (!Number.isInteger(month) || month < 1 || month > 12) {
       setError(lang === "en" ? "Month should be 1-12" : "月份须在 1-12 之间");
       return;
     }
-    if (Number.isNaN(day) || day < 1 || day > 31) {
+    if (!Number.isInteger(day) || day < 1 || day > 31) {
       setError(lang === "en" ? "Day should be 1-31" : "日期须在 1-31 之间");
+      return;
+    }
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+      setError(lang === "en" ? "Hour should be 0-23" : "小时须在 0-23 之间");
+      return;
+    }
+    if (!Number.isInteger(minute) || minute < 0 || minute > 59) {
+      setError(lang === "en" ? "Minute should be 0-59" : "分钟须在 0-59 之间");
+      return;
+    }
+    if (trueSolarTime && (longitudeStr === "" || Number.isNaN(longitude) || longitude < -180 || longitude > 180)) {
+      setError(lang === "en" ? "Longitude should be -180 to 180" : "经度须在 -180 到 180 之间");
       return;
     }
     setLoading(true);
     setResult(null);
     setInterpretation('');
-    const h = HOURS_LIST[hourIdx].hour;
     try {
       const r = await fetch('/api/naming/suggest', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           surname: surname.trim(),
-          year, month, day, hour: h,
+          year, month, day, hour, minute,
           gender,
           question: question.trim(),
+          trueSolarTime,
+          longitude: trueSolarTime ? longitude : undefined,
         }),
       });
       const data = await r.json();
@@ -115,6 +170,10 @@ export function NamingClient() {
         useGod: data.useGod,
         dayMasterElement: data.dayMasterElement,
         readingId: data.readingId,
+        birthInfo: data.birthInfo,
+        inputSolar: data.inputSolar,
+        solar: data.solar,
+        timeAdjustment: data.timeAdjustment,
       });
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e));
@@ -127,9 +186,6 @@ export function NamingClient() {
     if (!result) return;
     // 解析 (suggest 已校验过,但 interpret 单独被调用时仍需检查)
     if (yearStr === "" || monthStr === "" || dayStr === "") return;
-    const year = parseInt(yearStr, 10);
-    const month = parseInt(monthStr, 10);
-    const day = parseInt(dayStr, 10);
     setInterpretLoading(true);
     setError(null);
     try {
@@ -139,7 +195,10 @@ export function NamingClient() {
         body: JSON.stringify({
           question: question.trim() || (lang === "en" ? "Please review these 3 candidate names" : '请点评这 3 个候选名字'),
           surname: surname.trim(),
-          birthInfo: { year, month, day, hour: HOURS_LIST[hourIdx].hour },
+          birthInfo: result.birthInfo,
+          inputSolar: result.inputSolar,
+          solar: result.solar,
+          timeAdjustment: result.timeAdjustment,
           dayMaster: result.dayMaster,
           useGod: result.useGod,
           candidates: result.candidates,
@@ -234,14 +293,85 @@ export function NamingClient() {
               </select>
             </div>
           </div>
-          <div>
-            <Label className="text-xs mb-1 block">{t(lang, "form.hour")}</Label>
-            <select value={hourIdx} onChange={(e) => setHourIdx(parseInt(e.target.value))}
-              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm w-full">
-              {HOURS_LIST.map((h, i) => (
-                <option key={i} value={i}>{hourLabel(h.name, lang)}</option>
-              ))}
-            </select>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="naming-hour" className="text-xs mb-1 block">
+                {lang === "en" ? "Birth hour (0-23)" : "出生小时 (0-23)"}
+              </Label>
+              <Input
+                id="naming-hour"
+                type="number"
+                value={hourStr}
+                min={0}
+                max={23}
+                onChange={(e) => setHourStr(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="naming-minute" className="text-xs mb-1 block">
+                {lang === "en" ? "Minute" : "分钟"}
+              </Label>
+              <Input
+                id="naming-minute"
+                type="number"
+                value={minuteStr}
+                min={0}
+                max={59}
+                onChange={(e) => setMinuteStr(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="rounded-md border border-border/50 bg-muted/20 p-3 space-y-3">
+            <label htmlFor="naming-true-solar-time" className="flex items-center gap-2 text-sm">
+              <input
+                id="naming-true-solar-time"
+                type="checkbox"
+                checked={trueSolarTime}
+                onChange={(e) => setTrueSolarTime(e.target.checked)}
+                className="h-4 w-4 accent-brand"
+              />
+              <span>{lang === "en" ? "Use true solar time for naming" : "起名采用真太阳时校正"}</span>
+            </label>
+            {trueSolarTime && (
+              <div className="grid gap-3 md:grid-cols-2">
+                <div>
+                  <Label htmlFor="naming-birth-city" className="text-xs mb-1 block">
+                    {lang === "en" ? "Birth city preset" : "出生城市预设"}
+                  </Label>
+                  <select
+                    id="naming-birth-city"
+                    value={cityPreset}
+                    onChange={(e) => {
+                      setCityPreset(e.target.value);
+                      if (e.target.value !== "custom") setLongitudeStr(e.target.value);
+                    }}
+                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
+                  >
+                    {CITY_PRESETS.map((city) => (
+                      <option key={city.label} value={String(city.longitude)}>{city.label}</option>
+                    ))}
+                    <option value="custom">{lang === "en" ? "Custom longitude" : "手动填写经度"}</option>
+                  </select>
+                </div>
+                <div>
+                  <Label htmlFor="naming-longitude" className="text-xs mb-1 block">
+                    {t(lang, "form.longitude")}
+                  </Label>
+                  <Input
+                    id="naming-longitude"
+                    type="number"
+                    value={longitudeStr}
+                    min={-180}
+                    max={180}
+                    step="0.01"
+                    onChange={(e) => {
+                      setLongitudeStr(e.target.value);
+                      setCityPreset("custom");
+                    }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
           <div>
             <Label className="text-xs mb-1 block">{t(lang, "form.question")}</Label>
@@ -260,6 +390,28 @@ export function NamingClient() {
           {/* 用神提示 */}
           <Card className="mb-4 bg-gradient-to-r from-brand/10 to-brand/5 border-brand/30">
             <CardContent className="pt-4 pb-4">
+              {result.timeAdjustment?.enabled && result.inputSolar && result.solar && (
+                <div className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
+                  <div>
+                    {lang === "en" ? "True solar time" : "真太阳时"}:
+                    {" "}
+                    {result.inputSolar.year}-{result.inputSolar.month}-{result.inputSolar.day}
+                    {" "}
+                    {formatTime(result.inputSolar.hour, result.inputSolar.minute)}
+                    {" → "}
+                    {result.solar.year}-{result.solar.month}-{result.solar.day}
+                    {" "}
+                    {formatTime(result.solar.hour, result.solar.minute)}
+                  </div>
+                  <div className="mt-1 text-amber-100/70">
+                    {lang === "en" ? "Longitude correction" : "经度校正"} {result.timeAdjustment.longitudeCorrectionMinutes} min ·
+                    {" "}
+                    {lang === "en" ? "Equation of time" : "均时差"} {result.timeAdjustment.equationOfTimeMinutes} min ·
+                    {" "}
+                    {lang === "en" ? "Total" : "总校正"} {result.timeAdjustment.totalCorrectionMinutes} min
+                  </div>
+                </div>
+              )}
               <div className="flex items-center justify-between text-sm">
                 <span className="text-muted-foreground">{t(lang, "page.naming.dayMaster")}</span>
                 <span className="font-semibold" style={{ color: ELEMENT_COLOR[result.dayMasterElement] }}>{result.dayMaster} · {result.dayMasterElement}</span>

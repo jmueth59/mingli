@@ -12,7 +12,20 @@ import { requireApiUser } from '@/lib/server/security';
 
 function isInputError(e: unknown): boolean {
   const message = e instanceof Error ? e.message : String(e);
-  return /year|month|day|hour|minute|日期|出生时间/.test(message);
+  return /year|month|day|hour|minute|longitude|日期|出生时间|经度|真太阳时/.test(message);
+}
+
+function toFiniteNumber(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+  }
+  return null;
+}
+
+function toBoolean(value: unknown): boolean {
+  return value === true || value === 'true' || value === '1';
 }
 
 export async function POST(req: NextRequest) {
@@ -32,14 +45,22 @@ export async function POST(req: NextRequest) {
       month?: number | string;
       day?: number | string;
       hour?: number | string;
+      minute?: number | string;
+      trueSolarTime?: boolean | string;
+      longitude?: number | string;
+      standardMeridian?: number | string;
       question?: string;
       gender?: string;
     };
     const surname = String(body.surname ?? '').trim();
-    const year = Number(body.year);
-    const month = Number(body.month);
-    const day = Number(body.day);
-    const hour = Number(body.hour);
+    const year = toFiniteNumber(body.year);
+    const month = toFiniteNumber(body.month);
+    const day = toFiniteNumber(body.day);
+    const hour = toFiniteNumber(body.hour);
+    const minute = toFiniteNumber(body.minute ?? 0);
+    const trueSolarTime = toBoolean(body.trueSolarTime);
+    const longitude = toFiniteNumber(body.longitude);
+    const standardMeridian = toFiniteNumber(body.standardMeridian ?? 120);
     const question = String(body.question ?? '');
     if (body.gender !== undefined && body.gender !== 'male' && body.gender !== 'female') {
       return Response.json({ error: '性别参数不正确' }, { status: 400 });
@@ -49,8 +70,29 @@ export async function POST(req: NextRequest) {
     if (!surname || surname.length > 4) {
       return Response.json({ error: '姓氏不能为空或超过 4 字' }, { status: 400 });
     }
-    if (![year, month, day, hour].every(Number.isFinite)) {
+    if (year === null || month === null || day === null || hour === null || minute === null) {
       return Response.json({ error: '请填写完整出生时间' }, { status: 400 });
+    }
+    if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day) || !Number.isInteger(hour) || !Number.isInteger(minute)) {
+      return Response.json({ error: '出生时间必须是整数年月日时分' }, { status: 400 });
+    }
+    if (hour < 0 || hour > 23) {
+      return Response.json({ error: 'hour 必须是 0-23 的小时' }, { status: 400 });
+    }
+    if (minute < 0 || minute > 59) {
+      return Response.json({ error: 'minute 必须是 0-59' }, { status: 400 });
+    }
+    if (year < 1900 || year > 2100) {
+      return Response.json({ error: 'year 必须在 1900-2100 之间' }, { status: 400 });
+    }
+    if (trueSolarTime && longitude === null) {
+      return Response.json({ error: '启用真太阳时需要填写出生地经度' }, { status: 400 });
+    }
+    if (longitude !== null && (longitude < -180 || longitude > 180)) {
+      return Response.json({ error: 'longitude 必须在 -180 到 180 之间' }, { status: 400 });
+    }
+    if (standardMeridian === null || standardMeridian < -180 || standardMeridian > 180) {
+      return Response.json({ error: 'standardMeridian 必须在 -180 到 180 之间' }, { status: 400 });
     }
 
     const auth = await requireApiUser();
@@ -60,8 +102,15 @@ export async function POST(req: NextRequest) {
       surname,
       year, month, day, hour,
       gender,
-      3
+      3,
+      {
+        minute,
+        trueSolarTime,
+        longitude: longitude ?? undefined,
+        standardMeridian,
+      }
     );
+    const first = candidates[0];
 
     const result = {
       surname,
@@ -74,6 +123,16 @@ export async function POST(req: NextRequest) {
         useCase: c.useCase,
         score: c.score,
       })),
+      birthInfo: {
+        year, month, day, hour, minute,
+        trueSolarTime,
+        longitude: longitude ?? null,
+        standardMeridian,
+      },
+      inputSolar: first?.inputSolar,
+      solar: first?.solar,
+      timeAdjustment: first?.timeAdjustment,
+      timeMode: trueSolarTime ? 'trueSolar' : 'clock',
       question: question.trim(),
       castAt: new Date().toISOString(),
     };
@@ -84,10 +143,7 @@ export async function POST(req: NextRequest) {
       userId: auth.user?.id || null,
       kind: 'naming',
       question: question.trim() || `为新生儿起名 - 姓 ${surname}`,
-      payload: {
-        ...result,
-        birthInfo: { year, month, day, hour },
-      } as unknown as Record<string, unknown>,
+      payload: result as unknown as Record<string, unknown>,
       ip,
       userAgent: req.headers.get('user-agent'),
     });

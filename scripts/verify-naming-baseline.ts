@@ -43,6 +43,23 @@ assert(
 );
 femaleNames.forEach((candidate, index) => assertCandidateShape(candidate, `female candidate ${index + 1}`));
 
+const trueSolarBazi = calcBazi(2024, 1, 1, 1, 10, 'male', 'clock', {
+  trueSolarTime: true,
+  longitude: 104.07,
+});
+const trueSolarNames = suggestNames('赵', 2024, 1, 1, 1, 'male', 3, {
+  minute: 10,
+  trueSolarTime: true,
+  longitude: 104.07,
+});
+assertEqual('true solar candidate count', trueSolarNames.length, 3);
+assertEqual('true solar naming dayMaster', (trueSolarNames[0] as any).dayMaster, trueSolarBazi.dayMaster);
+assertEqual('true solar naming useGod', (trueSolarNames[0] as any).useGod, trueSolarBazi.useGod);
+assertEqual('true solar naming effective hour', trueSolarNames[0].solar?.hour, 0);
+assertEqual('true solar naming effective minute', trueSolarNames[0].solar?.minute, 3);
+assertEqual('true solar naming longitude correction', trueSolarNames[0].timeAdjustment?.longitudeCorrectionMinutes, -63.72);
+trueSolarNames.forEach((candidate, index) => assertCandidateShape(candidate, `true solar candidate ${index + 1}`));
+
 let invalidDateRejected = false;
 try {
   suggestNames('陈', 2023, 2, 29, 12, 'male', 3);
@@ -55,7 +72,7 @@ const prompt = buildInterpretPrompt({
   mode: 'naming',
   question: '希望名字稳重一些',
   surname: '王',
-  birthInfo: { year: 2024, month: 1, day: 1, hour: 23 },
+  birthInfo: { year: 2024, month: 1, day: 1, hour: 23, minute: 0 },
   dayMaster: (maleNames[0] as any).dayMaster,
   useGod: (maleNames[0] as any).useGod,
   candidates: maleNames,
@@ -64,6 +81,31 @@ assert(prompt.user.includes(`王${maleNames[0].name}`), 'naming prompt should in
 assert(prompt.user.includes('三才'), 'naming prompt should include three talents');
 assert(!prompt.user.includes('[object Object]'), 'naming prompt must not serialize wuge as objects');
 assert(!prompt.user.includes('undefined'), 'naming prompt must not leak undefined');
+
+const trueSolarPrompt = buildInterpretPrompt({
+  mode: 'naming',
+  question: '希望名字稳重一些',
+  surname: '赵',
+  birthInfo: {
+    year: 2024,
+    month: 1,
+    day: 1,
+    hour: 1,
+    minute: 10,
+    trueSolarTime: true,
+    longitude: 104.07,
+    standardMeridian: 120,
+  },
+  inputSolar: trueSolarNames[0].inputSolar,
+  solar: trueSolarNames[0].solar,
+  timeAdjustment: trueSolarNames[0].timeAdjustment,
+  dayMaster: (trueSolarNames[0] as any).dayMaster,
+  useGod: (trueSolarNames[0] as any).useGod,
+  candidates: trueSolarNames,
+});
+assert(trueSolarPrompt.user.includes('真太阳时校正'), 'naming prompt should include true solar time correction');
+assert(trueSolarPrompt.user.includes('1:10'), 'naming prompt should include original birth time');
+assert(trueSolarPrompt.user.includes('0:03'), 'naming prompt should include corrected birth time');
 
 console.log(JSON.stringify({
   ok: true,
@@ -83,6 +125,13 @@ console.log(JSON.stringify({
       score: candidate.score,
       sancai: candidate.wuge.sancai,
     })),
+    trueSolarMode: {
+      input: trueSolarNames[0].inputSolar,
+      effective: trueSolarNames[0].solar,
+      dayMaster: (trueSolarNames[0] as any).dayMaster,
+      useGod: (trueSolarNames[0] as any).useGod,
+      longitudeCorrectionMinutes: trueSolarNames[0].timeAdjustment?.longitudeCorrectionMinutes,
+    },
     invalidDateRejected,
     promptReadable: true,
   },

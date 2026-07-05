@@ -38,6 +38,10 @@ function isValidCandidate(candidate: any): boolean {
   );
 }
 
+function isOptionalFiniteNumber(value: unknown): boolean {
+  return value === undefined || value === null || isFiniteNumber(value);
+}
+
 export async function POST(req: NextRequest) {
   let body: any;
   try { body = await req.json(); } catch { return jsonError('Invalid JSON', 400); }
@@ -59,6 +63,9 @@ export async function POST(req: NextRequest) {
     !isFiniteNumber(birthInfo.month) ||
     !isFiniteNumber(birthInfo.day) ||
     !isFiniteNumber(birthInfo.hour) ||
+    !isOptionalFiniteNumber(birthInfo.minute) ||
+    !isOptionalFiniteNumber(birthInfo.longitude) ||
+    !isOptionalFiniteNumber(birthInfo.standardMeridian) ||
     typeof body.dayMaster !== 'string' ||
     typeof body.useGod !== 'string'
   ) {
@@ -89,6 +96,9 @@ export async function POST(req: NextRequest) {
     question: String(body.question ?? '').trim().slice(0, 500) || '请从候选中点评并给建议',
     surname,
     birthInfo,
+    inputSolar: body.inputSolar,
+    solar: body.solar,
+    timeAdjustment: body.timeAdjustment,
     dayMaster: body.dayMaster,
     useGod: body.useGod,
     candidates,
