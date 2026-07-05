@@ -2,7 +2,8 @@
 // 用真实的 64 卦 + 倪海厦语料片段拼出来,质感接近真实解读
 // 用户点"AI 解读"先看到 mock,有 key 时无缝切换到 Claude
 
-import { TIANJI_MODULES, HEXAGRAMS } from '@/lib/nihai/tianji';
+import { TIANJI_MODULES, HEXAGRAMS as NIHAI_HEXAGRAMS } from '@/lib/nihai/tianji';
+import { HEXAGRAMS as ZHOUYI_HEXAGRAMS, TRIGRAMS } from '@/lib/zhouyi/hexagram';
 import type { InterpretContext, QianContext, DreamContext } from './prompts';
 
 /** 异步生成器:逐 token 输出 (mock 用整段推,模拟流式) */
@@ -25,7 +26,7 @@ export async function* mockInterpretStream(
   }
   // 找相关卦象注解
   if (ctx.mode !== 'hexagram') return;
-  const hexEntry = HEXAGRAMS.find((h) => h.name === ctx.hexagramName || h.name.includes(ctx.hexagramName));
+  const hexEntry = NIHAI_HEXAGRAMS.find((h) => h.name === ctx.hexagramName || h.name.includes(ctx.hexagramName));
   const hexHint = hexEntry?.niInterpretation?.slice(0, 60) || '';
 
   const overview = `【卦象直读】
@@ -410,14 +411,13 @@ export async function mockInterpretFull(ctx: InterpretContext): Promise<string> 
 // ---- helpers ----
 
 function lowerName(hexagramName: string): string {
-  // 简化:看卦名猜下卦
-  if (hexagramName === '乾' || hexagramName === '坤') return '乾';
-  return '少阳/少阴';
+  const hexagram = ZHOUYI_HEXAGRAMS.find((h) => h.name === hexagramName);
+  return hexagram ? TRIGRAMS[hexagram.lowerTrigram]?.name || '未知' : '未知';
 }
 
 function upperName(hexagramName: string): string {
-  if (hexagramName === '乾' || hexagramName === '坤') return '乾';
-  return '老阳/老阴';
+  const hexagram = ZHOUYI_HEXAGRAMS.find((h) => h.name === hexagramName);
+  return hexagram ? TRIGRAMS[hexagram.upperTrigram]?.name || '未知' : '未知';
 }
 
 function extractKeyword(guaci: string): string {

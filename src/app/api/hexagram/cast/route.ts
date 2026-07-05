@@ -44,12 +44,12 @@ export async function POST(req: Request) {
 
   try {
     const body = raw as { question?: unknown };
-    const { question } = body;
-    if (!question || typeof question !== "string" || !question.trim()) {
+    const question = typeof body.question === "string" ? body.question.trim() : "";
+    if (!question) {
       return NextResponse.json({ error: "问题不能为空" }, { status: 400 });
     }
-    if (question.length > 200) {
-      return NextResponse.json({ error: "问题不能超过 200 字" }, { status: 400 });
+    if (question.length > 500) {
+      return NextResponse.json({ error: "问题不能超过 500 字" }, { status: 400 });
     }
 
     const auth = await requireApiUser();

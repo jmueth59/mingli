@@ -1,4 +1,5 @@
 import { buildInterpretPrompt } from '../src/lib/interpret/prompts';
+import { mockInterpretFull } from '../src/lib/interpret/mock';
 import {
   castSixLines,
   changedHexagramFromLineValues,
@@ -66,21 +67,51 @@ assert(prompt.user.includes(`【变卦】${firstOldYangZhi?.name}`), 'prompt sho
 assert(!prompt.user.includes('[object Object]'), 'hexagram prompt must not serialize objects');
 assert(!prompt.user.includes('undefined'), 'hexagram prompt must not leak undefined');
 
-console.log(JSON.stringify({
-  ok: true,
-  checks: {
-    allOldYin: {
-      ben: allOldYinBen.name,
-      changed: allOldYinZhi?.name,
-      movingLines: movingLinePositions(allOldYin),
+async function main() {
+  const kunMock = await mockInterpretFull({
+    mode: 'hexagram',
+    question: '是否应该守住当前节奏?',
+    hexagramName: allOldYinBen.name,
+    guaci: '坤卦：元亨，利牝马之贞。',
+    xiang: '地势坤，君子以厚德载物。',
+    yaociList: [
+      { position: 0, text: '履霜，坚冰至。' },
+      { position: 1, text: '直方大，不习无不利。' },
+      { position: 2, text: '含章可贞。' },
+      { position: 3, text: '括囊，无咎无誉。' },
+      { position: 4, text: '黄裳，元吉。' },
+      { position: 5, text: '龙战于野，其血玄黄。' },
+    ],
+    movingLines: [],
+    changedHexagramName: null,
+    nihaiQuotes: [],
+    classicsQuotes: [],
+  });
+  assert(kunMock.includes('本卦下坤上坤'), 'mock interpretation should use exact Zhouyi trigram names');
+  assert(!kunMock.includes('本卦下乾上乾'), 'mock interpretation must not guess Kun as Qian');
+
+  console.log(JSON.stringify({
+    ok: true,
+    checks: {
+      allOldYin: {
+        ben: allOldYinBen.name,
+        changed: allOldYinZhi?.name,
+        movingLines: movingLinePositions(allOldYin),
+      },
+      firstOldYang: {
+        ben: firstOldYangBen.name,
+        changed: firstOldYangZhi?.name,
+        movingLines: movingLinePositions(firstOldYang),
+      },
+      noMoving: true,
+      deterministicCoinCasting: true,
+      mockUsesExactTrigramNames: true,
+      promptReadable: true,
     },
-    firstOldYang: {
-      ben: firstOldYangBen.name,
-      changed: firstOldYangZhi?.name,
-      movingLines: movingLinePositions(firstOldYang),
-    },
-    noMoving: true,
-    deterministicCoinCasting: true,
-    promptReadable: true,
-  },
-}, null, 2));
+  }, null, 2));
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

@@ -145,6 +145,8 @@ export async function POST(req: NextRequest) {
                   guaci: body.guaci,
                   xiang: body.xiang,
                   yaoci: body.yaoci,
+                  movingLines: body.movingLines || [],
+                  changedHexagramName: body.changedHexagramName || null,
                 },
                 interpretation: fullText,
                 interpretationMode: isAIEnabled() ? 'minimax' : 'mock',

@@ -121,35 +121,35 @@ export default function HexagramClient() {
       let buffer = '';
       let acc = '';
 
-      // 解析 SSE
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-        for (const line of lines) {
-          if (line.startsWith('event: ')) {
-            const evt = line.slice(7).trim();
-            const dataLine = lines[lines.indexOf(line) + 1];
-            if (!dataLine?.startsWith('data: ')) continue;
-            const data = JSON.parse(dataLine.slice(6));
-            if (evt === 'meta') {
-              setAI((s) => ({ ...s, mode: data.mode }));
-            } else if (evt === 'chunk') {
-              acc += data.chunk;
-              setAI((s) => ({ ...s, text: acc }));
-            } else if (evt === 'done') {
-              setAI((s) => ({
-                ...s,
-                status: 'done',
-                text: data.full,
-                sections: data.sections,
-                preview: data.preview,
-              }));
-            } else if (evt === 'error') {
-              setAI((s) => ({ ...s, status: 'error', error: data.message }));
-            }
+        const events = buffer.split('\n\n');
+        buffer = events.pop() || '';
+        for (const eventBlock of events) {
+          const eventLines = eventBlock.split('\n').map((line) => line.trimEnd());
+          const eventType = eventLines.find((line) => line.startsWith('event: '))?.slice(7).trim();
+          const dataLines = eventLines
+            .filter((line) => line.startsWith('data: '))
+            .map((line) => line.slice(6));
+          if (!eventType || dataLines.length === 0) continue;
+          const data = JSON.parse(dataLines.join('\n'));
+          if (eventType === 'meta') {
+            setAI((s) => ({ ...s, mode: data.mode }));
+          } else if (eventType === 'chunk') {
+            acc += data.chunk;
+            setAI((s) => ({ ...s, text: acc }));
+          } else if (eventType === 'done') {
+            setAI((s) => ({
+              ...s,
+              status: 'done',
+              text: data.full,
+              sections: data.sections,
+              preview: data.preview,
+            }));
+          } else if (eventType === 'error') {
+            setAI((s) => ({ ...s, status: 'error', error: data.message }));
           }
         }
       }
