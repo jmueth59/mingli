@@ -22,7 +22,12 @@ export interface BaziPillar {
 }
 
 export interface BaziResult {
+  /** 用户输入的出生时间, 未做真太阳时修正 */
+  inputSolar: { year: number; month: number; day: number; hour: number; minute: number };
+  /** 实际用于排盘的时间。未启用真太阳时时等于 inputSolar */
   solar: { year: number; month: number; day: number; hour: number; minute: number };
+  /** 真太阳时校正信息 */
+  timeAdjustment?: BaziTimeAdjustment;
   lunar: { year: number; month: number; day: number; hour: number; isLeapMonth: boolean; yearInChinese: string };
   fourPillars: {
     year: BaziPillar;
@@ -52,6 +57,26 @@ export interface BaziResult {
 
 export type BaziGender = 'male' | 'female';
 export type BaziHourMode = 'clock' | 'branchIndex';
+
+export interface BaziCalcOptions {
+  /** 是否按真太阳时修正出生时间。默认 false, 保持历史排盘结果不变。 */
+  trueSolarTime?: boolean;
+  /** 出生地经度, 东经为正, 西经为负。中国标准时间以东经 120 度为标准经线。 */
+  longitude?: number;
+  /** 标准经线。北京时间/中国标准时间默认东经 120 度。 */
+  standardMeridian?: number;
+}
+
+export interface BaziTimeAdjustment {
+  enabled: boolean;
+  longitude?: number;
+  standardMeridian: number;
+  equationOfTimeMinutes: number;
+  longitudeCorrectionMinutes: number;
+  totalCorrectionMinutes: number;
+  dayOffset: number;
+  method: 'mean-solar-longitude-eot';
+}
 
 /** 0-11 时辰支, 跟 iztro 一致 (lunar-javascript 期望 0-23 但能接受 0-12) */
 const HOUR_ZHI_MAP: { name: string; start: number; end: number; zhi: string }[] = [
@@ -97,6 +122,78 @@ function assertValidSolarDate(year: number, month: number, day: number, hour: nu
   normalizeHour(hour, 'clock');
 }
 
+function assertValidLongitude(longitude: number) {
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+    throw new Error('longitude 必须在 -180 到 180 之间');
+  }
+}
+
+function dayOfYear(year: number, month: number, day: number): number {
+  const start = Date.UTC(year, 0, 1);
+  const current = Date.UTC(year, month - 1, day);
+  return Math.floor((current - start) / 86400000) + 1;
+}
+
+/** 均时差近似值, 单位分钟。用于真太阳时校正, 误差通常在 1 分钟级别。 */
+export function equationOfTimeMinutes(year: number, month: number, day: number): number {
+  const n = dayOfYear(year, month, day);
+  const b = (2 * Math.PI * (n - 81)) / 364;
+  return 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
+}
+
+function applyTrueSolarTime(
+  year: number,
+  month: number,
+  day: number,
+  hour: number,
+  minute: number,
+  options?: BaziCalcOptions
+): {
+  solar: { year: number; month: number; day: number; hour: number; minute: number };
+  adjustment?: BaziTimeAdjustment;
+} {
+  if (!options?.trueSolarTime) {
+    return { solar: { year, month, day, hour, minute } };
+  }
+
+  const longitude = options.longitude;
+  if (longitude === undefined) {
+    throw new Error('启用真太阳时需要填写出生地经度');
+  }
+  assertValidLongitude(longitude);
+
+  const standardMeridian = options.standardMeridian ?? 120;
+  assertValidLongitude(standardMeridian);
+
+  const equation = equationOfTimeMinutes(year, month, day);
+  const longitudeCorrection = (longitude - standardMeridian) * 4;
+  const totalCorrection = equation + longitudeCorrection;
+  const inputUtcMs = Date.UTC(year, month - 1, day, hour, minute);
+  const adjusted = new Date(inputUtcMs + Math.round(totalCorrection) * 60000);
+  const inputDayStart = Date.UTC(year, month - 1, day);
+  const adjustedDayStart = Date.UTC(adjusted.getUTCFullYear(), adjusted.getUTCMonth(), adjusted.getUTCDate());
+
+  return {
+    solar: {
+      year: adjusted.getUTCFullYear(),
+      month: adjusted.getUTCMonth() + 1,
+      day: adjusted.getUTCDate(),
+      hour: adjusted.getUTCHours(),
+      minute: adjusted.getUTCMinutes(),
+    },
+    adjustment: {
+      enabled: true,
+      longitude,
+      standardMeridian,
+      equationOfTimeMinutes: Math.round(equation * 100) / 100,
+      longitudeCorrectionMinutes: Math.round(longitudeCorrection * 100) / 100,
+      totalCorrectionMinutes: Math.round(totalCorrection * 100) / 100,
+      dayOffset: Math.round((adjustedDayStart - inputDayStart) / 86400000),
+      method: 'mean-solar-longitude-eot',
+    },
+  };
+}
+
 const GAN_ELEMENT: Record<string, '木' | '火' | '土' | '金' | '水'> = {
   '甲': '木', '乙': '木', '丙': '火', '丁': '火', '戊': '土', '己': '土', '庚': '金', '辛': '金', '壬': '水', '癸': '水',
 };
@@ -133,15 +230,20 @@ export function calcBazi(
   hour: number,
   _minute = 0,
   gender: BaziGender = 'male',
-  hourMode: BaziHourMode = 'clock'
+  hourMode: BaziHourMode = 'clock',
+  options?: BaziCalcOptions
 ): BaziResult {
   const clockHour = normalizeHour(hour, hourMode);
   assertValidSolarDate(year, month, day, clockHour, _minute);
+  const inputSolar = { year, month, day, hour: clockHour, minute: _minute };
+  const adjusted = applyTrueSolarTime(year, month, day, clockHour, _minute, options);
+  const effectiveSolar = adjusted.solar;
+  assertValidSolarDate(effectiveSolar.year, effectiveSolar.month, effectiveSolar.day, effectiveSolar.hour, effectiveSolar.minute);
 
-  const solar = (Solar as any).fromYmdHms(year, month, day, clockHour, _minute, 0);
+  const solar = (Solar as any).fromYmdHms(effectiveSolar.year, effectiveSolar.month, effectiveSolar.day, effectiveSolar.hour, effectiveSolar.minute, 0);
   const lunar = solar.getLunar();
   const ec: any = lunar.getEightChar();
-  const solarForDay = clockHour === 23 ? solar.next(1) : solar;
+  const solarForDay = effectiveSolar.hour === 23 ? solar.next(1) : solar;
   const ecForDay: any = solarForDay.getLunar().getEightChar();
 
   // 四柱干支
@@ -233,12 +335,14 @@ export function calcBazi(
   const curYearGZ = (curYearLunar as any).getYearInGanZhi?.() || (curYearLunar as any).getYearInGanZhi;
 
   return {
-    solar: { year, month, day, hour: clockHour, minute: _minute },
+    inputSolar,
+    solar: effectiveSolar,
+    timeAdjustment: adjusted.adjustment,
     lunar: {
       year: lunar.getYear(),
       month: lunar.getMonth(),
       day: lunar.getDay(),
-      hour: clockHour,
+      hour: effectiveSolar.hour,
       isLeapMonth: (lunar as any).isLeapMonth?.() || false,
       yearInChinese: lunar.getYearInChinese(),
     },

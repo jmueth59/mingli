@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
     month: b.solar?.month || 0,
     day: b.solar?.day || 0,
     hour: b.solar?.hour || 0,
+    minute: b.solar?.minute || 0,
     gender: body.gender || 'male',
     fourPillars: b.fourPillars,
     dayMaster: b.dayMaster,
@@ -57,6 +58,8 @@ export async function POST(req: NextRequest) {
     likeGod: b.likeGod,
     avoidGod: b.avoidGod,
     currentYear: b.currentYear,
+    inputSolar: b.inputSolar,
+    timeAdjustment: b.timeAdjustment,
   };
 
   const encoder = new TextEncoder();

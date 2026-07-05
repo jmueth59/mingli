@@ -35,6 +35,7 @@ export interface BaziContext {
   month: number;
   day: number;
   hour: number;
+  minute?: number;
   gender: 'male' | 'female';
   fourPillars: { year: any; month: any; day: any; hour: any };
   dayMaster: string;       // 日主天干
@@ -44,6 +45,16 @@ export interface BaziContext {
   likeGod?: string;
   avoidGod?: string;
   currentYear?: { year: number; ganzhi: string; gan: string; zhi: string };
+  inputSolar?: { year: number; month: number; day: number; hour: number; minute: number };
+  timeAdjustment?: {
+    enabled: boolean;
+    longitude?: number;
+    standardMeridian: number;
+    equationOfTimeMinutes: number;
+    longitudeCorrectionMinutes: number;
+    totalCorrectionMinutes: number;
+    dayOffset: number;
+  };
 }
 
 export interface NamingContext {
@@ -229,10 +240,18 @@ ${ctx.qianPoem}
 }
 
 function buildBaziPrompt(ctx: BaziContext) {
+  const timeAdjustmentText = ctx.timeAdjustment?.enabled
+    ? `\n【真太阳时校正】
+原始输入: ${ctx.inputSolar?.year ?? ctx.year} 年 ${ctx.inputSolar?.month ?? ctx.month} 月 ${ctx.inputSolar?.day ?? ctx.day} 日 ${ctx.inputSolar?.hour ?? ctx.hour}:${String(ctx.inputSolar?.minute ?? 0).padStart(2, '0')}
+排盘采用: ${ctx.year} 年 ${ctx.month} 月 ${ctx.day} 日 ${ctx.hour}:${String(ctx.minute ?? 0).padStart(2, '0')}
+出生经度: ${ctx.timeAdjustment.longitude}° · 标准经线: ${ctx.timeAdjustment.standardMeridian}°
+经度校正: ${ctx.timeAdjustment.longitudeCorrectionMinutes} 分钟 · 均时差: ${ctx.timeAdjustment.equationOfTimeMinutes} 分钟 · 总校正: ${ctx.timeAdjustment.totalCorrectionMinutes} 分钟${ctx.timeAdjustment.dayOffset ? ` · 跨日 ${ctx.timeAdjustment.dayOffset > 0 ? '+' : ''}${ctx.timeAdjustment.dayOffset}` : ''}`
+    : '\n【时间校正】未启用真太阳时, 按用户输入的标准时间排盘。';
   const user = `【用户问题】
 ${ctx.question}
 
 【出生信息】${ctx.year} 年 ${ctx.month} 月 ${ctx.day} 日 ${ctx.hour} 时 · ${ctx.gender === 'male' ? '男' : '女'}
+${timeAdjustmentText}
 
 【四柱】
 年柱: ${ctx.fourPillars.year?.ganzhi || ''}

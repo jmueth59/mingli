@@ -1,4 +1,4 @@
-import { calcBazi } from '../src/lib/bazi/bazi';
+import { calcBazi, equationOfTimeMinutes } from '../src/lib/bazi/bazi';
 import { buildInterpretPrompt } from '../src/lib/interpret/prompts';
 
 function assertEqual(label: string, actual: unknown, expected: unknown) {
@@ -43,6 +43,30 @@ const lateZi = calcBazi(2024, 1, 1, 23, 0, 'male', 'clock');
 assertEqual('late zi uses next day pillar', pillarsOf(lateZi).day, '乙丑');
 assertEqual('late zi keeps zi hour pillar', pillarsOf(lateZi).hour, '丙子');
 
+const minutePrecision = calcBazi(2024, 1, 1, 1, 10, 'male', 'clock');
+assertEqual('minute precision keeps input minute', minutePrecision.solar.minute, 10);
+assertEqual('clock 01:10 uses chou hour pillar', pillarsOf(minutePrecision).hour, '乙丑');
+
+const trueSolarChengdu = calcBazi(2024, 1, 1, 1, 10, 'male', 'clock', {
+  trueSolarTime: true,
+  longitude: 104.07,
+});
+assertEqual('true solar keeps original input hour', trueSolarChengdu.inputSolar.hour, 1);
+assertEqual('true solar keeps original input minute', trueSolarChengdu.inputSolar.minute, 10);
+assertEqual('true solar chengdu adjusts hour to zi', trueSolarChengdu.solar.hour, 0);
+assertEqual('true solar chengdu adjusts minute', trueSolarChengdu.solar.minute, 3);
+assertEqual('true solar chengdu hour pillar changes to zi', pillarsOf(trueSolarChengdu).hour, '甲子');
+assertEqual('true solar chengdu day offset stays same day', trueSolarChengdu.timeAdjustment?.dayOffset, 0);
+assertEqual('true solar chengdu longitude correction', trueSolarChengdu.timeAdjustment?.longitudeCorrectionMinutes, -63.72);
+
+const trueSolarCrossDay = calcBazi(2024, 1, 1, 0, 20, 'male', 'clock', {
+  trueSolarTime: true,
+  longitude: 104.07,
+});
+assertEqual('true solar can cross to previous civil day', trueSolarCrossDay.solar.day, 31);
+assertEqual('true solar cross day records offset', trueSolarCrossDay.timeAdjustment?.dayOffset, -1);
+assertEqual('true solar cross day keeps late zi day pivot', pillarsOf(trueSolarCrossDay).day, '甲子');
+
 const branchZi = calcBazi(2024, 1, 1, 0, 0, 'male', 'branchIndex');
 assertEqual('branch index 0 maps to late zi clock hour', branchZi.solar.hour, 23);
 assertEqual('branch index 0 matches late zi day pillar', pillarsOf(branchZi).day, pillarsOf(lateZi).day);
@@ -58,22 +82,36 @@ assert(invalidDateRejected, 'invalid Gregorian date should be rejected');
 const prompt = buildInterpretPrompt({
   mode: 'bazi',
   question: '事业如何?',
-  year: 1979,
-  month: 5,
-  day: 4,
-  hour: 6,
+  year: trueSolarChengdu.solar.year,
+  month: trueSolarChengdu.solar.month,
+  day: trueSolarChengdu.solar.day,
+  hour: trueSolarChengdu.solar.hour,
+  minute: trueSolarChengdu.solar.minute,
   gender: 'male',
-  fourPillars: male1979.fourPillars,
-  dayMaster: male1979.dayMaster,
-  dayMasterElement: male1979.dayMasterElement,
-  strongWeak: male1979.strongWeak,
-  useGod: male1979.useGod,
-  likeGod: male1979.likeGod,
-  avoidGod: male1979.avoidGod,
-  currentYear: male1979.currentYear,
+  fourPillars: trueSolarChengdu.fourPillars,
+  dayMaster: trueSolarChengdu.dayMaster,
+  dayMasterElement: trueSolarChengdu.dayMasterElement,
+  strongWeak: trueSolarChengdu.strongWeak,
+  useGod: trueSolarChengdu.useGod,
+  likeGod: trueSolarChengdu.likeGod,
+  avoidGod: trueSolarChengdu.avoidGod,
+  currentYear: trueSolarChengdu.currentYear,
+  inputSolar: trueSolarChengdu.inputSolar,
+  timeAdjustment: trueSolarChengdu.timeAdjustment,
 });
 assert(!prompt.user.includes('[object Object]'), 'bazi prompt must not serialize pillars as objects');
-assert(prompt.user.includes('年柱: 己未'), 'bazi prompt should include readable year pillar');
+assert(prompt.user.includes('年柱: 癸卯'), 'bazi prompt should include readable year pillar');
+assert(prompt.user.includes('真太阳时校正'), 'bazi prompt should include true solar time adjustment');
+assert(prompt.user.includes('原始输入: 2024 年 1 月 1 日 1:10'), 'bazi prompt should include original input time');
+assert(prompt.user.includes('排盘采用: 2024 年 1 月 1 日 0:03'), 'bazi prompt should include adjusted chart time');
+
+let missingLongitudeRejected = false;
+try {
+  calcBazi(2024, 1, 1, 1, 10, 'male', 'clock', { trueSolarTime: true });
+} catch {
+  missingLongitudeRejected = true;
+}
+assert(missingLongitudeRejected, 'true solar time should require longitude');
 
 console.log(JSON.stringify({
   ok: true,
@@ -81,6 +119,13 @@ console.log(JSON.stringify({
     hourMode: {
       branchZiHour: branchZi.solar.hour,
       lateZiDay: pillarsOf(lateZi).day,
+    },
+    trueSolarTime: {
+      equationOfTimeJan1: Math.round(equationOfTimeMinutes(2024, 1, 1) * 100) / 100,
+      chengduInput: trueSolarChengdu.inputSolar,
+      chengduAdjusted: trueSolarChengdu.solar,
+      chengduPillars: pillarsOf(trueSolarChengdu),
+      crossDayAdjusted: trueSolarCrossDay.solar,
     },
     preciseJieqi: {
       beforeLichun: pillarsOf(beforeLichun),
@@ -91,6 +136,8 @@ console.log(JSON.stringify({
       female1979: female1979.dayun.slice(0, 3).map((d) => `${d.age}:${d.ganzhi}`),
     },
     promptReadable: true,
+    trueSolarPromptReadable: true,
     invalidDateRejected,
+    missingLongitudeRejected,
   },
 }, null, 2));
