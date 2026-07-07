@@ -1,13 +1,33 @@
 "use client";
 
+import Link from "next/link";
 import { useLang, t } from "@/lib/i18n";
 
-export function LangFooter() {
+export function LangFooter({ compact = false }: { compact?: boolean }) {
   const lang = useLang();
+  const supportEmail = "help@mingli.dev";
+
   return (
-    <footer className="border-t border-border/40 py-6 text-center text-xs text-muted-foreground">
-      <div className="container mx-auto max-w-5xl px-4">
+    <footer
+      className={
+        compact
+          ? "border-t border-white/10 bg-black/55 py-3 text-xs text-white/60 backdrop-blur-md"
+          : "border-t border-border/40 bg-background/75 py-6 text-xs text-muted-foreground backdrop-blur-sm"
+      }
+    >
+      <div className="container mx-auto flex max-w-5xl flex-col items-center gap-3 px-4 text-center md:flex-row md:justify-between md:text-left">
         <p>{t(lang, "footer.disclaimer")}</p>
+        <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 md:justify-end">
+          <Link className="transition-colors hover:text-jade" href="/terms">
+            {t(lang, "footer.terms")}
+          </Link>
+          <Link className="transition-colors hover:text-jade" href="/privacy">
+            {t(lang, "footer.privacy")}
+          </Link>
+          <a className="transition-colors hover:text-jade" href={`mailto:${supportEmail}`}>
+            {t(lang, "footer.support")}: {supportEmail}
+          </a>
+        </nav>
       </div>
     </footer>
   );

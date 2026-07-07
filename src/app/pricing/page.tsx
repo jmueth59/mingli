@@ -29,8 +29,20 @@ export default function PricingPage() {
               <li>无限 AI 解读次数</li>
               <li>保存起卦与解读历史</li>
               <li>支持周易、灵签、八字、起名、解梦、姻缘、风水</li>
-              <li>订阅由 Waffo Pancake 测试环境处理</li>
+              <li>按月计费，可在订阅管理入口取消续费</li>
+              <li>订阅支付由 Waffo Pancake 处理</li>
             </ul>
+            <p className="text-xs leading-5 text-muted-foreground">
+              退款与订阅规则见{" "}
+              <Link className="underline transition-colors hover:text-jade" href="/terms">
+                服务条款
+              </Link>
+              ，个人信息处理方式见{" "}
+              <Link className="underline transition-colors hover:text-jade" href="/privacy">
+                隐私政策
+              </Link>
+              。
+            </p>
             <SubscribeButton />
           </CardContent>
         </Card>

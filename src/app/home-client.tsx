@@ -101,13 +101,6 @@ export function HomeClient() {
           ))}
         </div>
       </section>
-
-      {/* Section 4 — Footer */}
-      <footer className="mt-auto border-t border-foreground/10 py-8 text-center">
-        <div className="text-xs tracking-[-0.02em] text-muted-foreground">
-          {isEn ? "For cultural reference only" : "风水为辅，人为为主 · For cultural reference only"}
-        </div>
-      </footer>
     </main>
   );
 }

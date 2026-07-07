@@ -37,7 +37,7 @@ export function IntroGate() {
       />
       <div className="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_50%_48%,transparent_0,transparent_28%,rgba(0,0,0,0.18)_60%,rgba(0,0,0,0.52)_100%)]" />
       {/* 右下角浮动按钮: 仅"以游客模式浏览" (登录走 drawer hover) */}
-      <div className="absolute right-5 bottom-6 z-20 flex flex-col items-end gap-2 md:right-10">
+      <div className="absolute right-5 bottom-20 z-20 flex flex-col items-end gap-2 md:right-10">
         {user ? (
           <button
             type="button"

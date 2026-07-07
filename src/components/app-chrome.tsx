@@ -179,11 +179,9 @@ function AppChromeInner({ children }: { children: React.ReactNode }) {
           )}
         </div>
       )}
-      {!isIntro && (
-        <div className="relative z-10">
-          <LangFooter />
-        </div>
-      )}
+      <div className={isIntro ? "fixed inset-x-0 bottom-0 z-[60]" : "relative z-10"}>
+        <LangFooter compact={isIntro} />
+      </div>
       {!isIntro && !user && (
         <LoginDialog open={loginOpen} onClose={() => setLoginOpen(false)} onLogin={handleLogin} />
       )}

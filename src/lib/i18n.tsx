@@ -286,6 +286,9 @@ const DICT = {
     zh: "问卦 mingli · 基于倪海厦《天纪》体系 · 仅供文化研究与娱乐参考",
     en: "Mingli · Built on Ni Hai-Xia Tianji method · For cultural study and entertainment only",
   },
+  "footer.terms": { zh: "服务条款", en: "Terms" },
+  "footer.privacy": { zh: "隐私政策", en: "Privacy" },
+  "footer.support": { zh: "客服邮箱", en: "Support" },
 } as const;
 
 export type DictKey = keyof typeof DICT;
