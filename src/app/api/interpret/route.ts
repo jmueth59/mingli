@@ -9,6 +9,8 @@ import { parseInterpretSections, getPreviewProgress } from '@/lib/interpret/form
 import { HEXAGRAMS } from '@/lib/nihai/tianji';
 import { searchClassics } from '@/lib/classics';
 import type { InterpretContext } from '@/lib/interpret/prompts';
+import { buildHexagramCorpusQueries } from '@/lib/corpus';
+import { findCorpusCitations } from '@/lib/corpus/search';
 import { saveReading, getReading } from '@/lib/readings';
 import { requireApiUser } from '@/lib/server/security';
 import { reserveAiEntitlement } from '@/lib/payment/entitlements';
@@ -63,6 +65,19 @@ export async function POST(req: NextRequest) {
   // 拉相关古籍 — 搜卦名 / 卦辞关键词
   const classics = searchClassics(body.hexagramName).slice(0, 2);
   const classicsQuotes = classics.map((c) => c.text);
+  const sourceCitations = await findCorpusCitations({
+    module: 'hexagram',
+    queries: buildHexagramCorpusQueries({
+      question: body.question,
+      hexagramName: body.hexagramName,
+      guaci: body.guaci,
+      changedHexagramName: body.changedHexagramName || null,
+      movingLines: Array.isArray(body.movingLines) ? body.movingLines : [],
+    }),
+    maxResults: 5,
+    maxPerSkill: 2,
+    snippetChars: 200,
+  });
 
   // 关联到 reading 记录 (如果传了 readingId) — 用 getReading 验权
   let readingId = body.readingId;
@@ -92,6 +107,7 @@ export async function POST(req: NextRequest) {
     changedHexagramName: body.changedHexagramName || null,
     nihaiQuotes,
     classicsQuotes,
+    sourceCitations,
   };
 
   // 用 ReadableStream 包 Claude 流
@@ -106,6 +122,7 @@ export async function POST(req: NextRequest) {
             hexEntry: hexEntry
               ? { name: hexEntry.name, composition: hexEntry.composition, meaning: hexEntry.meaning }
               : null,
+            corpusCitationCount: sourceCitations.length,
           })}\n\n`
         )
       );

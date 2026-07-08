@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "verify:ziwei": "tsx scripts/verify-ziwei-baseline.ts",
@@ -18,6 +18,7 @@
     "verify:fengshui": "tsx scripts/verify-fengshui-baseline.ts",
     "verify:dream": "tsx scripts/verify-dream-baseline.ts",
     "verify:daily": "tsx scripts/verify-daily-huangli-baseline.ts",
+    "verify:corpus": "tsx scripts/verify-corpus-adapter.ts",
     "verify:all": "npm run verify:bazi && npm run verify:ziwei && npm run verify:credits && npm run verify:naming && npm run verify:account && npm run verify:hexagram && npm run verify:qian && npm run verify:yinyuan && npm run verify:fengshui && npm run verify:dream && npm run verify:daily"
   },
   "dependencies": {

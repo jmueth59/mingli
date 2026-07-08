@@ -1,0 +1,131 @@
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const serverOnlyPath = require.resolve('server-only');
+require.cache[serverOnlyPath] = {
+  id: serverOnlyPath,
+  filename: serverOnlyPath,
+  loaded: true,
+  exports: {},
+  children: [],
+  paths: [],
+} as unknown as NodeJS.Module;
+
+const DEFAULT_CORPUS_ROOT = path.join(os.homedir(), '.hermes/profiles/gui/skills');
+const SMOKE_FILE = 'corpus-smoke-cases.json';
+
+interface SmokeCase {
+  module: string;
+  skill: string;
+  query: string;
+  mustFind: boolean;
+  expectedAnyVolumeContains?: string[];
+}
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+function withCorpusEnv(root: string | undefined, reset: () => void) {
+  if (root) {
+    process.env.MINGLI_CORPUS_ROOT = root;
+    process.env.MINGLI_CORPUS_ENABLED = '1';
+  } else {
+    delete process.env.MINGLI_CORPUS_ROOT;
+    delete process.env.MINGLI_CORPUS_ENABLED;
+  }
+  reset();
+}
+
+async function verifyDisabledPath() {
+  const { findCorpusCitations } = await import('../src/lib/corpus/search');
+  const { resetCorpusRegistryCacheForTests } = await import('../src/lib/corpus/registry');
+  const originalRoot = process.env.MINGLI_CORPUS_ROOT;
+  const originalEnabled = process.env.MINGLI_CORPUS_ENABLED;
+  withCorpusEnv(undefined, resetCorpusRegistryCacheForTests);
+  const citations = await findCorpusCitations({
+    module: 'hexagram',
+    queries: ['绝处逢生'],
+  });
+  assert(citations.length === 0, 'corpus adapter should return empty citations when env is unset');
+
+  if (originalRoot) process.env.MINGLI_CORPUS_ROOT = originalRoot;
+  else delete process.env.MINGLI_CORPUS_ROOT;
+  if (originalEnabled) process.env.MINGLI_CORPUS_ENABLED = originalEnabled;
+  else delete process.env.MINGLI_CORPUS_ENABLED;
+  resetCorpusRegistryCacheForTests();
+}
+
+async function main() {
+  const { findCorpusCitations, findCorpusCitationsInSkill } = await import('../src/lib/corpus/search');
+  const { formatCitationsForPrompt } = await import('../src/lib/corpus/format');
+  const { loadCorpusRegistry, resetCorpusRegistryCacheForTests } = await import('../src/lib/corpus/registry');
+
+  await verifyDisabledPath();
+
+  const corpusRoot = process.env.MINGLI_CORPUS_ROOT || DEFAULT_CORPUS_ROOT;
+  withCorpusEnv(corpusRoot, resetCorpusRegistryCacheForTests);
+
+  const registry = loadCorpusRegistry();
+  assert(registry, `corpus registry should load from ${corpusRoot}`);
+  assert(registry.skills.length >= 13, 'corpus registry should include all prepared skills');
+
+  const smokePath = path.join(corpusRoot, SMOKE_FILE);
+  const smoke = JSON.parse(fs.readFileSync(smokePath, 'utf8')) as { cases: SmokeCase[] };
+  assert(Array.isArray(smoke.cases) && smoke.cases.length > 0, 'smoke cases should be present');
+
+  const results: Record<string, number> = {};
+  for (const smokeCase of smoke.cases) {
+    if (smokeCase.skill === 'any') {
+      let total = 0;
+      for (const skill of registry.skills) {
+        total += (await findCorpusCitationsInSkill(skill.id, [smokeCase.query], { maxResults: 1 })).length;
+      }
+      assert(!smokeCase.mustFind && total === 0, `universal negative query should not hit: ${smokeCase.query}`);
+      results[`${smokeCase.skill}:${smokeCase.query}`] = total;
+      continue;
+    }
+
+    const citations = await findCorpusCitationsInSkill(smokeCase.skill, [smokeCase.query], { maxResults: 3 });
+    results[`${smokeCase.skill}:${smokeCase.query}`] = citations.length;
+
+    if (smokeCase.mustFind) {
+      assert(citations.length > 0, `expected hit for ${smokeCase.skill} / ${smokeCase.query}`);
+      if (smokeCase.expectedAnyVolumeContains?.length) {
+        const matched = citations.some((citation) =>
+          smokeCase.expectedAnyVolumeContains?.some((expected) => citation.volume.includes(expected))
+        );
+        assert(matched, `expected volume match for ${smokeCase.skill} / ${smokeCase.query}`);
+      }
+    } else {
+      assert(citations.length === 0, `expected no hit for ${smokeCase.skill} / ${smokeCase.query}`);
+    }
+  }
+
+  const hexagramCitations = await findCorpusCitations({
+    module: 'hexagram',
+    queries: ['绝处逢生', '回头克'],
+    maxResults: 5,
+  });
+  assert(hexagramCitations.length > 0, 'hexagram module should return corpus citations');
+  const promptBlock = formatCitationsForPrompt(hexagramCitations);
+  assert(promptBlock.includes('【可核验原典短引】'), 'formatted prompt block should include title');
+  assert(promptBlock.length < 1800, 'formatted prompt block should stay short');
+
+  console.log(JSON.stringify({
+    ok: true,
+    corpusRoot,
+    skills: registry.skills.length,
+    smokeCases: smoke.cases.length,
+    hexagramCitationCount: hexagramCitations.length,
+    results,
+  }, null, 2));
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

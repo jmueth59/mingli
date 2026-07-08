@@ -60,10 +60,23 @@ const prompt = buildInterpretPrompt({
   changedHexagramName: firstOldYangZhi?.name || null,
   nihaiQuotes: ['动爻是断事关键。'],
   classicsQuotes: ['乾，元亨利贞。'],
+  sourceCitations: [{
+    skillId: 'liuyao-quanshu-corpus',
+    sourceName: '六爻全书原文库',
+    usageClass: 'mixed',
+    priority: 100,
+    volume: '天玄赋',
+    file: 'liuyao-quanshu-corpus/references/天玄赋.txt',
+    line: 12,
+    query: '动爻',
+    snippet: '动爻为事之机。',
+  }],
 });
 assert(prompt.user.includes('【动爻】'), 'prompt should include moving lines block');
 assert(prompt.user.includes('初爻(9): 潛龍勿用。'), 'prompt should include actual moving line text');
 assert(prompt.user.includes(`【变卦】${firstOldYangZhi?.name}`), 'prompt should include changed hexagram');
+assert(prompt.user.includes('【可核验原典短引】'), 'prompt should include corpus citation block when provided');
+assert(prompt.user.includes('动爻为事之机'), 'prompt should include short corpus citation snippet');
 assert(!prompt.user.includes('[object Object]'), 'hexagram prompt must not serialize objects');
 assert(!prompt.user.includes('undefined'), 'hexagram prompt must not leak undefined');
 

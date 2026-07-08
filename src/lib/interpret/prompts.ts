@@ -3,6 +3,7 @@
 
 import { buildRedPrompt, type RedContext } from '@/lib/yinyuan/red-prompts';
 import { buildBazhaiPrompt, buildHousePrompt, buildDatePrompt, buildShaPrompt, buildBaziFengshuiPrompt, type FengshuiBazhaiContext, type FengshuiHouseContext, type FengshuiDateContext, type FengshuiShaContext, type FengshuiBaziContext } from '@/lib/fengshui/prompts';
+import { formatCitationsForPrompt, type CorpusCitation } from '@/lib/corpus';
 
 export interface HexagramContext {
   mode: 'hexagram';
@@ -15,6 +16,7 @@ export interface HexagramContext {
   changedHexagramName?: string | null;
   nihaiQuotes: string[];
   classicsQuotes: string[];
+  sourceCitations?: CorpusCitation[];
 }
 
 export interface QianContext {
@@ -223,6 +225,7 @@ function buildHexagramPrompt(ctx: HexagramContext) {
   const classicsText = ctx.classicsQuotes.length
     ? ctx.classicsQuotes.slice(0, 2).map((q, i) => `${i + 1}. 《${q.slice(0, 80)}》`).join('\n')
     : '';
+  const corpusText = formatCitationsForPrompt(ctx.sourceCitations || []);
 
   const user = `【用户问题】
 ${ctx.question}
@@ -239,6 +242,7 @@ ${yaociText}
 【倪师相关语录】
 ${nihaiText}
 ${classicsText ? `\n【古籍原文】\n${classicsText}\n` : ''}
+${corpusText ? `\n${corpusText}\n` : ''}
 请按 4 段式输出解读,每段之间用空行分隔。`;
 
   return { system: HEXAGRAM_SYSTEM, user };
