@@ -49,7 +49,17 @@ function isInternalHeading(line: string): boolean {
 }
 
 function isReportHeading(line: string): boolean {
-  return /^\s*(?:#{1,6}\s+\S|【[^】]{2,40}】)/.test(line);
+  return /^\s*(?:#{1,6}\s+\S|【[^】]{2,40}】|[一二三四五六七八九十]{1,4}[、.．]\S|[0-9]{1,2}[、.．]\S|（[一二三四五六七八九十]{1,4}）\S)/.test(line);
+}
+
+function isInternalLine(line: string): boolean {
+  const trimmed = line.trim();
+  return (
+    !trimmed ||
+    INTERNAL_LINE_PATTERNS.some((pattern) => pattern.test(trimmed)) ||
+    /^(好的|以下|下面|我会|我會|Here is|Below is|Sure)/i.test(trimmed) ||
+    /(?:输出语言|輸出語言|当前系统日期|當前系統日期|当前公历年份|當前公曆年份|current system date|current gregorian year|prompt|system|约束|約束)/i.test(trimmed)
+  );
 }
 
 function stripInternalBlocks(text: string): string {
@@ -60,10 +70,13 @@ function stripInternalBlocks(text: string): string {
       skipping = true;
       continue;
     }
-    if (skipping && isReportHeading(line)) {
-      skipping = false;
+    if (skipping) {
+      if (isReportHeading(line) || !isInternalLine(line)) {
+        skipping = false;
+      } else {
+        continue;
+      }
     }
-    if (skipping) continue;
     if (INTERNAL_LINE_PATTERNS.some((pattern) => pattern.test(line.trim()))) continue;
     out.push(line);
   }
@@ -175,7 +188,7 @@ export function createAiOutputStreamSanitizer() {
     }
 
     if (skippingInternalBlock) {
-      if (isReportHeading(stripped)) {
+      if (isReportHeading(stripped) || !isInternalLine(stripped)) {
         skippingInternalBlock = false;
       } else {
         return '';

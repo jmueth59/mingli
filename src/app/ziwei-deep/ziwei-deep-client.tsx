@@ -140,6 +140,10 @@ export default function ZiweiDeepClient() {
       flushEvent(buffer);
     }
 
+    if (!acc.trim()) {
+      throw new Error('AI 未返回可显示内容，请重试');
+    }
+
     return acc;
   };
 
