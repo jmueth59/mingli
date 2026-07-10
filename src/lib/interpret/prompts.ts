@@ -48,6 +48,7 @@ export interface BaziContext {
   avoidGod?: string;
   currentYear?: { year: number; ganzhi: string; gan: string; zhi: string };
   inputSolar?: { year: number; month: number; day: number; hour: number; minute: number };
+  sourceCitations?: CorpusCitation[];
   timeAdjustment?: {
     enabled: boolean;
     longitude?: number;
@@ -271,6 +272,7 @@ function buildBaziPrompt(ctx: BaziContext) {
 出生经度: ${ctx.timeAdjustment.longitude}° · 标准经线: ${ctx.timeAdjustment.standardMeridian}°
 经度校正: ${ctx.timeAdjustment.longitudeCorrectionMinutes} 分钟 · 均时差: ${ctx.timeAdjustment.equationOfTimeMinutes} 分钟 · 总校正: ${ctx.timeAdjustment.totalCorrectionMinutes} 分钟${ctx.timeAdjustment.dayOffset ? ` · 跨日 ${ctx.timeAdjustment.dayOffset > 0 ? '+' : ''}${ctx.timeAdjustment.dayOffset}` : ''}`
     : '\n【时间校正】未启用真太阳时, 按用户输入的标准时间排盘。';
+  const corpusText = formatCitationsForPrompt(ctx.sourceCitations || []);
   const user = `【用户问题】
 ${ctx.question}
 
@@ -287,6 +289,7 @@ ${timeAdjustmentText}
 【用神】${ctx.useGod}
 【喜神】${ctx.likeGod || '未标注'}
 【忌神】${ctx.avoidGod || '未标注'}
+${corpusText ? `\n${corpusText}` : ''}
 
 请按 4 段式输出解读。`;
 

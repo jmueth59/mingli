@@ -96,6 +96,17 @@ const prompt = buildInterpretPrompt({
   likeGod: trueSolarChengdu.likeGod,
   avoidGod: trueSolarChengdu.avoidGod,
   currentYear: trueSolarChengdu.currentYear,
+  sourceCitations: [{
+    skillId: 'shaoweihua-zhouyi-corpus',
+    sourceName: '邵伟华周易体系',
+    usageClass: 'modern_reference',
+    priority: 90,
+    volume: '四柱预测学入门',
+    file: 'shaoweihua-zhouyi-corpus/references/example.txt',
+    line: 8,
+    query: '用神',
+    snippet: '命局取用神，须察日主旺衰。',
+  }],
   inputSolar: trueSolarChengdu.inputSolar,
   timeAdjustment: trueSolarChengdu.timeAdjustment,
 });
@@ -104,6 +115,8 @@ assert(prompt.user.includes('年柱: 癸卯'), 'bazi prompt should include reada
 assert(prompt.user.includes('真太阳时校正'), 'bazi prompt should include true solar time adjustment');
 assert(prompt.user.includes('原始输入: 2024 年 1 月 1 日 1:10'), 'bazi prompt should include original input time');
 assert(prompt.user.includes('排盘采用: 2024 年 1 月 1 日 0:03'), 'bazi prompt should include adjusted chart time');
+assert(prompt.user.includes('【可核验原典短引】'), 'bazi prompt should include corpus citation block when provided');
+assert(prompt.user.includes('命局取用神'), 'bazi prompt should include short corpus citation snippet');
 
 let missingLongitudeRejected = false;
 try {

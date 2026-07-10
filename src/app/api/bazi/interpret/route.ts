@@ -7,6 +7,8 @@ import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
 import { parseInterpretSections, getPreviewProgress } from '@/lib/interpret/format';
 import { saveReading, getReading } from '@/lib/readings';
 import type { BaziContext } from '@/lib/interpret/prompts';
+import { buildBaziCorpusQueries } from '@/lib/corpus';
+import { findCorpusCitations } from '@/lib/corpus/search';
 import { requireApiUser } from '@/lib/server/security';
 import { reserveAiEntitlement } from '@/lib/payment/entitlements';
 
@@ -41,9 +43,26 @@ export async function POST(req: NextRequest) {
   const creditReservation = entitlement.reservation;
 
   const b = body.bazi;
+  const question = (body.question || '').trim().slice(0, 500) || '请分析我的四柱命盘';
+  const sourceCitations = await findCorpusCitations({
+    module: 'bazi',
+    queries: buildBaziCorpusQueries({
+      question,
+      fourPillars: b.fourPillars,
+      dayMaster: b.dayMaster,
+      dayMasterElement: b.dayMasterElement,
+      strongWeak: b.strongWeak,
+      useGod: b.useGod,
+      likeGod: b.likeGod,
+      avoidGod: b.avoidGod,
+    }),
+    maxResults: 5,
+    maxPerSkill: 2,
+    snippetChars: 200,
+  });
   const ctx: BaziContext = {
     mode: 'bazi',
-    question: (body.question || '').trim().slice(0, 500) || '请分析我的四柱命盘',
+    question,
     year: b.solar?.year || 0,
     month: b.solar?.month || 0,
     day: b.solar?.day || 0,
@@ -59,6 +78,7 @@ export async function POST(req: NextRequest) {
     avoidGod: b.avoidGod,
     currentYear: b.currentYear,
     inputSolar: b.inputSolar,
+    sourceCitations,
     timeAdjustment: b.timeAdjustment,
   };
 
@@ -70,6 +90,7 @@ export async function POST(req: NextRequest) {
           `event: meta\ndata: ${JSON.stringify({
             mode: isAIEnabled() ? 'minimax' : 'mock',
             kind: 'bazi',
+            corpusCitationCount: sourceCitations.length,
           })}\n\n`
         )
       );

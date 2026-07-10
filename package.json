@@ -19,6 +19,7 @@
     "verify:dream": "tsx scripts/verify-dream-baseline.ts",
     "verify:daily": "tsx scripts/verify-daily-huangli-baseline.ts",
     "verify:corpus": "tsx scripts/verify-corpus-adapter.ts",
+    "generate:corpus-static": "tsx scripts/generate-corpus-static-index.ts",
     "verify:all": "npm run verify:bazi && npm run verify:ziwei && npm run verify:credits && npm run verify:naming && npm run verify:account && npm run verify:hexagram && npm run verify:qian && npm run verify:yinyuan && npm run verify:fengshui && npm run verify:dream && npm run verify:daily"
   },
   "dependencies": {

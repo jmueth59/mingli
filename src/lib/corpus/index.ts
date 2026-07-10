@@ -6,4 +6,4 @@ export type {
   CorpusSearchOptions,
 } from './types';
 export { formatCitationsForPrompt } from './format';
-export { buildHexagramCorpusQueries } from './selectors';
+export { buildBaziCorpusQueries, buildHexagramCorpusQueries, buildZiweiCorpusQueries } from './selectors';

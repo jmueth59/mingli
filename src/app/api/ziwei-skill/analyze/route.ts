@@ -23,6 +23,9 @@ import OpenAI from 'openai';
 import { prepareAnalyze, type AnalysisMode } from '@/lib/ziwei-skill';
 import { validateBirthInfo } from '@/lib/ziwei-skill/calculator/yiqi-core';
 import type { AiCreditReservation } from '@/lib/payment/entitlements';
+import { buildZiweiCorpusQueries } from '@/lib/corpus';
+import { formatCitationsForPrompt } from '@/lib/corpus/format';
+import { findCorpusCitations } from '@/lib/corpus/search';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -187,7 +190,18 @@ export async function POST(req: NextRequest) {
 
   // 长文模式: 调 LLM (或 mock)
   const systemPrompt = buildSystemPrompt(mode, body.question, body.baziReport, body.ziweiReport);
-  const userPrompt = `${prepare.prompt}\n\n【命盘数据】\n${prepare.chartText}`;
+  const sourceCitations = await findCorpusCitations({
+    module: mode === 'bazi' ? 'bazi' : 'ziwei',
+    queries: mode === 'bazi'
+      ? ['用神', prepare.chartJson.bazi?.dayMaster, prepare.chartJson.bazi?.enrichment?.旺衰]
+        .filter((query): query is string => Boolean(query))
+      : buildZiweiCorpusQueries({ question: body.question, chartJson: prepare.chartJson }),
+    maxResults: 5,
+    maxPerSkill: 2,
+    snippetChars: 200,
+  });
+  const corpusText = formatCitationsForPrompt(sourceCitations);
+  const userPrompt = `${prepare.prompt}${corpusText ? `\n\n${corpusText}` : ''}\n\n【命盘数据】\n${prepare.chartText}`;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -199,6 +213,7 @@ export async function POST(req: NextRequest) {
           kind: 'ziwei-skill',
           dayMaster: prepare.chartJson.bazi?.dayMaster,
           gongCount: prepare.chartJson.ziwei?.gongs?.length,
+          corpusCitationCount: sourceCitations.length,
         })}\n\n`
       ));
 

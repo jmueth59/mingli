@@ -40,17 +40,38 @@ function withCorpusEnv(root: string | undefined, reset: () => void) {
   reset();
 }
 
-async function verifyDisabledPath() {
+async function verifyDisabledAndStaticPaths() {
   const { findCorpusCitations } = await import('../src/lib/corpus/search');
   const { resetCorpusRegistryCacheForTests } = await import('../src/lib/corpus/registry');
   const originalRoot = process.env.MINGLI_CORPUS_ROOT;
   const originalEnabled = process.env.MINGLI_CORPUS_ENABLED;
+
   withCorpusEnv(undefined, resetCorpusRegistryCacheForTests);
+  process.env.MINGLI_CORPUS_ENABLED = '0';
+  resetCorpusRegistryCacheForTests();
   const citations = await findCorpusCitations({
     module: 'hexagram',
     queries: ['绝处逢生'],
   });
-  assert(citations.length === 0, 'corpus adapter should return empty citations when env is unset');
+  assert(citations.length === 0, 'corpus adapter should return empty citations when explicitly disabled');
+
+  delete process.env.MINGLI_CORPUS_ENABLED;
+  resetCorpusRegistryCacheForTests();
+  const staticCitations = await findCorpusCitations({
+    module: 'hexagram',
+    queries: ['绝处逢生'],
+  });
+  assert(staticCitations.length > 0, 'corpus adapter should use static citation fallback when external env is unset');
+  const staticBaziCitations = await findCorpusCitations({
+    module: 'bazi',
+    queries: ['用神'],
+  });
+  assert(staticBaziCitations.length > 0, 'corpus adapter should use static bazi citations when external env is unset');
+  const staticZiweiCitations = await findCorpusCitations({
+    module: 'ziwei',
+    queries: ['命宫'],
+  });
+  assert(staticZiweiCitations.length > 0, 'corpus adapter should use static ziwei citations when external env is unset');
 
   if (originalRoot) process.env.MINGLI_CORPUS_ROOT = originalRoot;
   else delete process.env.MINGLI_CORPUS_ROOT;
@@ -64,7 +85,7 @@ async function main() {
   const { formatCitationsForPrompt } = await import('../src/lib/corpus/format');
   const { loadCorpusRegistry, resetCorpusRegistryCacheForTests } = await import('../src/lib/corpus/registry');
 
-  await verifyDisabledPath();
+  await verifyDisabledAndStaticPaths();
 
   const corpusRoot = process.env.MINGLI_CORPUS_ROOT || DEFAULT_CORPUS_ROOT;
   withCorpusEnv(corpusRoot, resetCorpusRegistryCacheForTests);

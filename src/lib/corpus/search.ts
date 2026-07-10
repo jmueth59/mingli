@@ -3,6 +3,7 @@ import 'server-only';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getCorpusRoot, getCorpusSkill, getCorpusSkillsForModule } from './registry';
+import { findStaticCorpusCitations } from './static-index';
 import type { CorpusCitation, CorpusRegistrySkill, CorpusSearchOptions } from './types';
 
 interface LoadedVolume {
@@ -141,7 +142,7 @@ export async function findCorpusCitations(options: CorpusSearchOptions): Promise
   const maxPerSkill = options.maxPerSkill ?? DEFAULT_MAX_PER_SKILL;
   const snippetChars = options.snippetChars ?? DEFAULT_SNIPPET_CHARS;
   const skills = getCorpusSkillsForModule(options.module);
-  if (!skills.length) return [];
+  if (!skills.length) return findStaticCorpusCitations({ ...options, queries });
 
   const hits: CorpusCitation[] = [];
   for (const skill of skills) {
@@ -149,9 +150,10 @@ export async function findCorpusCitations(options: CorpusSearchOptions): Promise
     if (hits.length >= maxResults) break;
   }
 
-  return hits
+  const externalHits = hits
     .sort((a, b) => b.priority - a.priority || a.line - b.line)
     .slice(0, maxResults);
+  return externalHits.length ? externalHits : findStaticCorpusCitations({ ...options, queries });
 }
 
 export async function findCorpusCitationsInSkill(
