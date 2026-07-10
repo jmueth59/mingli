@@ -48,6 +48,9 @@ const numberedHeading = `【输出语言约束】
 输出语言要求：最终回答只能使用简体中文。
 当前系统日期：2026-07-10（Asia/Shanghai）。
 
+0. 前置声明
+这是前置声明。
+
 一、命盘直读
 这是中文编号标题下的客户正文。
 
@@ -56,6 +59,7 @@ const numberedHeading = `【输出语言约束】
 
 const numberedCleaned = sanitizeAiOutput(numberedHeading);
 assert(!numberedCleaned.includes('输出语言约束'), 'should remove guard before numbered headings');
+assert(numberedCleaned.includes('0. 前置声明'), 'should keep numeric report heading with space');
 assert(numberedCleaned.includes('一、命盘直读'), 'should keep Chinese numbered report heading');
 assert(numberedCleaned.includes('这是中文编号标题下的客户正文。'), 'should keep numbered heading content');
 
@@ -68,4 +72,16 @@ const numberedStream = [
 assert(!numberedStream.includes('输出语言约束'), 'stream should remove guard before numbered headings');
 assert(numberedStream.includes('一、命盘直读'), 'stream should keep Chinese numbered heading');
 
-console.log(JSON.stringify({ ok: true, cleaned, streamed, numberedCleaned, numberedStream }, null, 2));
+const unclosedThinkSanitizer = createAiOutputStreamSanitizer();
+const unclosedThinkStream = [
+  '<think>\n我需要先分析用户命盘。\n',
+  '0. 前置声明\n这是客户应该看到的正文。\n',
+].map((delta) => unclosedThinkSanitizer.push(delta)).join('') + unclosedThinkSanitizer.finish().delta;
+assert(!unclosedThinkStream.includes('我需要先分析'), 'stream should suppress unclosed think reasoning');
+assert(unclosedThinkStream.includes('0. 前置声明'), 'stream should recover after unclosed think when report starts');
+
+const unclosedThinkCleaned = sanitizeAiOutput('<think>\n我需要先分析用户命盘。\n0. 前置声明\n这是客户应该看到的正文。');
+assert(!unclosedThinkCleaned.includes('我需要先分析'), 'full sanitizer should suppress unclosed think reasoning');
+assert(unclosedThinkCleaned.includes('0. 前置声明'), 'full sanitizer should recover after unclosed think when report starts');
+
+console.log(JSON.stringify({ ok: true, cleaned, streamed, numberedCleaned, numberedStream, unclosedThinkStream, unclosedThinkCleaned }, null, 2));

@@ -49,7 +49,7 @@ function isInternalHeading(line: string): boolean {
 }
 
 function isReportHeading(line: string): boolean {
-  return /^\s*(?:#{1,6}\s+\S|【[^】]{2,40}】|[一二三四五六七八九十]{1,4}[、.．]\S|[0-9]{1,2}[、.．]\S|（[一二三四五六七八九十]{1,4}）\S)/.test(line);
+  return /^\s*(?:#{1,6}\s+\S|【[^】]{2,40}】|[一二三四五六七八九十]{1,4}[、.．]\s*\S|[0-9]{1,2}[、.．]\s*\S|（[一二三四五六七八九十]{1,4}）\s*\S)/.test(line);
 }
 
 function isInternalLine(line: string): boolean {
@@ -119,6 +119,45 @@ function normalizeHeadingLine(line: string): string {
     .replace(/^\*\*(【[^】]+】)\*\*$/, '$1');
 }
 
+function stripUnclosedHiddenBlocks(text: string): string {
+  const lines = text.split('\n');
+  const out: string[] = [];
+  let skippingHidden = false;
+
+  for (const line of lines) {
+    if (skippingHidden) {
+      if (isReportHeading(line)) {
+        skippingHidden = false;
+        out.push(line);
+      }
+      continue;
+    }
+
+    const openMatch = line.match(/<(think|analysis)>/i);
+    if (!openMatch || openMatch.index === undefined) {
+      out.push(line);
+      continue;
+    }
+
+    const before = line.slice(0, openMatch.index);
+    if (before.trim()) out.push(before);
+
+    const after = line.slice(openMatch.index + openMatch[0].length);
+    const closePattern = new RegExp(`</${openMatch[1]}>`, 'i');
+    const close = after.search(closePattern);
+    if (close === -1) {
+      skippingHidden = true;
+      continue;
+    }
+
+    const closeMatch = after.slice(close).match(closePattern);
+    const tail = after.slice(close + (closeMatch?.[0].length || 0));
+    if (tail.trim()) out.push(tail);
+  }
+
+  return out.join('\n');
+}
+
 export function sanitizeAiOutput(input: string): string {
   let text = String(input || '')
     .replace(/\r\n?/g, '\n')
@@ -126,6 +165,7 @@ export function sanitizeAiOutput(input: string): string {
     .replace(/<analysis>[\s\S]*?<\/analysis>/gi, '')
     .replace(/```(?:text|markdown)?\s*([\s\S]*?)```/gi, '$1');
 
+  text = stripUnclosedHiddenBlocks(text);
   text = text.replace(
     /(?:^|\n)\s*(?:思考过程|思考過程|推理过程|推理過程|分析过程|分析過程|我的思考|Reasoning|Thought Process|Chain of Thought)\s*[:：][\s\S]*?(?=\n\s*(?:#{1,6}\s+\S|【[^】]+】)|$)/gi,
     '\n'
@@ -141,11 +181,13 @@ export function sanitizeAiOutput(input: string): string {
 }
 
 export function createAiOutputStreamSanitizer() {
+  let raw = '';
   let pending = '';
   let visible = '';
   let hasVisibleOutput = false;
   let skippingInternalBlock = false;
   let hiddenTag: 'think' | 'analysis' | null = null;
+  let hiddenLineCount = 0;
 
   const stripHiddenTags = (line: string): string => {
     let rest = line;
@@ -155,10 +197,19 @@ export function createAiOutputStreamSanitizer() {
       if (hiddenTag) {
         const closePattern = new RegExp(`</${hiddenTag}>`, 'i');
         const close = rest.search(closePattern);
-        if (close === -1) return output;
+        if (close === -1) {
+          hiddenLineCount += 1;
+          if (isReportHeading(rest) || (hiddenLineCount > 8 && !isInternalLine(rest))) {
+            hiddenTag = null;
+            hiddenLineCount = 0;
+            output += rest;
+          }
+          return output;
+        }
         const closeMatch = rest.slice(close).match(closePattern);
         rest = rest.slice(close + (closeMatch?.[0].length || 0));
         hiddenTag = null;
+        hiddenLineCount = 0;
         continue;
       }
 
@@ -170,6 +221,7 @@ export function createAiOutputStreamSanitizer() {
 
       output += rest.slice(0, openMatch.index);
       hiddenTag = openMatch[1].toLowerCase() as 'think' | 'analysis';
+      hiddenLineCount = 0;
       rest = rest.slice(openMatch.index + openMatch[0].length);
     }
 
@@ -203,6 +255,7 @@ export function createAiOutputStreamSanitizer() {
 
   return {
     push(delta: string): string {
+      raw += delta;
       pending += delta;
       const lines = pending.split('\n');
       pending = lines.pop() || '';
@@ -220,7 +273,7 @@ export function createAiOutputStreamSanitizer() {
       pending = '';
       visible += delta;
 
-      const full = sanitizeAiOutput(visible) || visible.trim();
+      const full = sanitizeAiOutput(visible) || sanitizeAiOutput(raw) || visible.trim();
       return { delta, full };
     },
   };
