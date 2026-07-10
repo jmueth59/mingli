@@ -52,9 +52,15 @@ function isExplicitMockMode(): boolean {
   return process.env.MINIMAX_API_KEY === 'mock';
 }
 
-function buildSystemPrompt(mode: AnalysisMode, question?: string, baziReport?: string, ziweiReport?: string): string {
+function buildSystemPrompt(mode: AnalysisMode, question?: string, baziReport?: string, ziweiReport?: string, language?: string): string {
+  const outputLanguage = language === 'en'
+    ? 'Output language: English. Keep Chinese metaphysical terms such as Zi Wei, Ba Zi, Ming Gong, Hua Lu, Hua Quan, Hua Ke, and Hua Ji with short English explanations when first used.'
+    : language === 'zh-TW'
+      ? '輸出語言：繁體中文。除必要英文專名外，整篇必須使用繁體中文。'
+      : '输出语言：简体中文。除必要英文专名外，整篇必须使用简体中文。';
   // 系统层人格定位: mingli 资深玄学师, 严谨不武断
   const persona = `你是 mingli（mingli.dev）的资深命理分析师。
+- ${outputLanguage}
 - 你的工作对象是海外华人（懂命理、懂中文）。
 - 必须基于排盘数据 + 算法层补层结论，不允许"凭感觉"推断。
 - 输出末尾必带：「本分析仅供文化研究与娱乐参考，不构成医疗、投资、婚姻、法律等任何决策依据。命运由个人选择与客观环境共同塑造。」
@@ -189,7 +195,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 长文模式: 调 LLM (或 mock)
-  const systemPrompt = buildSystemPrompt(mode, body.question, body.baziReport, body.ziweiReport);
+  const systemPrompt = buildSystemPrompt(mode, body.question, body.baziReport, body.ziweiReport, body.language);
   const sourceCitations = await findCorpusCitations({
     module: mode === 'bazi' ? 'bazi' : 'ziwei',
     queries: mode === 'bazi'

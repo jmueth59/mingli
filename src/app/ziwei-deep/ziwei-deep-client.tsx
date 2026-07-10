@@ -170,6 +170,7 @@ export default function ZiweiDeepClient() {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         mode: which,
+        language: lang,
         birth: {
           year: parseInt(birth.year),
           month: parseInt(birth.month),
@@ -226,6 +227,7 @@ export default function ZiweiDeepClient() {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         mode: 'zonghe-long',
+        language: lang,
         birth: {
           year: parseInt(birth.year),
           month: parseInt(birth.month),
