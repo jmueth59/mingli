@@ -20,8 +20,9 @@ const HEXAGRAM_TERMS = [
   '官爻',
 ];
 
-function pushUnique(values: string[], value: string | null | undefined) {
-  const trimmed = value?.trim();
+function pushUnique(values: string[], value: unknown) {
+  if (typeof value !== 'string') return;
+  const trimmed = value.trim();
   if (!trimmed || trimmed.length < 1) return;
   if (!values.includes(trimmed)) values.push(trimmed);
 }

@@ -1,5 +1,6 @@
 import { generateChart } from '../src/lib/ziwei/algorithm';
 import { createChart, formatChartResult } from '../src/lib/ziwei-skill/calculator/yiqi-core';
+import { buildZiweiCorpusQueries } from '../src/lib/corpus';
 
 const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 
@@ -149,6 +150,10 @@ function run() {
   }));
   if (!formatted.includes('身宫: 午宫')) {
     throw new Error('formatChartResult should display shen gong by dizhi index');
+  }
+  const corpusQueries = buildZiweiCorpusQueries({ chartJson: leapMonthChart });
+  if (!corpusQueries.includes('命宫') || corpusQueries.some((query) => typeof query !== 'string')) {
+    throw new Error('buildZiweiCorpusQueries should return string queries only');
   }
 
   console.log(JSON.stringify({

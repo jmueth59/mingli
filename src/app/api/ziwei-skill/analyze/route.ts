@@ -194,7 +194,7 @@ export async function POST(req: NextRequest) {
     module: mode === 'bazi' ? 'bazi' : 'ziwei',
     queries: mode === 'bazi'
       ? ['用神', prepare.chartJson.bazi?.dayMaster, prepare.chartJson.bazi?.enrichment?.旺衰]
-        .filter((query): query is string => Boolean(query))
+        .filter((query): query is string => typeof query === 'string' && query.length > 0)
       : buildZiweiCorpusQueries({ question: body.question, chartJson: prepare.chartJson }),
     maxResults: 5,
     maxPerSkill: 2,
