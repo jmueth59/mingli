@@ -102,8 +102,11 @@ export default function ZiweiDeepClient() {
         acc += parsed.chunk;
         setStreamedText(acc);
       } else if (parsed.full !== undefined) {
-        acc = parsed.full;
-        setStreamedText(acc);
+        const finalText = String(parsed.full || '');
+        if (finalText.trim() && (!acc.trim() || finalText.length >= acc.length)) {
+          acc = finalText;
+          setStreamedText(acc);
+        }
       } else if (parsed.message !== undefined) {
         setError(parsed.message);
       }
