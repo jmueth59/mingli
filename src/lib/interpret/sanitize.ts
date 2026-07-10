@@ -109,16 +109,6 @@ function normalizeHeadings(text: string): string {
     .replace(/([^\n])\n(【[^】]+】)/g, '$1\n\n$2');
 }
 
-function normalizeHeadingLine(line: string): string {
-  return line
-    .replace(/^\s*#{1,6}\s*(【[^】]+】)\s*$/, '$1')
-    .replace(/^\s*#{1,6}\s+(.+?)\s*$/, (_match, title: string) => {
-      const cleanTitle = String(title).replace(/[*_`]/g, '').replace(/[：:]\s*$/, '').trim();
-      return cleanTitle.startsWith('【') ? cleanTitle : `【${cleanTitle}】`;
-    })
-    .replace(/^\*\*(【[^】]+】)\*\*$/, '$1');
-}
-
 function stripUnclosedHiddenBlocks(text: string): string {
   const lines = text.split('\n');
   const out: string[] = [];
@@ -182,99 +172,17 @@ export function sanitizeAiOutput(input: string): string {
 
 export function createAiOutputStreamSanitizer() {
   let raw = '';
-  let pending = '';
-  let visible = '';
-  let hasVisibleOutput = false;
-  let skippingInternalBlock = false;
-  let hiddenTag: 'think' | 'analysis' | null = null;
-  let hiddenLineCount = 0;
-
-  const stripHiddenTags = (line: string): string => {
-    let rest = line;
-    let output = '';
-
-    while (rest) {
-      if (hiddenTag) {
-        const closePattern = new RegExp(`</${hiddenTag}>`, 'i');
-        const close = rest.search(closePattern);
-        if (close === -1) {
-          hiddenLineCount += 1;
-          if (isReportHeading(rest) || (hiddenLineCount > 8 && !isInternalLine(rest))) {
-            hiddenTag = null;
-            hiddenLineCount = 0;
-            output += rest;
-          }
-          return output;
-        }
-        const closeMatch = rest.slice(close).match(closePattern);
-        rest = rest.slice(close + (closeMatch?.[0].length || 0));
-        hiddenTag = null;
-        hiddenLineCount = 0;
-        continue;
-      }
-
-      const openMatch = rest.match(/<(think|analysis)>/i);
-      if (!openMatch || openMatch.index === undefined) {
-        output += rest;
-        break;
-      }
-
-      output += rest.slice(0, openMatch.index);
-      hiddenTag = openMatch[1].toLowerCase() as 'think' | 'analysis';
-      hiddenLineCount = 0;
-      rest = rest.slice(openMatch.index + openMatch[0].length);
-    }
-
-    return output;
-  };
-
-  const processLine = (line: string): string => {
-    const stripped = stripHiddenTags(line.replace(/\r/g, ''));
-    const trimmed = stripped.trim();
-
-    if (!trimmed) return hasVisibleOutput ? '\n' : '';
-
-    if (isInternalHeading(stripped)) {
-      skippingInternalBlock = true;
-      return '';
-    }
-
-    if (skippingInternalBlock) {
-      if (isReportHeading(stripped) || !isInternalLine(stripped)) {
-        skippingInternalBlock = false;
-      } else {
-        return '';
-      }
-    }
-
-    if (INTERNAL_LINE_PATTERNS.some((pattern) => pattern.test(trimmed))) return '';
-
-    hasVisibleOutput = true;
-    return `${normalizeHeadingLine(stripped).trimEnd()}\n`;
-  };
 
   return {
     push(delta: string): string {
       raw += delta;
-      pending += delta;
-      const lines = pending.split('\n');
-      pending = lines.pop() || '';
-
-      let next = '';
-      for (const line of lines) {
-        next += processLine(line);
-      }
-
-      visible += next;
-      return next;
+      // MiniMax may split <think> across arbitrary SSE frames. Never expose an
+      // incomplete frame: sanitize only after the provider response is complete.
+      return '';
     },
     finish(): { delta: string; full: string } {
-      const delta = pending ? processLine(pending) : '';
-      pending = '';
-      visible += delta;
-
-      const full = sanitizeAiOutput(visible) || sanitizeAiOutput(raw) || visible.trim();
-      return { delta, full };
+      const full = sanitizeAiOutput(raw);
+      return { delta: full, full };
     },
   };
 }

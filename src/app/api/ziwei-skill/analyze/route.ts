@@ -79,6 +79,32 @@ function buildLanguageGuard(language?: string): string {
   ].join('\n');
 }
 
+function violatesRequestedLanguage(text: string, language?: string): boolean {
+  if (language === 'en') {
+    return (text.match(/[\u3400-\u9fff]/g) || []).length > 8;
+  }
+
+  const lines = text.split('\n');
+  const hasEnglishOnlyLine = lines.some((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || /[\u3400-\u9fff]/.test(trimmed)) return false;
+    if (/^(?:AI|mingli|mingli\.dev)$/i.test(trimmed)) return false;
+    return /[A-Za-z]{3,}/.test(trimmed);
+  });
+  const hasEnglishPhrase = /\b[A-Za-z]{3,}(?:\s+[A-Za-z]{3,})+\b/.test(text);
+  return hasEnglishOnlyLine || hasEnglishPhrase;
+}
+
+function buildRetryInstruction(language?: string): string {
+  if (language === 'en') {
+    return 'The previous draft did not meet the required language or client-facing output rules. Output only the final reading report in English, with no draft text, reasoning, explanation, or tags.';
+  }
+  if (language === 'zh-TW') {
+    return '上一次草稿未符合輸出語言或正文要求。此次只輸出可直接交付客戶的正式報告；不要輸出英文草稿、思考、解釋或任何標籤。';
+  }
+  return '上一次草稿未符合输出语言或正文要求。此次只输出可直接交付客户的正式报告；不要输出英文草稿、思考、解释或任何标签。';
+}
+
 function buildSystemPrompt(mode: AnalysisMode, question?: string, baziReport?: string, ziweiReport?: string, language?: string): string {
   const outputLanguage = language === 'en'
     ? 'Output language: English. Keep Chinese metaphysical terms such as Zi Wei, Ba Zi, Ming Gong, Hua Lu, Hua Quan, Hua Ke, and Hua Ji with short English explanations when first used.'
@@ -274,41 +300,49 @@ export async function POST(req: NextRequest) {
         return;
       }
 
-      // 真实 LLM 流
-      const sanitizer = createAiOutputStreamSanitizer();
+      // 真实 LLM 流：模型完整返回并通过清洗后才发送给浏览器，避免思考片段泄漏。
       let sentLength = 0;
       try {
-        const completion = await client.chat.completions.create({
-          model: MODEL,
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-          stream: true,
-          max_tokens: MAX_TOKENS,
-          temperature: 0.7,
-        });
-        for await (const chunk of completion) {
-          const delta = chunk.choices?.[0]?.delta?.content;
-          if (delta) {
-            const cleanDelta = sanitizer.push(delta);
-            if (cleanDelta) {
-              sentLength += cleanDelta.length;
-              controller.enqueue(encoder.encode(
-                `event: chunk\ndata: ${JSON.stringify({ chunk: cleanDelta, length: sentLength })}\n\n`
-              ));
-            }
+        const requestReading = async (retry = false): Promise<string> => {
+          const sanitizer = createAiOutputStreamSanitizer();
+          const completion = await client.chat.completions.create({
+            model: MODEL,
+            messages: [
+              {
+                role: 'system',
+                content: retry
+                  ? `${systemPrompt}\n\n${buildRetryInstruction(body.language)}`
+                  : systemPrompt,
+              },
+              { role: 'user', content: userPrompt },
+            ],
+            stream: true,
+            max_tokens: MAX_TOKENS,
+            temperature: 0.5,
+            reasoning_split: true,
+            thinking: { type: 'disabled' },
+          } as any) as unknown as AsyncIterable<{ choices?: Array<{ delta?: { content?: string | null } }> }>;
+          for await (const chunk of completion) {
+            const delta = chunk.choices?.[0]?.delta?.content;
+            if (delta) sanitizer.push(delta);
           }
+          return sanitizer.finish().full;
+        };
+
+        let full = await requestReading();
+        if (!full || violatesRequestedLanguage(full, body.language)) {
+          full = await requestReading(true);
         }
-        const final = sanitizer.finish();
-        if (final.delta) {
-          sentLength += final.delta.length;
-          controller.enqueue(encoder.encode(
-            `event: chunk\ndata: ${JSON.stringify({ chunk: final.delta, length: sentLength })}\n\n`
-          ));
+        if (!full || violatesRequestedLanguage(full, body.language)) {
+          throw new Error('AI 未生成符合所选语言的可用解读，请重试');
         }
+
+        sentLength = full.length;
         controller.enqueue(encoder.encode(
-          `event: done\ndata: ${JSON.stringify({ full: final.full, aiEnabled: true })}\n\n`
+          `event: chunk\ndata: ${JSON.stringify({ chunk: full, length: sentLength })}\n\n`
+        ));
+        controller.enqueue(encoder.encode(
+          `event: done\ndata: ${JSON.stringify({ full, aiEnabled: true })}\n\n`
         ));
         controller.close();
       } catch (e) {

@@ -96,11 +96,13 @@ export async function callAIStream(
       model: MODEL,
       max_tokens: MAX_TOKENS,
       stream: true,
+      reasoning_split: true,
+      thinking: { type: 'disabled' },
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user },
       ],
-    });
+    } as any) as unknown as AsyncIterable<{ choices?: Array<{ delta?: { content?: string | null } }> }>;
 
     for await (const chunk of stream) {
       const delta = chunk.choices?.[0]?.delta?.content;

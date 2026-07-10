@@ -40,6 +40,7 @@ const final = streamSanitizer.finish();
 if (final.delta) streamDeltas.push(final.delta);
 const streamed = streamDeltas.join('');
 
+assert(streamDeltas.length === 1, 'streaming sanitizer should wait for the completed provider response');
 assert(!streamed.includes('输出语言约束'), 'streaming sanitizer should suppress guard text');
 assert(streamed.includes('【命盘直读】'), 'streaming sanitizer should emit report heading');
 assert(streamed.includes('这是建议。'), 'streaming sanitizer should emit final content');
@@ -83,5 +84,13 @@ assert(unclosedThinkStream.includes('0. 前置声明'), 'stream should recover a
 const unclosedThinkCleaned = sanitizeAiOutput('<think>\n我需要先分析用户命盘。\n0. 前置声明\n这是客户应该看到的正文。');
 assert(!unclosedThinkCleaned.includes('我需要先分析'), 'full sanitizer should suppress unclosed think reasoning');
 assert(unclosedThinkCleaned.includes('0. 前置声明'), 'full sanitizer should recover after unclosed think when report starts');
+
+const splitThinkSanitizer = createAiOutputStreamSanitizer();
+const splitThinkDeltas = ['<thi', 'nk>Let me draft the report now. I\'ll</think>\n## 命盘直读\n这是正式解读。']
+  .map((delta) => splitThinkSanitizer.push(delta));
+const splitThinkFinal = splitThinkSanitizer.finish();
+assert(splitThinkDeltas.every((delta) => !delta), 'split think frames must never be exposed');
+assert(!splitThinkFinal.full.includes('Let me draft'), 'full sanitizer should remove split English thinking');
+assert(splitThinkFinal.full.includes('这是正式解读。'), 'full sanitizer should keep the client-facing report');
 
 console.log(JSON.stringify({ ok: true, cleaned, streamed, numberedCleaned, numberedStream, unclosedThinkStream, unclosedThinkCleaned }, null, 2));
