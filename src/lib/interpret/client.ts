@@ -5,6 +5,7 @@ import OpenAI from 'openai';
 import type { InterpretContext } from './prompts';
 import { buildInterpretPrompt } from './prompts';
 import { mockInterpretStream, mockQianStream, mockBaziStream, mockNamingStream, mockDreamStream, mockYinyuanRedStream, mockFengshuiBazhaiStream, mockFengshuiHouseStream, mockFengshuiDateStream, mockFengshuiShaStream, mockFengshuiBaziStream } from './mock';
+import { emitSanitizedChunks, sanitizeAiOutput } from './sanitize';
 
 export interface StreamCallbacks {
   onChunk: (text: string) => void | Promise<void>;
@@ -105,10 +106,11 @@ export async function callAIStream(
       const delta = chunk.choices?.[0]?.delta?.content;
       if (delta) {
         acc += delta;
-        await cb.onChunk(delta);
       }
     }
-    await cb.onDone(acc);
+    const sanitized = sanitizeAiOutput(acc);
+    await emitSanitizedChunks(sanitized, cb.onChunk);
+    await cb.onDone(sanitized);
   } catch (e) {
     console.error('[MiniMax] stream failed:', e);
     await cb.onError(e instanceof Error ? e : new Error(String(e)));
