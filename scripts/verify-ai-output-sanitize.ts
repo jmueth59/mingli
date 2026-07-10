@@ -1,4 +1,4 @@
-import { sanitizeAiOutput } from '../src/lib/interpret/sanitize';
+import { createAiOutputStreamSanitizer, sanitizeAiOutput } from '../src/lib/interpret/sanitize';
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -29,4 +29,19 @@ assert(cleaned.includes('【命盘直读】'), 'should normalize markdown headin
 assert(cleaned.includes('【行动建议】'), 'should keep report section heading');
 assert(cleaned.includes('这是客户应该看到的第一段。'), 'should keep client-facing content');
 
-console.log(JSON.stringify({ ok: true, cleaned }, null, 2));
+const streamSanitizer = createAiOutputStreamSanitizer();
+const streamDeltas = [
+  '【输出语言约束】\n输出语言要求：最终回答只能使用简体中文。\n',
+  '当前系统日期：2026-07-10（Asia/Shanghai）。\n',
+  '## 命盘直读\n这是客户应该看到的',
+  '第一段。\n\n## 行动建议\n这是建议。',
+].map((delta) => streamSanitizer.push(delta)).filter(Boolean);
+const final = streamSanitizer.finish();
+if (final.delta) streamDeltas.push(final.delta);
+const streamed = streamDeltas.join('');
+
+assert(!streamed.includes('输出语言约束'), 'streaming sanitizer should suppress guard text');
+assert(streamed.includes('【命盘直读】'), 'streaming sanitizer should emit report heading');
+assert(streamed.includes('这是建议。'), 'streaming sanitizer should emit final content');
+
+console.log(JSON.stringify({ ok: true, cleaned, streamed }, null, 2));

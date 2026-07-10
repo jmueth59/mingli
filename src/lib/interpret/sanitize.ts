@@ -117,6 +117,28 @@ export function sanitizeAiOutput(input: string): string {
   return text;
 }
 
+export function createAiOutputStreamSanitizer() {
+  let raw = '';
+  let emitted = '';
+  return {
+    push(delta: string): string {
+      raw += delta;
+      const sanitized = sanitizeAiOutput(raw);
+      if (sanitized.length <= emitted.length) return '';
+      if (!sanitized.startsWith(emitted)) return '';
+      const next = sanitized.slice(emitted.length);
+      emitted = sanitized;
+      return next;
+    },
+    finish(): { delta: string; full: string } {
+      const sanitized = sanitizeAiOutput(raw);
+      const delta = sanitized.startsWith(emitted) ? sanitized.slice(emitted.length) : '';
+      emitted = sanitized;
+      return { delta, full: sanitized };
+    },
+  };
+}
+
 export async function emitSanitizedChunks(
   text: string,
   onChunk: (chunk: string) => void | Promise<void>,

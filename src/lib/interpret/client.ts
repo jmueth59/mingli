@@ -5,7 +5,7 @@ import OpenAI from 'openai';
 import type { InterpretContext } from './prompts';
 import { buildInterpretPrompt } from './prompts';
 import { mockInterpretStream, mockQianStream, mockBaziStream, mockNamingStream, mockDreamStream, mockYinyuanRedStream, mockFengshuiBazhaiStream, mockFengshuiHouseStream, mockFengshuiDateStream, mockFengshuiShaStream, mockFengshuiBaziStream } from './mock';
-import { emitSanitizedChunks, sanitizeAiOutput } from './sanitize';
+import { createAiOutputStreamSanitizer } from './sanitize';
 
 export interface StreamCallbacks {
   onChunk: (text: string) => void | Promise<void>;
@@ -90,7 +90,7 @@ export async function callAIStream(
   }
 
   const { system, user } = buildInterpretPrompt(ctx, language);
-  let acc = '';
+  const sanitizer = createAiOutputStreamSanitizer();
   try {
     const stream = await c.chat.completions.create({
       model: MODEL,
@@ -105,12 +105,13 @@ export async function callAIStream(
     for await (const chunk of stream) {
       const delta = chunk.choices?.[0]?.delta?.content;
       if (delta) {
-        acc += delta;
+        const cleanDelta = sanitizer.push(delta);
+        if (cleanDelta) await cb.onChunk(cleanDelta);
       }
     }
-    const sanitized = sanitizeAiOutput(acc);
-    await emitSanitizedChunks(sanitized, cb.onChunk);
-    await cb.onDone(sanitized);
+    const final = sanitizer.finish();
+    if (final.delta) await cb.onChunk(final.delta);
+    await cb.onDone(final.full);
   } catch (e) {
     console.error('[MiniMax] stream failed:', e);
     await cb.onError(e instanceof Error ? e : new Error(String(e)));

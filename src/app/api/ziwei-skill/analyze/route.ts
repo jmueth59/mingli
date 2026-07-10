@@ -27,7 +27,7 @@ import { buildZiweiCorpusQueries } from '@/lib/corpus';
 import { formatCitationsForPrompt } from '@/lib/corpus/format';
 import { findCorpusCitations } from '@/lib/corpus/search';
 import { buildCurrentDatePrompt } from '@/lib/current-time';
-import { emitSanitizedChunks, sanitizeAiOutput } from '@/lib/interpret/sanitize';
+import { createAiOutputStreamSanitizer } from '@/lib/interpret/sanitize';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -275,7 +275,8 @@ export async function POST(req: NextRequest) {
       }
 
       // 真实 LLM 流
-      let acc = '';
+      const sanitizer = createAiOutputStreamSanitizer();
+      let sentLength = 0;
       try {
         const completion = await client.chat.completions.create({
           model: MODEL,
@@ -290,19 +291,24 @@ export async function POST(req: NextRequest) {
         for await (const chunk of completion) {
           const delta = chunk.choices?.[0]?.delta?.content;
           if (delta) {
-            acc += delta;
+            const cleanDelta = sanitizer.push(delta);
+            if (cleanDelta) {
+              sentLength += cleanDelta.length;
+              controller.enqueue(encoder.encode(
+                `event: chunk\ndata: ${JSON.stringify({ chunk: cleanDelta, length: sentLength })}\n\n`
+              ));
+            }
           }
         }
-        const sanitized = sanitizeAiOutput(acc);
-        let sentLength = 0;
-        await emitSanitizedChunks(sanitized, (chunk) => {
-          sentLength += chunk.length;
+        const final = sanitizer.finish();
+        if (final.delta) {
+          sentLength += final.delta.length;
           controller.enqueue(encoder.encode(
-            `event: chunk\ndata: ${JSON.stringify({ chunk, length: sentLength })}\n\n`
+            `event: chunk\ndata: ${JSON.stringify({ chunk: final.delta, length: sentLength })}\n\n`
           ));
-        });
+        }
         controller.enqueue(encoder.encode(
-          `event: done\ndata: ${JSON.stringify({ full: sanitized, aiEnabled: true })}\n\n`
+          `event: done\ndata: ${JSON.stringify({ full: final.full, aiEnabled: true })}\n\n`
         ));
         controller.close();
       } catch (e) {
