@@ -68,6 +68,7 @@ export function ShaClient() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          language: lang,
           description: form.description,
           residentBirthYear: form.residentBirthYear ? parseInt(form.residentBirthYear) : undefined,
           question: form.question.trim() || undefined,

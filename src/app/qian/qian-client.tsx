@@ -105,6 +105,7 @@ export function QianClient() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          language: lang,
           question: question.trim(),
           qian: drawn.qian,
           readingId: drawn.readingId,

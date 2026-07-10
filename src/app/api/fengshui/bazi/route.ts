@@ -33,6 +33,7 @@ export async function POST(req: Request) {
     day?: unknown;
     hour?: unknown;
     question?: string;
+    language?: string;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -134,7 +135,8 @@ export async function POST(req: Request) {
               controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`));
               controller.close();
             },
-          }
+          },
+          body.language
         );
       } catch (e) {
         await creditReservation.refund('ai_stream_exception', { message: String(e) });

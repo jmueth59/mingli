@@ -75,7 +75,8 @@ async function runMockStream(ctx: InterpretContext, cb: StreamCallbacks): Promis
  */
 export async function callAIStream(
   ctx: InterpretContext,
-  cb: StreamCallbacks
+  cb: StreamCallbacks,
+  language?: string
 ): Promise<void> {
   const c = getClient();
   if (!c) {
@@ -87,7 +88,7 @@ export async function callAIStream(
     return;
   }
 
-  const { system, user } = buildInterpretPrompt(ctx);
+  const { system, user } = buildInterpretPrompt(ctx, language);
   let acc = '';
   try {
     const stream = await c.chat.completions.create({

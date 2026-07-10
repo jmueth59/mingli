@@ -193,6 +193,7 @@ export function NamingClient() {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
+          language: lang,
           question: question.trim() || (lang === "en" ? "Please review these 3 candidate names" : '请点评这 3 个候选名字'),
           surname: surname.trim(),
           birthInfo: result.birthInfo,

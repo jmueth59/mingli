@@ -82,6 +82,7 @@ export function DateClient() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          language: lang,
           eventType: form.eventType,
           startDate: form.startDate,
           endDate: form.endDate,

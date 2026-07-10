@@ -71,6 +71,7 @@ export function BaziFengshuiClient() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          language: lang,
           gender: form.gender,
           year, month, day, hour,
           question: form.question.trim() || undefined,

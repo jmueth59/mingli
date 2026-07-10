@@ -72,6 +72,7 @@ export function FengshuiClient() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          language: lang,
           year,
           gender: form.gender,
           houseFacing: form.houseFacing || undefined,

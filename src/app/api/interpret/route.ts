@@ -28,6 +28,7 @@ interface RequestBody {
   changedHexagramName?: string | null;
   readingId?: string;
   mode?: 'minimax' | 'mock';
+  language?: string;
 }
 
 export async function POST(req: NextRequest) {
@@ -196,7 +197,7 @@ export async function POST(req: NextRequest) {
           );
           controller.close();
         },
-      });
+      }, body.language);
     },
   });
 

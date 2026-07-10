@@ -27,7 +27,7 @@ function isInputError(e: unknown): boolean {
 }
 
 export async function POST(req: Request) {
-  let body: Partial<YinyuanInput>;
+  let body: Partial<YinyuanInput> & { language?: string };
   try {
     body = await req.json();
   } catch {
@@ -127,7 +127,8 @@ export async function POST(req: Request) {
               controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`));
               controller.close();
             },
-          }
+          },
+          body.language
         );
       } catch (e) {
         await creditReservation.refund('ai_stream_exception', { message: String(e) });

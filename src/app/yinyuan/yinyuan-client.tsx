@@ -118,6 +118,7 @@ export function YinyuanClient() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          language: lang,
           year, month, day, hour,
           gender: form.gender,
           birthPlace: form.birthPlace || undefined,

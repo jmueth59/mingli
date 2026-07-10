@@ -377,37 +377,68 @@ ${matchText}
   return { system: DREAM_SYSTEM, user };
 }
 
-export function buildInterpretPrompt(ctx: InterpretContext): { system: string; user: string } {
-  if (ctx.mode === 'hexagram') return buildHexagramPrompt(ctx);
-  if (ctx.mode === 'qian') return buildQianPrompt(ctx);
-  if (ctx.mode === 'bazi') return buildBaziPrompt(ctx);
-  if (ctx.mode === 'naming') return buildNamingPrompt(ctx);
-  if (ctx.mode === 'dream') return buildDreamPrompt(ctx);
+function languageGuard(language?: string): string {
+  if (language === 'en') {
+    return [
+      'Output language requirement: write the final answer in English only.',
+      'Chinese source text, chart labels, and classical quotes may appear in the input, but do not let them change the final answer language.',
+      'Keep Chinese metaphysical terms only when necessary, and explain them briefly in English when first used.',
+    ].join('\n');
+  }
+  if (language === 'zh-TW') {
+    return [
+      '輸出語言要求：最終回答只能使用繁體中文。',
+      '輸入資料中可能包含英文欄位、拼音或簡體文字，但不得照抄成中英文混合輸出。',
+      '除品牌名、網址、必要專名外，不要使用英文小標題或英文句子。',
+    ].join('\n');
+  }
+  return [
+    '输出语言要求：最终回答只能使用简体中文。',
+    '输入资料中可能包含英文字段、拼音或繁体文字，但不得照抄成中英文混合输出。',
+    '除品牌名、网址、必要专名外，不要使用英文小标题或英文句子。',
+  ].join('\n');
+}
+
+function applyLanguageGuard(prompt: { system: string; user: string }, language?: string): { system: string; user: string } {
+  const guard = languageGuard(language);
+  const label = language === 'en' ? 'Output Language Constraint' : language === 'zh-TW' ? '輸出語言約束' : '输出语言约束';
+  return {
+    system: `${prompt.system}\n\n${guard}`,
+    user: `【${label}】\n${guard}\n\n${prompt.user}`,
+  };
+}
+
+export function buildInterpretPrompt(ctx: InterpretContext, language?: string): { system: string; user: string } {
+  if (ctx.mode === 'hexagram') return applyLanguageGuard(buildHexagramPrompt(ctx), language);
+  if (ctx.mode === 'qian') return applyLanguageGuard(buildQianPrompt(ctx), language);
+  if (ctx.mode === 'bazi') return applyLanguageGuard(buildBaziPrompt(ctx), language);
+  if (ctx.mode === 'naming') return applyLanguageGuard(buildNamingPrompt(ctx), language);
+  if (ctx.mode === 'dream') return applyLanguageGuard(buildDreamPrompt(ctx), language);
   if (ctx.mode === 'yinyuan-red') {
     // 红线测算 prompt 在独立文件 (lib/yinyuan/red-prompts.ts)
-    return buildRedPrompt(ctx);
+    return applyLanguageGuard(buildRedPrompt(ctx), language);
   }
   if (ctx.mode === 'fengshui-bazhai') {
     // 八宅命卦 prompt 在独立文件 (lib/fengshui/prompts.ts)
-    return buildBazhaiPrompt(ctx);
+    return applyLanguageGuard(buildBazhaiPrompt(ctx), language);
   }
   if (ctx.mode === 'fengshui-house') {
     // 阳宅分析 prompt 在独立文件 (lib/fengshui/prompts.ts)
-    return buildHousePrompt(ctx);
+    return applyLanguageGuard(buildHousePrompt(ctx), language);
   }
   if (ctx.mode === 'fengshui-date') {
     // 择日 prompt 在独立文件 (lib/fengshui/prompts.ts)
-    return buildDatePrompt(ctx);
+    return applyLanguageGuard(buildDatePrompt(ctx), language);
   }
   if (ctx.mode === 'fengshui-sha') {
     // 煞气识别 prompt 在独立文件 (lib/fengshui/prompts.ts)
-    return buildShaPrompt(ctx);
+    return applyLanguageGuard(buildShaPrompt(ctx), language);
   }
   if (ctx.mode === 'fengshui-bazi') {
     // 八字配合风水 prompt 在独立文件 (lib/fengshui/prompts.ts)
-    return buildBaziFengshuiPrompt(ctx);
+    return applyLanguageGuard(buildBaziFengshuiPrompt(ctx), language);
   }
-  return { system: '', user: '' };
+  return applyLanguageGuard({ system: '', user: '' }, language);
 }
 
 export {

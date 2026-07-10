@@ -132,6 +132,7 @@ export function BaziClient() {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
+          language: lang,
           question: question.trim() || '请分析我的四柱命盘',
           bazi,
           gender,

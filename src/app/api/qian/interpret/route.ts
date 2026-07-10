@@ -27,6 +27,7 @@ interface RequestBody {
   question: string;
   qian: QianData;
   readingId?: string;
+  language?: string;
 }
 
 function jsonError(error: string, status: number) {
@@ -172,7 +173,7 @@ export async function POST(req: NextRequest) {
           );
           controller.close();
         },
-      });
+      }, body.language);
     },
   });
 

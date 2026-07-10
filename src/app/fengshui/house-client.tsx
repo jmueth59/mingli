@@ -90,6 +90,7 @@ export function HouseClient() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          language: lang,
           sittingMountain: form.sittingMountain,
           moveInYear,
           facing: form.facing || undefined,

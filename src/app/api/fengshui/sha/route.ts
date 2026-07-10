@@ -16,6 +16,7 @@ export async function POST(req: Request) {
     description?: string;
     residentBirthYear?: number;
     question?: string;
+    language?: string;
   };
 
   if (!body.description || body.description.length < 10) {
@@ -99,7 +100,8 @@ export async function POST(req: Request) {
               controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`));
               controller.close();
             },
-          }
+          },
+          body.language
         );
       } catch (e) {
         await creditReservation.refund('ai_stream_exception', { message: String(e) });

@@ -52,18 +52,45 @@ function isExplicitMockMode(): boolean {
   return process.env.MINIMAX_API_KEY === 'mock';
 }
 
+function buildLanguageGuard(language?: string): string {
+  if (language === 'en') {
+    return [
+      'Output language requirement: write the final answer in English only.',
+      'Chinese chart data, corpus excerpts, and classical terms may appear in the input, but the final answer must not mix Chinese prose into English paragraphs.',
+      'Keep Chinese metaphysical terms only when necessary, and explain them briefly in English when first used.',
+    ].join('\n');
+  }
+  if (language === 'zh-TW') {
+    return [
+      '輸出語言要求：最終回答只能使用繁體中文。',
+      '輸入資料中可能包含英文欄位、拼音或簡體文字，但不得照抄成中英文混合輸出。',
+      '除品牌名、網址、必要專名外，不要使用英文小標題或英文句子。',
+    ].join('\n');
+  }
+  return [
+    '输出语言要求：最终回答只能使用简体中文。',
+    '输入资料中可能包含英文字段、拼音或繁体文字，但不得照抄成中英文混合输出。',
+    '除品牌名、网址、必要专名外，不要使用英文小标题或英文句子。',
+  ].join('\n');
+}
+
 function buildSystemPrompt(mode: AnalysisMode, question?: string, baziReport?: string, ziweiReport?: string, language?: string): string {
   const outputLanguage = language === 'en'
     ? 'Output language: English. Keep Chinese metaphysical terms such as Zi Wei, Ba Zi, Ming Gong, Hua Lu, Hua Quan, Hua Ke, and Hua Ji with short English explanations when first used.'
     : language === 'zh-TW'
       ? '輸出語言：繁體中文。除必要英文專名外，整篇必須使用繁體中文。'
       : '输出语言：简体中文。除必要英文专名外，整篇必须使用简体中文。';
+  const disclaimer = language === 'en'
+    ? 'This analysis is for cultural research and entertainment only. It does not constitute medical, investment, marriage, legal, or any other decision-making advice. Destiny is shaped by both personal choices and objective circumstances.'
+    : language === 'zh-TW'
+      ? '本分析僅供文化研究與娛樂參考，不構成醫療、投資、婚姻、法律等任何決策依據。命運由個人選擇與客觀環境共同塑造。'
+      : '本分析仅供文化研究与娱乐参考，不构成医疗、投资、婚姻、法律等任何决策依据。命运由个人选择与客观环境共同塑造。';
   // 系统层人格定位: mingli 资深玄学师, 严谨不武断
   const persona = `你是 mingli（mingli.dev）的资深命理分析师。
 - ${outputLanguage}
 - 你的工作对象是海外华人（懂命理、懂中文）。
 - 必须基于排盘数据 + 算法层补层结论，不允许"凭感觉"推断。
-- 输出末尾必带：「本分析仅供文化研究与娱乐参考，不构成医疗、投资、婚姻、法律等任何决策依据。命运由个人选择与客观环境共同塑造。」
+- 输出末尾必带：「${disclaimer}」
 - 边界情况（旺衰临界、格局模糊、两盘对立）必须显式标注"置信度：低"。
 - 不替用户做决策（投资、择偶、医疗、堕胎等给信号不给指令）。
 - 禁止使用"必然""一定""注定""必离""必病""必发财"等决定论措辞；只能使用"倾向""需要留意""信号较强/较弱"。
@@ -207,7 +234,9 @@ export async function POST(req: NextRequest) {
     snippetChars: 200,
   });
   const corpusText = formatCitationsForPrompt(sourceCitations);
-  const userPrompt = `${prepare.prompt}${corpusText ? `\n\n${corpusText}` : ''}\n\n【命盘数据】\n${prepare.chartText}`;
+  const languageLabel = body.language === 'en' ? 'Output Language Constraint' : body.language === 'zh-TW' ? '輸出語言約束' : '输出语言约束';
+  const chartDataLabel = body.language === 'en' ? 'Chart Data' : body.language === 'zh-TW' ? '命盤資料' : '命盘数据';
+  const userPrompt = `【${languageLabel}】\n${buildLanguageGuard(body.language)}\n\n${prepare.prompt}${corpusText ? `\n\n${corpusText}` : ''}\n\n【${chartDataLabel}】\n${prepare.chartText}`;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({

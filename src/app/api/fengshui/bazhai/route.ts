@@ -26,9 +26,9 @@ function toFiniteInteger(value: unknown): number | null {
 }
 
 export async function POST(req: Request) {
-  let body: Partial<BazhaiInput>;
+  let body: Partial<BazhaiInput> & { language?: string };
   try {
-    body = (await req.json()) as Partial<BazhaiInput>;
+    body = (await req.json()) as Partial<BazhaiInput> & { language?: string };
   } catch {
     return jsonError('Invalid JSON body');
   }
@@ -111,7 +111,8 @@ export async function POST(req: Request) {
               controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`));
               controller.close();
             },
-          }
+          },
+          body.language
         );
       } catch (e) {
         await creditReservation.refund('ai_stream_exception', { message: String(e) });

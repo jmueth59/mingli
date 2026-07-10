@@ -18,6 +18,7 @@ interface RequestBody {
   dreamText?: unknown;
   question?: unknown;
   readingId?: string;
+  language?: string;
 }
 
 function jsonError(error: string, status = 400) {
@@ -151,7 +152,7 @@ export async function POST(req: NextRequest) {
           );
           controller.close();
         },
-      });
+      }, body.language);
     },
   });
 

@@ -99,6 +99,7 @@ export default function HexagramClient() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          language: lang,
           question,
           hexagramName: hex.name,
           guaci: hex.guaci,

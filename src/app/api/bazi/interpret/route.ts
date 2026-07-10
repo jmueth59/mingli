@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
           );
           controller.close();
         },
-      });
+      }, body.language);
     },
   });
 

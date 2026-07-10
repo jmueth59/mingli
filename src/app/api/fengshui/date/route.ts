@@ -21,6 +21,7 @@ export async function POST(req: Request) {
     gender?: 'male' | 'female';
     birthYear?: number;
     question?: string;
+    language?: string;
   };
 
   if (!body.eventType || !VALID_EVENTS.includes(body.eventType)) {
@@ -115,7 +116,8 @@ export async function POST(req: Request) {
               controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`));
               controller.close();
             },
-          }
+          },
+          body.language
         );
       } catch (e) {
         await creditReservation.refund('ai_stream_exception', { message: String(e) });

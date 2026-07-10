@@ -33,6 +33,7 @@ export function DreamClient() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          language: lang,
           dreamText: dreamText.trim(),
           question: question.trim(),
         }),

@@ -27,6 +27,7 @@ export async function POST(req: Request) {
     residentGender?: 'male' | 'female';
     layoutDescription?: string;
     question?: string;
+    language?: string;
   };
 
   // 1. 校验
@@ -129,7 +130,8 @@ export async function POST(req: Request) {
               controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`));
               controller.close();
             },
-          }
+          },
+          body.language
         );
       } catch (e) {
         await creditReservation.refund('ai_stream_exception', { message: String(e) });
