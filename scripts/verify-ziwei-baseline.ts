@@ -1,6 +1,7 @@
 import { generateChart } from '../src/lib/ziwei/algorithm';
 import { createChart, formatChartResult } from '../src/lib/ziwei-skill/calculator/yiqi-core';
 import { buildZiweiCorpusQueries } from '../src/lib/corpus';
+import { getCurrentDateContext } from '../src/lib/current-time';
 
 const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 
@@ -90,6 +91,12 @@ function run() {
   });
   assertEqual('skill leap month keeps positive month', leapMonthChart.ziwei.lunarDate?.month, 2);
   assertEqual('skill leap month flag', leapMonthChart.ziwei.lunarDate?.isLeapMonth, true);
+  const currentDate = getCurrentDateContext();
+  const currentAge = currentDate.year - leapMonthChart.ziwei.birthInfo.year + 1;
+  const currentDaXianGong = leapMonthChart.ziwei.gongs.find((g) => g.daXian?.isCurrent);
+  if (!currentDaXianGong?.daXian || currentAge < currentDaXianGong.daXian.startAge || currentAge > currentDaXianGong.daXian.endAge) {
+    throw new Error(`current da-xian should use app current year ${currentDate.year}`);
+  }
 
   const leapMonthFromLunarInput = summaryFromSkillChart({
     year: 2023,

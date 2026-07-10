@@ -4,6 +4,7 @@
 import { buildRedPrompt, type RedContext } from '@/lib/yinyuan/red-prompts';
 import { buildBazhaiPrompt, buildHousePrompt, buildDatePrompt, buildShaPrompt, buildBaziFengshuiPrompt, type FengshuiBazhaiContext, type FengshuiHouseContext, type FengshuiDateContext, type FengshuiShaContext, type FengshuiBaziContext } from '@/lib/fengshui/prompts';
 import { formatCitationsForPrompt, type CorpusCitation } from '@/lib/corpus';
+import { buildCurrentDatePrompt } from '@/lib/current-time';
 
 export interface HexagramContext {
   mode: 'hexagram';
@@ -401,10 +402,12 @@ function languageGuard(language?: string): string {
 
 function applyLanguageGuard(prompt: { system: string; user: string }, language?: string): { system: string; user: string } {
   const guard = languageGuard(language);
+  const currentDate = buildCurrentDatePrompt(language);
   const label = language === 'en' ? 'Output Language Constraint' : language === 'zh-TW' ? '輸出語言約束' : '输出语言约束';
+  const dateLabel = language === 'en' ? 'Current Date Context' : language === 'zh-TW' ? '當前日期依據' : '当前日期依据';
   return {
-    system: `${prompt.system}\n\n${guard}`,
-    user: `【${label}】\n${guard}\n\n${prompt.user}`,
+    system: `${prompt.system}\n\n${guard}\n\n${currentDate}`,
+    user: `【${label}】\n${guard}\n\n【${dateLabel}】\n${currentDate}\n\n${prompt.user}`,
   };
 }
 

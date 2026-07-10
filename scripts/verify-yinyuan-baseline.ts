@@ -1,5 +1,6 @@
 import { buildRedPrompt } from '../src/lib/yinyuan/red-prompts';
 import { calcRedLine } from '../src/lib/yinyuan/red';
+import { getCurrentDateContext } from '../src/lib/current-time';
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -21,6 +22,9 @@ const femaleLateZi = calcRedLine({
   focus: 'timing',
   question: '今年是否适合主动认识新朋友?',
 });
+const currentDate = getCurrentDateContext();
+assertEqual('yinyuan current year uses app current date', femaleLateZi.currentYear.year, currentDate.year);
+assertEqual('yinyuan yearly window starts at current year', femaleLateZi.yearlyFortune[0]?.year, currentDate.year);
 assertEqual('female late zi day master', femaleLateZi.bazi.dayMaster, '戊');
 assertEqual('female late zi day zhi', femaleLateZi.bazi.dayZhi, '寅');
 assertEqual('female late zi year zhi', femaleLateZi.bazi.yearZhi, '亥');

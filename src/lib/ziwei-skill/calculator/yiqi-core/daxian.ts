@@ -1,6 +1,7 @@
 // 大运计算模块
 
 import { Tiangan, Dizhi } from './types';
+import { getCurrentYearInTimeZone } from '@/lib/current-time';
 
 /**
  * 天干数组
@@ -93,7 +94,7 @@ export function getDaXianForGong(gongIndex: number, daXianList: DaXianInfo[]): D
 /**
  * 计算虚岁
  */
-export function calculateXuSui(birthYear: number, currentYear: number = new Date().getFullYear()): number {
+export function calculateXuSui(birthYear: number, currentYear: number = getCurrentYearInTimeZone()): number {
   return currentYear - birthYear + 1;
 }
 

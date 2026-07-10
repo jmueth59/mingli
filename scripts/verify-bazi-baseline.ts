@@ -1,5 +1,6 @@
 import { calcBazi, equationOfTimeMinutes } from '../src/lib/bazi/bazi';
 import { buildInterpretPrompt } from '../src/lib/interpret/prompts';
+import { getCurrentDateContext } from '../src/lib/current-time';
 
 function assertEqual(label: string, actual: unknown, expected: unknown) {
   if (actual !== expected) {
@@ -110,7 +111,11 @@ const prompt = buildInterpretPrompt({
   inputSolar: trueSolarChengdu.inputSolar,
   timeAdjustment: trueSolarChengdu.timeAdjustment,
 });
+const currentDate = getCurrentDateContext();
+assertEqual('bazi current year uses app current date', trueSolarChengdu.currentYear.year, currentDate.year);
 assert(!prompt.user.includes('[object Object]'), 'bazi prompt must not serialize pillars as objects');
+assert(prompt.user.includes(`当前公历年份：${currentDate.year}`), 'bazi prompt should include current Gregorian year');
+assert(prompt.user.includes(`当前系统日期：${currentDate.date}`), 'bazi prompt should include current system date');
 assert(prompt.user.includes('年柱: 癸卯'), 'bazi prompt should include readable year pillar');
 assert(prompt.user.includes('真太阳时校正'), 'bazi prompt should include true solar time adjustment');
 assert(prompt.user.includes('原始输入: 2024 年 1 月 1 日 1:10'), 'bazi prompt should include original input time');

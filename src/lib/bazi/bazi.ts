@@ -2,6 +2,7 @@
 // 排出: 四柱 (年月日时) + 大运 + 流年 + 十神 + 用神
 
 import * as lunar from 'lunar-javascript';
+import { getCurrentDateContext } from '@/lib/current-time';
 const { Solar } = lunar as any;
 
 export interface BaziPillar {
@@ -329,8 +330,8 @@ export function calcBazi(
   }
 
   // 当前流年
-  const now = new Date();
-  const curYearSolar = Solar.fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
+  const now = getCurrentDateContext();
+  const curYearSolar = Solar.fromYmd(now.year, now.month, now.day);
   const curYearLunar = curYearSolar.getLunar();
   const curYearGZ = (curYearLunar as any).getYearInGanZhi?.() || (curYearLunar as any).getYearInGanZhi;
 
@@ -355,7 +356,7 @@ export function calcBazi(
     avoidGod,
     dayun,
     currentYear: {
-      year: now.getFullYear(),
+      year: now.year,
       ganzhi: curYearGZ,
       gan: curYearGZ[0],
       zhi: curYearGZ[1] || '',

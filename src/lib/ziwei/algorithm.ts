@@ -5,6 +5,7 @@
 
 import { astro } from 'iztro';
 import { Solar } from 'lunar-javascript';
+import { getCurrentYearInTimeZone } from '@/lib/current-time';
 import type { BirthInfo, LunarInfo, Star, Palace, DaXian, ZiweiChart } from './types';
 import { BRANCHES, STEMS } from './constants';
 // 飞星派工具仅供导出，不再在排盘时调用（倪师《天纪 03》：四化星永远固定不动）
@@ -111,7 +112,7 @@ export function generateChart(birthInfo: BirthInfo): ZiweiChart {
   });
 
   // ── 当前年龄 & 大限 ──
-  const currentYear = new Date().getFullYear();
+  const currentYear = getCurrentYearInTimeZone();
   const currentAge  = currentYear - year;
 
   palaces.forEach(p => {

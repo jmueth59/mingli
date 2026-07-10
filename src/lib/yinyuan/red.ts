@@ -11,6 +11,7 @@
 
 import * as lunar from 'lunar-javascript';
 import { calcBazi, type BaziResult } from '@/lib/bazi/bazi';
+import { getCurrentYearInTimeZone } from '@/lib/current-time';
 import type { YinyuanInput, RedLineResult, TaohuaPosition, TimeWindow } from './types';
 const { Solar } = lunar as any;
 
@@ -75,7 +76,7 @@ const ELEMENT_PORTRAIT: Record<'木' | '火' | '土' | '金' | '水', {
 
 // 简化:基于当前年干支 + 用户年支,推算未来 5 年
 function calcYearlyFortune(bazi: BaziResult): TimeWindow[] {
-  const now = new Date().getFullYear();
+  const now = getCurrentYearInTimeZone();
   const userZhi = bazi.fourPillars.year.zhi;
   // 60 甲子序列
   const GAN_LIST = ['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'];

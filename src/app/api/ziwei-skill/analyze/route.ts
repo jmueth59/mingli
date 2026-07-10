@@ -26,6 +26,7 @@ import type { AiCreditReservation } from '@/lib/payment/entitlements';
 import { buildZiweiCorpusQueries } from '@/lib/corpus';
 import { formatCitationsForPrompt } from '@/lib/corpus/format';
 import { findCorpusCitations } from '@/lib/corpus/search';
+import { buildCurrentDatePrompt } from '@/lib/current-time';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -85,9 +86,11 @@ function buildSystemPrompt(mode: AnalysisMode, question?: string, baziReport?: s
     : language === 'zh-TW'
       ? '本分析僅供文化研究與娛樂參考，不構成醫療、投資、婚姻、法律等任何決策依據。命運由個人選擇與客觀環境共同塑造。'
       : '本分析仅供文化研究与娱乐参考，不构成医疗、投资、婚姻、法律等任何决策依据。命运由个人选择与客观环境共同塑造。';
+  const currentDate = buildCurrentDatePrompt(language);
   // 系统层人格定位: mingli 资深玄学师, 严谨不武断
   const persona = `你是 mingli（mingli.dev）的资深命理分析师。
 - ${outputLanguage}
+- ${currentDate}
 - 你的工作对象是海外华人（懂命理、懂中文）。
 - 必须基于排盘数据 + 算法层补层结论，不允许"凭感觉"推断。
 - 输出末尾必带：「${disclaimer}」
@@ -235,8 +238,9 @@ export async function POST(req: NextRequest) {
   });
   const corpusText = formatCitationsForPrompt(sourceCitations);
   const languageLabel = body.language === 'en' ? 'Output Language Constraint' : body.language === 'zh-TW' ? '輸出語言約束' : '输出语言约束';
+  const dateLabel = body.language === 'en' ? 'Current Date Context' : body.language === 'zh-TW' ? '當前日期依據' : '当前日期依据';
   const chartDataLabel = body.language === 'en' ? 'Chart Data' : body.language === 'zh-TW' ? '命盤資料' : '命盘数据';
-  const userPrompt = `【${languageLabel}】\n${buildLanguageGuard(body.language)}\n\n${prepare.prompt}${corpusText ? `\n\n${corpusText}` : ''}\n\n【${chartDataLabel}】\n${prepare.chartText}`;
+  const userPrompt = `【${languageLabel}】\n${buildLanguageGuard(body.language)}\n\n【${dateLabel}】\n${buildCurrentDatePrompt(body.language)}\n\n${prepare.prompt}${corpusText ? `\n\n${corpusText}` : ''}\n\n【${chartDataLabel}】\n${prepare.chartText}`;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
