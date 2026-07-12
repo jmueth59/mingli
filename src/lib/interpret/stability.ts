@@ -96,41 +96,54 @@ function extractWangShuai(text: string): string | null {
 }
 
 function extractTiaoHouYongShen(text: string): string[] {
-  // 调候表述变体多:
-  //   - "调候用神: 甲、丙、癸" (天干列表)
-  //   - "喜用: 木、水" (五行列表)
-  //   - "调候喜木水" (五行紧邻)
-  //   - "喜金水木" (五行简写)
-  // 我们两种都抓, 返回 mixed 数组
+  // 调候表述变体 (按匹配优先级排列):
+  //   1. 显式声明: "调候用神: 甲、丙、癸" / "调候: 木、水"
+  //   2. 章节内五行归属: "喜用: 木水" / "喜金水木" / "调候喜木水"
+  //   3. 散落表述: "X 为喜用" / "X 为忌" (X 是天干或五行)
+  // 注意: 我们只抓"喜用"侧, 不抓"忌讳"侧 (避免噪声)
+  // 返回 mixed Set (天干 + 五行), 由 checkTiaoHou 统一映射
   const hits = new Set<string>();
-  // 天干
   const tianGan = '甲乙丙丁戊己庚辛壬癸';
-  const tianGanPatterns = [
-    /(?:调候用神|调候|喜用|喜神)[为:：是为]?\s*([甲乙丙丁戊己庚辛壬癸][、,\s和与及]*)+/g,
-    /(?:调候|喜用)[^。]*?为\s*([甲乙丙丁戊己庚辛壬癸]+)/g,
-  ];
-  for (const re of tianGanPatterns) {
-    const matches = text.matchAll(re);
-    for (const m of matches) {
+  const wuXing = '木火土金水';
+
+  // 1. 显式天干列表 (调候用神: / 喜神: 等)
+  const tgExplicit = /(?:调候用神|调候|喜用|喜神|用神)[为:：是为是为]?\s*([甲乙丙丁戊己庚辛壬癸][、,\s和与及]*)+/g;
+  // 2. 显式五行列表
+  const wxExplicit = /(?:调候用神|调候|喜用|喜神|用神)[为:：是为是为]?\s*([木火土金水][、,\s和与及]*)+/g;
+  // 3. "调候喜 X" 紧邻
+  const wxTiaoHou = /调候喜\s*([木火土金水]+)/g;
+  // 4. "喜 X" 限定窗口 (喜 + 5-15 字 + 五行列表), 排除"忌"语境
+  // 排除模式: 忌讳|为忌|不喜|忌神 都剔除
+  const wxProximity = /喜[^。\n]{0,15}?([木火土金水][、,\s和与及]*)+/g;
+  // 5. "X 为喜用" 模式 (X 是天干或五行, 前面是单字, 避免把"水调候"也抓)
+  const tgAssignment = /([甲乙丙丁戊己庚辛壬癸])(?:[^。\n]{0,3})?(?:为|是|属)?(?:喜用|喜神|调候用神)/g;
+  const wxAssignment = /([木火土金水])(?:[^。\n]{0,3})?(?:为|是|属)?(?:喜用|喜神|调候用神)/g;
+
+  // 应用所有模式
+  const allPatterns = [tgExplicit, wxExplicit, wxTiaoHou, wxProximity, tgAssignment, wxAssignment];
+  for (const re of allPatterns) {
+    for (const m of text.matchAll(re)) {
       for (const c of m[1]) {
         if (tianGan.includes(c)) hits.add(c);
+        else if (wuXing.includes(c)) hits.add(c);
       }
     }
   }
-  // 五行
-  const wuXing = '木火土金水';
-  const wxPatterns = [
-    /喜(?:用)?(?:五行)?[为:：是为]?\s*([木火土金水][、,\s和与及]*)+/g,
-    /调候喜\s*([木火土金水]+)/g,
+
+  // 过滤: 任何被"忌讳|为忌|不喜|忌神"上下文"附近"捕获的五行要剔除
+  // 用单独的过滤: 在原文里搜 "忌讳..X" / "X 为忌" 等, 这些 X 排除
+  const jiPatterns = [
+    /(?:忌讳|为忌|不喜|忌神)[^。\n]{0,10}?([木火土金水甲乙丙丁戊己庚辛壬癸])/g,
+    /([木火土金水甲乙丙丁戊己庚辛壬癸])[^。\n]{0,5}?(?:为忌|忌讳)/g,
   ];
-  for (const re of wxPatterns) {
-    const matches = text.matchAll(re);
-    for (const m of matches) {
-      for (const c of m[1]) {
-        if (wuXing.includes(c)) hits.add(c);
-      }
+  const jiHits = new Set<string>();
+  for (const re of jiPatterns) {
+    for (const m of text.matchAll(re)) {
+      jiHits.add(m[1]);
     }
   }
+  for (const x of jiHits) hits.delete(x);
+
   return Array.from(hits);
 }
 
