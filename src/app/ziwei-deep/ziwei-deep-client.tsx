@@ -321,7 +321,7 @@ export default function ZiweiDeepClient() {
   };
 
   return (
-    <main className={`mx-auto px-4 py-8 md:py-12 ${step === 'ziwei-result' ? 'max-w-[1680px]' : 'max-w-5xl'}`}>
+    <main className={step === 'ziwei-result' ? 'w-full max-w-none px-0 py-0' : 'mx-auto max-w-5xl px-4 py-8 md:py-12'}>
       {(step === 'mode' || step === 'birth') && <div className="mb-8 text-center">
         <h1 className="font-heading text-3xl tracking-[-0.02em] md:text-4xl">
           {lang === 'en' ? 'Deep Ziwei Reading' : lang === 'zh-TW' ? '紫微深度解讀' : '紫微深度解读'}
@@ -692,9 +692,9 @@ const TOPIC_GONGS = [
   { key: 'career', label: '事业', gongs: ['官禄宫', '迁移宫'] },
   { key: 'wealth', label: '财运', gongs: ['财帛宫', '田宅宫'] },
   { key: 'love', label: '感情', gongs: ['夫妻宫', '福德宫'] },
-  { key: 'character', label: '性格', gongs: ['命宫', '福德宫'] },
   { key: 'health', label: '健康', gongs: ['疾厄宫', '父母宫'] },
   { key: 'people', label: '人际', gongs: ['交友宫', '兄弟宫'] },
+  { key: 'migration', label: '迁移', gongs: ['迁移宫', '官禄宫'] },
 ];
 
 function formatClock(input?: { year: number; month: number; day: number; hour: number; minute: number }) {
@@ -705,6 +705,44 @@ function formatClock(input?: { year: number; month: number; day: number; hour: n
 function gongStars(gong?: ZiweiGongData) {
   if (!gong) return '无明确星曜';
   return [...(gong.mainStars || []), ...(gong.auxStars || []).slice(0, 3)].join(' · ') || '无主星';
+}
+
+const MAIN_STAR_PROFILES: Record<string, { title: [string, string]; summary: string }> = {
+  紫微: { title: ['执中定局', '统筹而成'], summary: '紫微坐命重在统筹与定盘。优势来自整合资源、建立秩序，并在复杂局面中形成稳定的判断中心。' },
+  天机: { title: ['因势谋变', '以智开局'], summary: '天机坐命强调观察、推演与调整。面对变化时，先识别结构，再选择成本更低、回旋余地更大的路径。' },
+  太阳: { title: ['向明而行', '以责立势'], summary: '太阳坐命重视公开、担当与影响力。清晰表达立场、持续兑现责任，往往比短期技巧更能累积位置。' },
+  武曲: { title: ['以实立身', '以序聚财'], summary: '武曲坐命强调执行、边界与资源效率。把目标拆成可衡量的步骤，是释放命盘行动力的关键。' },
+  天同: { title: ['守和养势', '顺时而进'], summary: '天同坐命重视关系质量与内在安定。真正的成长来自在舒适与进取之间建立清楚节奏。' },
+  廉贞: { title: ['辨界明志', '借势成局'], summary: '廉贞坐命对规则、人情与边界更敏感。清楚辨别欲望与目标，能减少关系消耗并提升决策质量。' },
+  天府: { title: ['厚积成仓', '稳中开局'], summary: '天府坐命擅长承载、配置与长期经营。优势不在急进，而在把资源沉淀为可持续的系统。' },
+  太阴: { title: ['藏锋蓄势', '以静察微'], summary: '太阴坐命重视细节、感受与安全边界。耐心观察并积累专业深度，更容易形成不易替代的优势。' },
+  贪狼: { title: ['广纳百川', '因缘成势'], summary: '贪狼坐命拥有较强的连接与探索倾向。聚焦真正有复利的关系和能力，能避免兴趣过度分散。' },
+  巨门: { title: ['辨疑见真', '以言立论'], summary: '巨门坐命善于发现矛盾、追问因果。把质疑转化为清晰论证，比停留在争辩更能建立影响力。' },
+  天相: { title: ['持衡定分', '协同成事'], summary: '天相坐命强调公平、协作与角色边界。明确责任和标准，是维护关系并推动事情落地的基础。' },
+  天梁: { title: ['守正担责', '历事成望'], summary: '天梁坐命重视原则、经验与保护责任。把判断建立在事实和长期后果上，更容易获得稳定信任。' },
+  七杀: { title: ['决断开锋', '于险立序'], summary: '七杀坐命面对压力时更能集中力量。先确认风险边界，再果断行动，能让冲劲转化为有效突破。' },
+  破军: { title: ['破局而立', '行势而成'], summary: '破军坐命的优势不在守成，而在看见旧结构的限制后重建路径。变化越大，越需要保留清晰边界与长期主线。' },
+};
+
+function getMainProfile(gong?: ZiweiGongData) {
+  const mainStar = gong?.mainStars?.[0] || '';
+  return MAIN_STAR_PROFILES[mainStar] || {
+    title: ['观局识势', '循证而行'] as [string, string],
+    summary: '命盘结构需要结合命宫、三方四正与当前大限共同观察。先确认稳定事实，再讨论阶段性的选择与倾向。',
+  };
+}
+
+function buildStageNodes(birthYear: number | undefined, startAge: number, endAge: number) {
+  const span = Math.max(1, endAge - startAge);
+  return [0, 0.34, 0.67, 1].map((ratio, index) => {
+    const age = Math.round(startAge + span * ratio);
+    return {
+      age,
+      year: birthYear ? birthYear + age - 1 : null,
+      title: ['阶段开启', '结构成形', '方向验证', '阶段交接'][index],
+      text: ['确认本阶段的主轴与资源边界。', '观察有效路径并减少分散投入。', '依据现实反馈调整节奏与协作方式。', '沉淀经验，为下一阶段预留空间。'][index],
+    };
+  });
 }
 
 function ZiweiWorkbench({
@@ -743,20 +781,38 @@ function ZiweiWorkbench({
   const fuQiGong = gongs.find((gong) => gong.gong === '夫妻宫');
   const qianYiGong = gongs.find((gong) => gong.gong === '迁移宫');
   const selectedDaXianGong = gongs.find((gong) => gong.daXian && `${gong.daXian.startAge}-${gong.daXian.endAge}` === selectedRange);
+  const profile = getMainProfile(mingGong);
+  const selectedDaXian = selectedDaXianGong?.daXian;
+  const stageNodes = selectedDaXian
+    ? buildStageNodes(chart.inputBirthInfo?.year, selectedDaXian.startAge, selectedDaXian.endAge)
+    : [];
 
   return (
-    <div className="overflow-hidden border border-border/70 bg-background/75 shadow-[0_24px_80px_-50px_rgba(69,181,162,.35)]">
-      <div className="grid min-h-[760px] lg:grid-cols-[minmax(520px,40%)_1fr]">
-        <aside className="border-b border-border/70 bg-card/45 p-4 lg:border-b-0 lg:border-r lg:p-5">
+    <div className="relative overflow-hidden border-y border-[#1d2a26] bg-[#090b0a] text-[#e8e3d8] shadow-[0_24px_90px_-54px_rgba(55,183,162,.45)]">
+      <header className="flex min-h-16 items-center gap-5 border-b border-[#1d2a26] bg-[#080a09] px-5 py-3 md:px-8">
+        <div>
+          <p className="font-heading text-base text-[#e8e3d8]">紫微深度解读</p>
+          <p className="mt-1 text-[10px] uppercase tracking-[.18em] text-[#5f6c66]">Zi Wei Dou Shu Workbench</p>
+        </div>
+        <span className="hidden h-7 w-px bg-[#1d2a26] sm:block" />
+        <p className="hidden text-xs text-[#8b9690] sm:block">命盘分析 / 十二宫工作台</p>
+        <div className="ml-auto text-right text-[11px] text-[#8b9690]">
+          <span className="block text-[#e8e3d8]">{formatClock(chart.inputBirthInfo)}</span>
+          <span className="mt-1 block text-[#37b7a2]">真太阳时 {formatClock(chart.effectiveBirthInfo).split(' ').at(-1)}</span>
+        </div>
+      </header>
+
+      <div className="grid min-h-[calc(100vh-8rem)] xl:grid-cols-[minmax(520px,39vw)_1fr]">
+        <aside className="border-b border-[#1d2a26] bg-[#0b0f0d] p-4 md:p-6 xl:border-b-0 xl:border-r">
           <div className="mb-4 flex items-end justify-between gap-4">
             <div>
-              <p className="text-[10px] uppercase text-jade">Zi Wei Dou Shu / Chart</p>
-              <h2 className="mt-1 font-heading text-xl">本命十二宫</h2>
+              <p className="text-[10px] uppercase tracking-[.18em] text-[#37b7a2]">Zi Wei Dou Shu / Chart</p>
+              <h2 className="mt-2 font-heading text-xl text-[#e8e3d8]">本命盘</h2>
             </div>
-            <span className="text-xs text-muted-foreground">{chart.ziwei?.yinYang} · {chart.ziwei?.wuXingJu?.name}</span>
+            <span className="text-xs text-[#8b9690]">{chart.ziwei?.yinYang} · {chart.ziwei?.wuXingJu?.name}</span>
           </div>
 
-          <div className="grid auto-rows-[132px] grid-cols-4 border-l border-t border-border/70 xl:auto-rows-[145px]">
+          <div className="grid auto-rows-[108px] grid-cols-4 border-l border-t border-[#40574f] bg-[#0c120f] sm:auto-rows-[132px] xl:auto-rows-[154px]">
             {gongs.map((gong) => {
               const position = PALACE_POSITIONS[gong.dizhi];
               if (!position) return null;
@@ -769,49 +825,49 @@ function ZiweiWorkbench({
                   type="button"
                   style={{ gridColumn: position.column, gridRow: position.row }}
                   onClick={() => gong.daXian && setSelectedRange(range)}
-                  className={`relative overflow-hidden border-b border-r p-2.5 text-left transition-colors ${topicActive || daXianActive ? 'bg-jade/10 ring-1 ring-inset ring-jade/60' : 'bg-background/35 hover:bg-muted/35'}`}
+                  className={`relative overflow-hidden border-b border-r border-[#2b3934] p-2 text-left transition-colors sm:p-3 ${topicActive || daXianActive ? 'bg-[#11251f] ring-1 ring-inset ring-[#47ad9e] shadow-[inset_0_0_0_1px_rgba(71,173,158,.45),0_0_28px_rgba(55,183,162,.10)]' : 'bg-[#0c120f] hover:bg-[#101915]'}`}
                 >
-                  <div className="flex items-start justify-between gap-2 text-[10px] text-muted-foreground">
+                  <div className="flex items-start justify-between gap-2 text-[9px] text-[#71817a] sm:text-[10px]">
                     <span>{gong.tiangan}{gong.dizhi}</span>
                     {gong.daXian && <span>{range}</span>}
                   </div>
-                  <div className="mt-2 font-heading text-sm text-foreground">{gong.gong}</div>
-                  <div className="mt-1.5 line-clamp-3 text-[11px] leading-5 text-muted-foreground">
-                    {(gong.mainStars || []).map((star) => <span key={star} className="mr-1 text-brand">{star}</span>)}
+                  <div className="mt-2 font-heading text-xs text-[#ad796e] sm:text-sm">{gong.gong.replace('宫', '')}</div>
+                  <div className="mt-1 line-clamp-3 text-[9px] leading-4 text-[#8b9690] sm:mt-2 sm:text-[11px] sm:leading-5">
+                    {(gong.mainStars || []).map((star) => <span key={star} className="mr-1 font-heading text-[#c7aa6c]">{star}</span>)}
                     {(gong.auxStars || []).slice(0, 4).map((star) => <span key={star} className="mr-1">{star}</span>)}
                   </div>
-                  {!!gong.sihua?.length && <div className="absolute bottom-2 right-2 text-[10px] text-jade">{gong.sihua.map((item) => `${item.star}${item.hua}`).join(' · ')}</div>}
+                  {!!gong.sihua?.length && <div className="absolute bottom-1.5 right-1.5 text-[8px] text-[#d56a5f] sm:bottom-2 sm:right-2 sm:text-[10px]">{gong.sihua.map((item) => `${item.star}${item.hua}`).join(' · ')}</div>}
                 </button>
               );
             })}
 
-            <div className="col-start-2 col-end-4 row-start-2 row-end-4 flex flex-col items-center justify-center border-b border-r border-border/70 bg-background/70 p-5 text-center">
-              <Orbit className="h-6 w-6 text-jade" />
-              <div className="mt-3 font-heading text-lg">{chart.ziwei?.yinYang} · {chart.ziwei?.wuXingJu?.name}</div>
-              <div className="mt-2 text-xs leading-5 text-muted-foreground">
+            <div className="col-start-2 col-end-4 row-start-2 row-end-4 flex flex-col items-center justify-center border-b border-r border-[#2b3934] bg-[#0d1511] p-3 text-center sm:p-5">
+              <Orbit className="hidden h-5 w-5 text-[#37b7a2] sm:block" />
+              <div className="font-heading text-sm tracking-[.08em] text-[#e8e3d8] sm:mt-3 sm:text-lg">{chart.ziwei?.yinYang} · {chart.ziwei?.wuXingJu?.name}</div>
+              <div className="mt-2 text-[9px] leading-4 text-[#8b9690] sm:text-xs sm:leading-5">
                 钟表时间 {formatClock(chart.inputBirthInfo)}
                 <br />
                 真太阳时 {formatClock(chart.effectiveBirthInfo)}
               </div>
               {chart.timeAdjustment && (
-                <div className="mt-3 border border-jade/25 px-3 py-1.5 text-[11px] text-jade">
+                <div className="mt-2 rounded-full border border-[#496057] px-3 py-1 text-[9px] text-[#37b7a2] sm:mt-3 sm:px-4 sm:text-[11px]">
                   总校正 {chart.timeAdjustment.totalCorrectionMinutes > 0 ? '+' : ''}{chart.timeAdjustment.totalCorrectionMinutes} 分钟
                 </div>
               )}
             </div>
           </div>
 
-          <div className="mt-5 border-t border-border/60 pt-4">
+          <div className="mt-5 border-t border-[#1d2a26] pt-4">
             <div className="mb-2 flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">大限层 · 点击联动宫位</span>
-              {selectedDaXianGong && <span className="text-jade">{selectedDaXianGong.gong}</span>}
+              <span className="text-[#8b9690]">时间层 · 选择后右侧解读与盘面同步联动</span>
+              {selectedDaXianGong && <span className="text-[#37b7a2]">{selectedDaXianGong.gong}</span>}
             </div>
             <div className="flex gap-2 overflow-x-auto pb-2">
               {gongs.filter((gong) => gong.daXian).sort((a, b) => (a.daXian?.startAge || 0) - (b.daXian?.startAge || 0)).map((gong) => {
                 const range = `${gong.daXian!.startAge}-${gong.daXian!.endAge}`;
                 return (
-                  <button key={range} type="button" onClick={() => setSelectedRange(range)} className={`min-w-[82px] border px-3 py-2 text-left text-xs ${selectedRange === range ? 'border-jade/60 bg-jade/10 text-jade' : 'border-border/60 text-muted-foreground'}`}>
-                    <span>{range} 岁</span><b className="mt-1 block font-heading text-sm text-foreground">{gong.gong.replace('宫', '')}</b>
+                  <button key={range} type="button" onClick={() => setSelectedRange(range)} className={`min-w-[82px] border px-3 py-2 text-left text-xs ${selectedRange === range ? 'border-[#46a596] bg-[#11251f] text-[#37b7a2]' : 'border-[#27352f] text-[#8b9690] hover:border-[#40574f]'}`}>
+                    <span>{range} 岁</span><b className="mt-1 block font-heading text-sm text-[#e8e3d8]">{gong.gong.replace('宫', '')}</b>
                   </button>
                 );
               })}
@@ -819,34 +875,34 @@ function ZiweiWorkbench({
           </div>
         </aside>
 
-        <section className="min-w-0 bg-background/60">
-          <div className="border-b border-border/60 px-5 py-4 lg:px-8">
-            <div className="inline-flex border border-border/70 bg-muted/20 p-1">
-              <button type="button" onClick={() => setPanel('analysis')} className={`px-4 py-2 text-sm ${panel === 'analysis' ? 'bg-card text-foreground' : 'text-muted-foreground'}`}>命盘分析</button>
-              <button type="button" onClick={() => setPanel('reading')} className={`flex items-center gap-2 px-4 py-2 text-sm ${panel === 'reading' ? 'bg-card text-foreground' : 'text-muted-foreground'}`}><MessageSquareText className="h-4 w-4" />AI 解读</button>
+        <section className="min-w-0 bg-[#0a0d0b]">
+          <div className="px-5 pt-5 md:px-8 xl:px-12 xl:pt-7">
+            <div className="inline-flex gap-1">
+              <button type="button" onClick={() => setPanel('analysis')} className={`rounded-[4px] border px-4 py-2 text-sm ${panel === 'analysis' ? 'border-[#42534d] bg-[#141d19] text-[#e8e3d8]' : 'border-transparent text-[#8b9690]'}`}>命盘分析</button>
+              <button type="button" onClick={() => setPanel('reading')} className={`flex items-center gap-2 rounded-[4px] border px-4 py-2 text-sm ${panel === 'reading' ? 'border-[#42534d] bg-[#141d19] text-[#e8e3d8]' : 'border-transparent text-[#8b9690]'}`}><MessageSquareText className="h-4 w-4" />AI 解读</button>
             </div>
           </div>
 
           {panel === 'analysis' ? (
             <>
-              <div className="flex gap-6 overflow-x-auto border-b border-border/60 px-5 py-3 lg:px-8">
+              <div className="mx-5 mt-5 flex gap-6 overflow-x-auto border-y border-[#1d2a26] py-3 md:mx-8 xl:mx-12">
                 {TOPIC_GONGS.map((item) => (
-                  <button key={item.key} type="button" onClick={() => setTopic(item.key)} className={`relative whitespace-nowrap py-1 text-sm ${topic === item.key ? 'text-foreground after:absolute after:-bottom-3 after:left-0 after:right-0 after:h-0.5 after:bg-jade' : 'text-muted-foreground'}`}>{item.label}</button>
+                  <button key={item.key} type="button" onClick={() => setTopic(item.key)} className={`relative whitespace-nowrap py-1 text-sm ${topic === item.key ? 'text-[#e8e3d8] after:absolute after:-bottom-3 after:left-0 after:right-0 after:h-0.5 after:bg-[#37b7a2]' : 'text-[#7d8882]'}`}>{item.label}</button>
                 ))}
               </div>
 
-              <div className="p-5 lg:p-8">
-                <div className="grid gap-8 border-b border-border/60 pb-8 xl:grid-cols-[1fr_360px]">
+              <div className="px-5 pb-12 md:px-8 xl:px-12">
+                <div className="grid gap-8 border-b border-[#1d2a26] py-9 xl:grid-cols-[1.05fr_.95fr] xl:gap-10">
                   <div>
-                    <p className="text-xs text-jade">命宫主轴 · {gongStars(mingGong)}</p>
-                    <h1 className="mt-4 font-heading text-3xl leading-tight md:text-4xl">命盘有据，<br />结论可追</h1>
-                    <p className="mt-4 max-w-2xl text-sm leading-7 text-muted-foreground">
-                      当前查看「{topicConfig.label}」。右侧摘要只展示宫位与星曜依据，完整判断以 AI 解读和机械稳定性校验共同为准。
+                    <p className="text-[11px] uppercase tracking-[.12em] text-[#37b7a2]">命宫主轴 · {gongStars(mingGong)}</p>
+                    <h1 className="mt-3 font-heading text-[36px] leading-[1.14] text-[#e8e3d8] md:text-[42px]">{profile.title[0]}，<br />{profile.title[1]}</h1>
+                    <p className="mt-4 max-w-xl text-[15px] leading-8 text-[#a8afa9]">
+                      {profile.summary} 当前查看「{topicConfig.label}」，所有摘要均可回溯到对应宫位和星曜。
                     </p>
-                    <div className="mt-5 flex flex-wrap gap-2 text-xs">
+                    <div className="mt-5 flex flex-wrap gap-3 text-xs">
                       {topicConfig.gongs.map((gongName) => {
                         const gong = gongs.find((item) => item.gong === gongName);
-                        return <span key={gongName} className="border border-border/70 px-3 py-1.5 text-brand">{gongName}：{gongStars(gong)}</span>;
+                        return <span key={gongName} className="border border-[#31453e] px-3 py-1.5 text-[#b69a59]">{gongName}：{gongStars(gong)}</span>;
                       })}
                     </div>
                   </div>
@@ -859,38 +915,54 @@ function ZiweiWorkbench({
                   <InsightPanel icon={<Sparkles className="h-4 w-4" />} title="发展轴线" text={`官禄 / 迁移：${gongStars(guanLuGong)}；${gongStars(qianYiGong)}`} />
                 </div>
 
-                <div className="border-t border-border/60 pt-6">
+                <div className="border-t border-[#1d2a26] pt-7">
                   <div className="flex items-end justify-between gap-4">
-                    <div><p className="text-[10px] uppercase text-jade">Traceable Reading</p><h2 className="mt-1 font-heading text-xl">命盘依据</h2></div>
-                    <span className="text-xs text-muted-foreground">展开查看完整算法排盘文本</span>
+                    <div><p className="text-[10px] uppercase tracking-[.18em] text-[#37b7a2]">Traceable Reading</p><h2 className="mt-2 font-heading text-2xl text-[#e8e3d8]">命盘依据</h2></div>
+                    <span className="hidden text-xs text-[#8b9690] sm:block">展开查看完整算法排盘文本</span>
                   </div>
-                  <div className="mt-4 border-t border-border/60">
+                  <div className="mt-4 border-t border-[#26362f]">
                     <EvidenceRow title="命宫主轴" text={`${mingGong?.tiangan || ''}${mingGong?.dizhi || ''} · ${gongStars(mingGong)}`} />
                     <EvidenceRow title="三方四正" text={`官禄：${gongStars(guanLuGong)}；迁移：${gongStars(qianYiGong)}`} />
-                    <button type="button" onClick={() => setShowChart(!showChart)} className="flex w-full items-center gap-4 border-b border-border/60 px-2 py-4 text-left text-sm">
-                      <span className="w-32 font-heading">完整排盘</span><span className="flex-1 text-muted-foreground">八字、紫微十二宫、大限与流年原始数据</span><ChevronDown className={`h-4 w-4 text-jade transition-transform ${showChart ? 'rotate-180' : ''}`} />
+                    <button type="button" onClick={() => setShowChart(!showChart)} className="flex w-full items-center gap-4 border-b border-[#26362f] px-2 py-4 text-left text-sm">
+                      <span className="w-32 font-heading text-[#e8e3d8]">完整排盘</span><span className="flex-1 text-[#8d9993]">八字、紫微十二宫、大限与流年原始数据</span><ChevronDown className={`h-4 w-4 text-[#37b7a2] transition-transform ${showChart ? 'rotate-180' : ''}`} />
                     </button>
-                    {showChart && <pre className="max-h-[420px] overflow-auto border-b border-border/60 bg-card/30 p-4 text-xs leading-6 text-muted-foreground whitespace-pre-wrap">{chartText}</pre>}
+                    {showChart && <pre className="max-h-[420px] overflow-auto border-b border-[#26362f] bg-[#0d1310] p-4 text-xs leading-6 text-[#8d9993] whitespace-pre-wrap">{chartText}</pre>}
                   </div>
                 </div>
+
+                {!!stageNodes.length && (
+                  <section className="border-t border-[#1d2a26] py-8">
+                    <p className="text-[10px] uppercase tracking-[.18em] text-[#37b7a2]">{selectedRange} 岁 · {selectedDaXianGong?.gong}大限</p>
+                    <h2 className="mt-2 font-heading text-2xl text-[#e8e3d8]">阶段时间线</h2>
+                    <div className="mt-7 grid border-l border-[#36534a] sm:grid-cols-2 xl:grid-cols-4">
+                      {stageNodes.map((node) => (
+                        <div key={`${node.age}-${node.title}`} className="relative px-5 pb-6 before:absolute before:-left-[5px] before:top-0 before:h-2 before:w-2 before:rounded-full before:border-2 before:border-[#37b7a2] before:bg-[#090b0a] xl:pb-0">
+                          <span className="text-xs text-[#37b7a2]">{node.year || `${node.age} 岁`}</span>
+                          <b className="mt-2 block font-heading text-sm text-[#e8e3d8]">{node.title}</b>
+                          <p className="mt-2 text-xs leading-6 text-[#8b9690]">{node.text}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
               </div>
             </>
           ) : (
-            <div className="p-5 lg:p-8">
-              <div className="flex items-center gap-3 border-b border-border/60 pb-5">
-                <Sparkles className="h-5 w-5 text-jade" />
-                <div><h2 className="font-heading text-xl">AI 深度解读</h2><p className="mt-1 text-xs text-muted-foreground">算法排盘、语料引证与稳定性校验共同约束</p></div>
-                {streaming && <Loader2 className="ml-auto h-4 w-4 animate-spin text-jade" />}
+            <div className="px-5 py-7 md:px-8 xl:px-12">
+              <div className="flex items-center gap-3 border-b border-[#1d2a26] pb-5">
+                <Sparkles className="h-5 w-5 text-[#37b7a2]" />
+                <div><h2 className="font-heading text-xl text-[#e8e3d8]">AI 深度解读</h2><p className="mt-1 text-xs text-[#8b9690]">算法排盘、语料引证与稳定性校验共同约束</p></div>
+                {streaming && <Loader2 className="ml-auto h-4 w-4 animate-spin text-[#37b7a2]" />}
               </div>
               <div className="min-h-[360px] py-6">
-                {streamedText ? <div className="whitespace-pre-wrap text-sm leading-8 text-foreground/90">{streamedText}</div> : <p className="text-sm text-muted-foreground">{streaming ? '正在完成推演与语言校验…' : '准备中…'}</p>}
+                {streamedText ? <div className="whitespace-pre-wrap text-sm leading-8 text-[#d7d8d2]">{streamedText}</div> : <p className="text-sm text-[#8b9690]">{streaming ? '正在完成推演与语言校验…' : '准备中…'}</p>}
               </div>
               {stability && !streaming && <StabilityCard stability={stability} />}
             </div>
           )}
 
-          {error && <p className="mx-5 mb-4 text-sm text-red-500 lg:mx-8">{error}</p>}
-          <div className="flex items-center justify-between border-t border-border/60 px-5 py-4 lg:px-8">
+          {error && <p className="mx-5 mb-4 text-sm text-[#d56a5f] lg:mx-8">{error}</p>}
+          <div className="flex items-center justify-between border-t border-[#1d2a26] px-5 py-4 lg:px-8 xl:px-12">
             <Button variant="outline" onClick={() => setPanel(panel === 'analysis' ? 'reading' : 'analysis')}>
               {panel === 'analysis' ? '查看 AI 解读' : '返回命盘分析'}
             </Button>
@@ -898,22 +970,25 @@ function ZiweiWorkbench({
           </div>
         </section>
       </div>
+      <button type="button" onClick={() => setPanel('reading')} className="fixed bottom-8 right-8 z-40 hidden items-center gap-2 rounded-full border border-[#4cb2a2] bg-[#153e36] px-5 py-3 text-sm text-[#e9f1eb] shadow-[0_0_24px_rgba(55,183,162,.18)] transition-colors hover:bg-[#1b4b41] md:flex">
+        <Sparkles className="h-4 w-4 text-[#d5b668]" />问 AI
+      </button>
     </div>
   );
 }
 
 function InsightPanel({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
   return (
-    <article className="min-h-28 rounded-md border border-border/70 bg-card/35 p-4">
-      <div className="text-jade">{icon}</div>
-      <h3 className="mt-3 font-heading text-sm">{title}</h3>
-      <p className="mt-2 text-xs leading-6 text-muted-foreground">{text}</p>
+    <article className="min-h-32 rounded-[6px] border border-[#25342e] bg-[#0d1310] p-4 md:p-[18px]">
+      <div className="text-[#37b7a2]">{icon}</div>
+      <h3 className="mt-3 font-heading text-base text-[#e8e3d8]">{title}</h3>
+      <p className="mt-2 text-xs leading-6 text-[#89958f]">{text}</p>
     </article>
   );
 }
 
 function EvidenceRow({ title, text }: { title: string; text: string }) {
-  return <div className="grid gap-2 border-b border-border/60 px-2 py-4 text-sm md:grid-cols-[128px_1fr]"><span className="font-heading">{title}</span><span className="text-muted-foreground">{text}</span></div>;
+  return <div className="grid gap-2 border-b border-[#26362f] px-2 py-4 text-sm md:grid-cols-[180px_1fr]"><span className="font-heading text-[#e8e3d8]">{title}</span><span className="leading-6 text-[#8d9993]">{text}</span></div>;
 }
 
 function SignalRadar({ gongs }: { gongs: ZiweiGongData[] }) {
@@ -943,15 +1018,31 @@ function SignalRadar({ gongs }: { gongs: ZiweiGongData[] }) {
           <polygon key={radius} points={Array.from({ length: 6 }, (_, index) => {
             const angle = -Math.PI / 2 + index * Math.PI / 3;
             return `${150 + Math.cos(angle) * radius},${135 + Math.sin(angle) * radius}`;
-          }).join(' ')} fill="none" stroke="currentColor" className="text-border" />
+          }).join(' ')} fill="none" stroke="#2d3c37" strokeWidth="1" />
         ))}
-        <polygon points={points} fill="rgba(55,183,162,.14)" stroke="currentColor" strokeWidth="2" className="text-jade" />
+        {Array.from({ length: 3 }, (_, index) => {
+          const angle = -Math.PI / 2 + index * Math.PI / 3;
+          return <line key={index} x1={150 + Math.cos(angle) * 95} y1={135 + Math.sin(angle) * 95} x2={150 - Math.cos(angle) * 95} y2={135 - Math.sin(angle) * 95} stroke="#2d3c37" strokeWidth="1" />;
+        })}
+        <polygon points={points} fill="rgba(55,183,162,.17)" stroke="#37b7a2" strokeWidth="2.5" />
+        {points.split(' ').map((point) => {
+          const [cx, cy] = point.split(',');
+          return <circle key={point} cx={cx} cy={cy} r="3.5" fill="#37b7a2" />;
+        })}
         {axes.map((axis, index) => {
           const angle = -Math.PI / 2 + index * Math.PI / 3;
-          return <text key={axis.label} x={150 + Math.cos(angle) * 118} y={139 + Math.sin(angle) * 112} textAnchor="middle" className="fill-muted-foreground text-[11px]">{axis.label}</text>;
+          const primaryGong = gongs.find((item) => item.gong === axis.names[0]);
+          const x = 150 + Math.cos(angle) * 118;
+          const y = 138 + Math.sin(angle) * 112;
+          return (
+            <g key={axis.label}>
+              <text x={x} y={y} textAnchor="middle" fill="#dfe2dc" className="font-heading text-[12px]">{axis.label}</text>
+              <text x={x} y={y + 14} textAnchor="middle" fill="#5d6e67" className="text-[9px]">{primaryGong?.mainStars?.[0] || '—'}</text>
+            </g>
+          );
         })}
       </svg>
-      <p className="-mt-3 text-center text-[10px] text-muted-foreground">六维宫位信息密度 · 不代表吉凶评分</p>
+      <p className="-mt-3 text-center text-[10px] text-[#5f6c66]">六维宫位信息密度 · 不代表吉凶评分</p>
     </div>
   );
 }
