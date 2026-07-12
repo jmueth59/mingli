@@ -97,14 +97,23 @@ export async function callAIStream(
       max_tokens: MAX_TOKENS,
       stream: true,
       reasoning_split: true,
-      thinking: { type: 'disabled' },
+      thinking: { type: 'adaptive' },
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user },
       ],
-    } as any) as unknown as AsyncIterable<{ choices?: Array<{ delta?: { content?: string | null } }> }>;
+    } as any) as unknown as AsyncIterable<{
+      choices?: Array<{ delta?: { content?: string | null; reasoning?: string | null } }>;
+      reasoning?: string | null;
+    }>;
 
     for await (const chunk of stream) {
+      // thinking (M3 + reasoning_split=true) 单独缓冲, 不发给前端
+      const reasoningDelta = chunk.choices?.[0]?.delta?.reasoning
+        ?? (chunk as any).reasoning
+        ?? null;
+      if (reasoningDelta) sanitizer.pushThinking(reasoningDelta);
+      // content 正常缓冲
       const delta = chunk.choices?.[0]?.delta?.content;
       if (delta) {
         const cleanDelta = sanitizer.push(delta);

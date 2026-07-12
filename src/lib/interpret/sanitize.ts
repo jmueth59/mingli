@@ -172,6 +172,8 @@ export function sanitizeAiOutput(input: string): string {
 
 export function createAiOutputStreamSanitizer() {
   let raw = '';
+  let thinkingRaw = '';
+  let thinkingChars = 0;
 
   return {
     push(delta: string): string {
@@ -179,6 +181,20 @@ export function createAiOutputStreamSanitizer() {
       // MiniMax may split <think> across arbitrary SSE frames. Never expose an
       // incomplete frame: sanitize only after the provider response is complete.
       return '';
+    },
+    pushThinking(delta: string): string {
+      // Thinking 内容 (M3 + reasoning_split=true) 单独缓冲, 不混入 raw.
+      // 仅 server 端记录 (用于 /api/ai/diagnostics 之类观测).
+      // finish() 不返回 — content 流完成后 thinking 已被丢弃.
+      thinkingRaw += delta;
+      thinkingChars += delta.length;
+      return '';
+    },
+    getThinkingLength(): number {
+      return thinkingChars;
+    },
+    getThinkingPreview(maxChars = 200): string {
+      return thinkingRaw.slice(0, maxChars);
     },
     finish(): { delta: string; full: string } {
       const full = sanitizeAiOutput(raw);

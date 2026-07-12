@@ -309,7 +309,7 @@ export async function POST(req: NextRequest) {
       // 真实 LLM 流：模型完整返回并通过清洗后才发送给浏览器，避免思考片段泄漏。
       let sentLength = 0;
       try {
-        const requestReading = async (retry = false): Promise<string> => {
+        const requestReading = async (retry = false): Promise<{ full: string; thinkingChars: number; thinkingPreview: string }> => {
           const sanitizer = createAiOutputStreamSanitizer();
           const completion = await client.chat.completions.create({
             model: MODEL,
@@ -326,22 +326,45 @@ export async function POST(req: NextRequest) {
             max_tokens: MAX_TOKENS,
             temperature: 0.5,
             reasoning_split: true,
-            thinking: { type: 'disabled' },
-          } as any) as unknown as AsyncIterable<{ choices?: Array<{ delta?: { content?: string | null } }> }>;
+            // M3: 'adaptive' 等同于开 thinking; reasoning_split 让 thinking 与 content 分离,
+            // client 循环只 forward content 给前端 (见下方 reasoningDelta 单独缓冲)
+            thinking: { type: 'adaptive' },
+          } as any) as unknown as AsyncIterable<{
+            choices?: Array<{ delta?: { content?: string | null; reasoning?: string | null } }>;
+            reasoning?: string | null;
+          }>;
           for await (const chunk of completion) {
+            // 收集 thinking 到单独缓冲区 (仅用于 server 端统计/可观测, 不发给前端)
+            const reasoningDelta = chunk.choices?.[0]?.delta?.reasoning
+              ?? (chunk as any).reasoning
+              ?? null;
+            if (reasoningDelta) {
+              sanitizer.pushThinking(reasoningDelta);
+            }
+            // content 正常喂给 sanitizer
             const delta = chunk.choices?.[0]?.delta?.content;
             if (delta) sanitizer.push(delta);
           }
-          return sanitizer.finish().full;
+          const result = sanitizer.finish();
+          return {
+            full: result.full,
+            thinkingChars: sanitizer.getThinkingLength(),
+            thinkingPreview: sanitizer.getThinkingPreview(200),
+          };
         };
 
-        let full = await requestReading();
+        let reading = await requestReading();
+        let full = reading.full;
         if (!full || violatesRequestedLanguage(full, body.language)) {
-          full = await requestReading(true);
+          reading = await requestReading(true);
+          full = reading.full;
         }
         if (!full || violatesRequestedLanguage(full, body.language)) {
           throw new Error('AI 未生成符合所选语言的可用解读，请重试');
         }
+
+        // [DEBUG] thinking 启用后记录长度/前 200 字符, 排查 sanitizer 完整性
+        console.log(`[ziwei-skill] thinking chars=${reading.thinkingChars}, preview=${JSON.stringify(reading.thinkingPreview)}`);
 
         sentLength = full.length;
 
