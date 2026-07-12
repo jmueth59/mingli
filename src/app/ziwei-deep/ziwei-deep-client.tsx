@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ChevronRight, Loader2, Sparkles } from "lucide-react";
+import { ChevronRight, Loader2, Sparkles, ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
+import type { StabilityReport } from "@/lib/interpret/stability";
 
 const HOURS = [
   { branch: 0, name: "早子时", range: "00:00-01:00", hour: 0 },
@@ -60,6 +61,7 @@ export default function ZiweiDeepClient() {
   const [streamedText, setStreamedText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [showChart, setShowChart] = useState(false);
+  const [stability, setStability] = useState<StabilityReport | null>(null);
 
   const reset = () => {
     setStep('mode');
@@ -71,6 +73,7 @@ export default function ZiweiDeepClient() {
     setStreamedText('');
     setError(null);
     setShowChart(false);
+    setStability(null);
   };
 
   // 决策门: 选模式
@@ -107,6 +110,8 @@ export default function ZiweiDeepClient() {
           acc = finalText;
           setStreamedText(acc);
         }
+      } else if (parsed.stability !== undefined && parsed.stability !== null) {
+        setStability(parsed.stability);
       } else if (parsed.message !== undefined) {
         setError(parsed.message);
       }
@@ -402,6 +407,7 @@ export default function ZiweiDeepClient() {
           error={error}
           showChart={showChart}
           setShowChart={setShowChart}
+          stability={stability}
           onContinue={async () => {
             if (mode === 'zonghe' && step === 'bazi-result') {
               // 八字完成 → 继续紫微
@@ -442,6 +448,7 @@ export default function ZiweiDeepClient() {
           error={error}
           showChart={showChart}
           setShowChart={setShowChart}
+          stability={stability}
           onContinue={() => reset()}
           continueLabel="完成"
         />
@@ -454,7 +461,7 @@ export default function ZiweiDeepClient() {
 // =============== ResultView 子组件 ===============
 
 function ResultView({
-  meta, chartText, streamedText, streaming, error, showChart, setShowChart, onContinue, continueLabel,
+  meta, chartText, streamedText, streaming, error, showChart, setShowChart, stability, onContinue, continueLabel,
 }: {
   meta: StreamMeta | null;
   chartText: string;
@@ -463,6 +470,7 @@ function ResultView({
   error: string | null;
   showChart: boolean;
   setShowChart: (v: boolean) => void;
+  stability: StabilityReport | null;
   onContinue: () => void;
   continueLabel: string;
 }) {
@@ -533,6 +541,11 @@ function ResultView({
         </CardContent>
       </Card>
 
+      {/* Stability check: 5 个核心事实在 LLM 输出与机械算法层的一致率 */}
+      {stability && !streaming && (
+        <StabilityCard stability={stability} />
+      )}
+
       {error && <p className="text-sm text-red-500">{error}</p>}
 
       <div className="flex justify-end">
@@ -541,5 +554,72 @@ function ResultView({
         </Button>
       </div>
     </div>
+  );
+}
+
+// =============== StabilityCard 子组件 ===============
+
+const FIELD_LABELS: Record<string, string> = {
+  primaryGeJu: '格局',
+  wangShuai: '旺衰',
+  tiaoHouYongShen: '调候用神',
+  strongestWuXing: '最旺五行',
+  mingGongZhuXing: '命宫主星',
+};
+
+function StabilityCard({ stability }: { stability: StabilityReport }) {
+  const { matchedCount, mismatchedCount, unmatchedCount, confidenceRate, checks } = stability;
+  const total = matchedCount + mismatchedCount + unmatchedCount;
+  const pct = Math.round(confidenceRate * 100);
+  // 视觉颜色: >= 80% 绿, 60-80% 琥珀, < 60% 红
+  const colorClass =
+    pct >= 80 ? 'text-emerald-600 bg-emerald-500/10 border-emerald-500/30'
+    : pct >= 60 ? 'text-amber-600 bg-amber-500/10 border-amber-500/30'
+    : 'text-red-600 bg-red-500/10 border-red-500/30';
+  const Icon = pct >= 80 ? ShieldCheck : pct >= 60 ? ShieldQuestion : ShieldAlert;
+
+  return (
+    <Card className={`border ${colorClass}`}>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <Icon className="h-4 w-4" />
+          机械稳定性校验
+          <span className="ml-auto text-xs font-normal opacity-80">
+            {matchedCount}/{total} 一致 · 置信度 {pct}%
+          </span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <p className="text-xs text-muted-foreground mb-3">
+          mingli 算法层（格局 / 旺衰 / 调候 / 五行 / 命宫主星）5 个核心事实，与本次 AI 解读输出比对的一致率。
+          一致率高 = 本次解读完全按命盘客观事实展开；一致率低 = 解读里有脱离命盘的自由发挥。
+        </p>
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          {checks.map((c) => {
+            const icon =
+              c.status === 'matched' ? <span className="text-emerald-600">✓</span>
+              : c.status === 'mismatched' ? <span className="text-red-600">✗</span>
+              : <span className="text-muted-foreground">?</span>;
+            return (
+              <div key={c.field} className="flex items-start gap-2 text-xs">
+                <span className="mt-0.5 w-3 flex-shrink-0">{icon}</span>
+                <span className="flex-1">
+                  <span className="font-medium">{FIELD_LABELS[c.field] || c.field}</span>
+                  <span className="text-muted-foreground"> · 算法: </span>
+                  <code className="rounded bg-muted px-1 py-0.5 text-[11px]">{JSON.stringify(c.expected)}</code>
+                  <span className="text-muted-foreground"> · AI: </span>
+                  <code className="rounded bg-muted px-1 py-0.5 text-[11px]">{JSON.stringify(c.extracted)}</code>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+        {mismatchedCount > 0 && (
+          <p className="mt-3 text-xs text-amber-600">
+            ⚠ {mismatchedCount} 项与算法层不一致。可能原因：AI 采用了与 mingli 算法不同的学术派别（如&ldquo;伤官配印&rdquo; vs mingli 的&ldquo;劫财格&rdquo;是子平派 vs 民间派分歧），或 LLM 推理漂移。
+          </p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
