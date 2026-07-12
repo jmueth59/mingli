@@ -24,6 +24,9 @@ export interface BirthInfo {
   gender: Gender;
   isLunar?: boolean;
   timeZone?: number;  // 默认 8 (Asia/Shanghai)
+  trueSolarTime?: boolean;
+  longitude?: number;
+  standardMeridian?: number;
 }
 
 // ================ 算法层 wrapper ================
@@ -39,6 +42,9 @@ export function runChart(birth: BirthInfo): any {
     isLunar: birth.isLunar ?? false,
     gender: birth.gender,
     timeZone: birth.timeZone ?? 8,
+    trueSolarTime: birth.trueSolarTime,
+    longitude: birth.longitude,
+    standardMeridian: birth.standardMeridian,
   } as any);
 
   // 附加地支藏干 (含十神)
@@ -235,7 +241,17 @@ function dumpBazi(b: any): string[] {
 
 /** JSON → 文墨天机风格树状文本 (LLM 友好) */
 export function dumpText(chart: any, birth: BirthInfo): string {
+  const adjustment = chart.timeAdjustment;
+  const effective = chart.effectiveBirthInfo;
+  const correctionLines = adjustment && effective ? [
+    '时间校正',
+    `│ ├钟表时间 : ${birth.year}-${String(birth.month).padStart(2, '0')}-${String(birth.day).padStart(2, '0')} ${String(birth.hour).padStart(2, '0')}:${String(birth.minute).padStart(2, '0')}`,
+    `│ ├真太阳时 : ${effective.year}-${String(effective.month).padStart(2, '0')}-${String(effective.day).padStart(2, '0')} ${String(effective.hour).padStart(2, '0')}:${String(effective.minute).padStart(2, '0')}`,
+    `│ └经度 : ${adjustment.longitude < 0 ? '西经' : '东经'} ${Math.abs(adjustment.longitude)}° · 总校正 ${adjustment.totalCorrectionMinutes} 分钟`,
+    '│',
+  ] : [];
   const lines = [
+    ...correctionLines,
     ...dumpZiwei(chart.ziwei, birth),
     ...dumpBazi(chart.bazi),
   ];

@@ -10,6 +10,9 @@ export interface BirthInfo {
   isLunar: boolean; // 是否为农历
   gender: 'male' | 'female';
   timeZone: number; // 时区偏移，默认为8（北京时间）
+  trueSolarTime?: boolean;
+  longitude?: number;
+  standardMeridian?: number;
 }
 
 // 保存的案例
@@ -150,4 +153,7 @@ export interface ZiweiChart {
 export interface ChartResult {
   bazi: BaziChart;
   ziwei: ZiweiChart;
+  inputBirthInfo?: BirthInfo;
+  effectiveBirthInfo?: BirthInfo;
+  timeAdjustment?: import('@/lib/solar-time').SolarTimeAdjustment;
 }

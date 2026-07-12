@@ -3,6 +3,8 @@
 import { BirthInfo, ChartResult } from './types';
 import { createBaziChart, runBaziTests } from './bazi';
 import { createZiweiChart, runZiweiTests } from './ziwei-standard';
+import { birthInfoToSolar } from './time';
+import { adjustToTrueSolarTime } from '@/lib/solar-time';
 
 const DIZHI = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 
@@ -18,12 +20,41 @@ export function createChart(birthInfo: BirthInfo): ChartResult {
       throw new Error(validation.errors.join('；'));
     }
 
-    const bazi = createBaziChart(birthInfo);
-    const ziwei = createZiweiChart(birthInfo);
+    let effectiveBirthInfo = birthInfo;
+    let timeAdjustment;
+    if (birthInfo.trueSolarTime) {
+      if (birthInfo.longitude === undefined) {
+        throw new Error('启用真太阳时需要填写出生地经度');
+      }
+      const inputSolar = birthInfoToSolar(birthInfo);
+      const adjusted = adjustToTrueSolarTime(
+        {
+          year: inputSolar.getYear(),
+          month: inputSolar.getMonth(),
+          day: inputSolar.getDay(),
+          hour: inputSolar.getHour(),
+          minute: inputSolar.getMinute(),
+        },
+        birthInfo.longitude,
+        birthInfo.standardMeridian ?? birthInfo.timeZone * 15
+      );
+      timeAdjustment = adjusted.adjustment;
+      effectiveBirthInfo = {
+        ...birthInfo,
+        ...adjusted.solar,
+        isLunar: false,
+      };
+    }
+
+    const bazi = createBaziChart(effectiveBirthInfo);
+    const ziwei = createZiweiChart(effectiveBirthInfo);
     
     return {
       bazi,
-      ziwei
+      ziwei,
+      inputBirthInfo: birthInfo,
+      effectiveBirthInfo,
+      timeAdjustment,
     };
   } catch (error) {
     throw new Error(`排盘计算失败: ${error instanceof Error ? error.message : String(error)}`);

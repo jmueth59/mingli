@@ -33,9 +33,11 @@ import { extractStableFacts, validateStability, formatStabilityReport } from '@/
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const DEFAULT_BASE_URL = 'https://api.minimax.io/v1';
+const DEFAULT_BASE_URL = 'https://api.minimaxi.com/v1';
 const MODEL = process.env.MINIMAX_MODEL || 'MiniMax-M3';
 const MAX_TOKENS = 4096;
+const DEFAULT_LONGITUDE = 121.47;
+const DEFAULT_TIME_ZONE = 8;
 
 function normalizeBaseURL(raw: string | undefined): string {
   const base = (raw || DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
@@ -171,7 +173,10 @@ export async function POST(req: NextRequest) {
     minute: birth.minute ?? 0,
     gender: birth.gender,
     isLunar: birth.isLunar === true,
-    timeZone: birth.timeZone ?? 8,
+    timeZone: birth.timeZone ?? DEFAULT_TIME_ZONE,
+    trueSolarTime: true,
+    longitude: birth.longitude ?? DEFAULT_LONGITUDE,
+    standardMeridian: birth.standardMeridian ?? (birth.timeZone ?? DEFAULT_TIME_ZONE) * 15,
   };
   const validation = validateBirthInfo({
     ...normalizedBirth,

@@ -3,6 +3,11 @@
 
 import * as lunar from 'lunar-javascript';
 import { getCurrentDateContext } from '@/lib/current-time';
+import {
+  adjustToTrueSolarTime,
+  type SolarTimeAdjustment,
+} from '@/lib/solar-time';
+export { equationOfTimeMinutes } from '@/lib/solar-time';
 const { Solar } = lunar as any;
 
 export interface BaziPillar {
@@ -68,16 +73,7 @@ export interface BaziCalcOptions {
   standardMeridian?: number;
 }
 
-export interface BaziTimeAdjustment {
-  enabled: boolean;
-  longitude?: number;
-  standardMeridian: number;
-  equationOfTimeMinutes: number;
-  longitudeCorrectionMinutes: number;
-  totalCorrectionMinutes: number;
-  dayOffset: number;
-  method: 'mean-solar-longitude-eot';
-}
+export type BaziTimeAdjustment = SolarTimeAdjustment;
 
 /** 0-11 时辰支, 跟 iztro 一致 (lunar-javascript 期望 0-23 但能接受 0-12) */
 const HOUR_ZHI_MAP: { name: string; start: number; end: number; zhi: string }[] = [
@@ -123,25 +119,6 @@ function assertValidSolarDate(year: number, month: number, day: number, hour: nu
   normalizeHour(hour, 'clock');
 }
 
-function assertValidLongitude(longitude: number) {
-  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
-    throw new Error('longitude 必须在 -180 到 180 之间');
-  }
-}
-
-function dayOfYear(year: number, month: number, day: number): number {
-  const start = Date.UTC(year, 0, 1);
-  const current = Date.UTC(year, month - 1, day);
-  return Math.floor((current - start) / 86400000) + 1;
-}
-
-/** 均时差近似值, 单位分钟。用于真太阳时校正, 误差通常在 1 分钟级别。 */
-export function equationOfTimeMinutes(year: number, month: number, day: number): number {
-  const n = dayOfYear(year, month, day);
-  const b = (2 * Math.PI * (n - 81)) / 364;
-  return 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
-}
-
 function applyTrueSolarTime(
   year: number,
   month: number,
@@ -161,38 +138,8 @@ function applyTrueSolarTime(
   if (longitude === undefined) {
     throw new Error('启用真太阳时需要填写出生地经度');
   }
-  assertValidLongitude(longitude);
-
   const standardMeridian = options.standardMeridian ?? 120;
-  assertValidLongitude(standardMeridian);
-
-  const equation = equationOfTimeMinutes(year, month, day);
-  const longitudeCorrection = (longitude - standardMeridian) * 4;
-  const totalCorrection = equation + longitudeCorrection;
-  const inputUtcMs = Date.UTC(year, month - 1, day, hour, minute);
-  const adjusted = new Date(inputUtcMs + Math.round(totalCorrection) * 60000);
-  const inputDayStart = Date.UTC(year, month - 1, day);
-  const adjustedDayStart = Date.UTC(adjusted.getUTCFullYear(), adjusted.getUTCMonth(), adjusted.getUTCDate());
-
-  return {
-    solar: {
-      year: adjusted.getUTCFullYear(),
-      month: adjusted.getUTCMonth() + 1,
-      day: adjusted.getUTCDate(),
-      hour: adjusted.getUTCHours(),
-      minute: adjusted.getUTCMinutes(),
-    },
-    adjustment: {
-      enabled: true,
-      longitude,
-      standardMeridian,
-      equationOfTimeMinutes: Math.round(equation * 100) / 100,
-      longitudeCorrectionMinutes: Math.round(longitudeCorrection * 100) / 100,
-      totalCorrectionMinutes: Math.round(totalCorrection * 100) / 100,
-      dayOffset: Math.round((adjustedDayStart - inputDayStart) / 86400000),
-      method: 'mean-solar-longitude-eot',
-    },
-  };
+  return adjustToTrueSolarTime({ year, month, day, hour, minute }, longitude, standardMeridian);
 }
 
 const GAN_ELEMENT: Record<string, '木' | '火' | '土' | '金' | '水'> = {

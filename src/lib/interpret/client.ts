@@ -13,7 +13,7 @@ export interface StreamCallbacks {
   onError: (e: Error) => void | Promise<void>;
 }
 
-const DEFAULT_BASE_URL = 'https://api.minimax.io/v1';
+const DEFAULT_BASE_URL = 'https://api.minimaxi.com/v1';
 const MODEL = process.env.MINIMAX_MODEL || 'MiniMax-M3';
 const MAX_TOKENS: number = 4096;
 

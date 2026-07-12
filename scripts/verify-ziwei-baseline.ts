@@ -79,6 +79,24 @@ function run() {
   assertEqual('skill late zi ming star', skillLateZi.mingStars, '破军');
   assertEqual('skill late zi ziwei branch', skillLateZi.ziweiBranch, '寅');
 
+  const anKangTrueSolar = createChart({
+    year: 1980,
+    month: 10,
+    day: 23,
+    hour: 1,
+    minute: 23,
+    gender: 'male',
+    isLunar: false,
+    timeZone: 8,
+    trueSolarTime: true,
+    longitude: 109,
+    standardMeridian: 120,
+  });
+  assertEqual('true solar adjusted hour crosses from chou to zi', anKangTrueSolar.effectiveBirthInfo?.hour, 0);
+  assertEqual('true solar adjusted minute keeps minute precision', anKangTrueSolar.effectiveBirthInfo?.minute, 55);
+  assertEqual('true solar longitude correction', anKangTrueSolar.timeAdjustment?.longitudeCorrectionMinutes, -44);
+  assertEqual('true solar changes ziwei hour branch', anKangTrueSolar.ziwei.siZhu?.hour.zhi, '子');
+
   const leapMonthChart = createChart({
     year: 2023,
     month: 3,
@@ -170,6 +188,11 @@ function run() {
       oldLateZi,
       skillNoonBeforeLunarNewYear,
       skillLateZi,
+      anKangTrueSolar: {
+        effectiveBirthInfo: anKangTrueSolar.effectiveBirthInfo,
+        timeAdjustment: anKangTrueSolar.timeAdjustment,
+        hourPillar: anKangTrueSolar.ziwei.siZhu?.hour,
+      },
       leapMonth: {
         lunarDate: leapMonthChart.ziwei.lunarDate,
         fromLunarInput: leapMonthFromLunarInput,
