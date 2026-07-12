@@ -28,6 +28,7 @@ import { formatCitationsForPrompt } from '@/lib/corpus/format';
 import { findCorpusCitations } from '@/lib/corpus/search';
 import { buildCurrentDatePrompt } from '@/lib/current-time';
 import { createAiOutputStreamSanitizer } from '@/lib/interpret/sanitize';
+import { extractStableFacts, validateStability, formatStabilityReport } from '@/lib/interpret/stability';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -338,11 +339,27 @@ export async function POST(req: NextRequest) {
         }
 
         sentLength = full.length;
+
+        // 提取 5 个核心事实, 对照 enrichment + ziwei 盘验证 LLM 输出稳定性
+        const enrichment = prepare.chartJson.bazi?.enrichment;
+        const ziweiMingStars = (prepare.chartJson.ziwei?.gongs || [])
+          .find((g: any) => g?.gong === '命宫')?.mainStars || [];
+        let stabilityReport = null;
+        if (enrichment) {
+          const facts = extractStableFacts(full);
+          stabilityReport = validateStability(facts, enrichment, ziweiMingStars);
+        }
+
         controller.enqueue(encoder.encode(
           `event: chunk\ndata: ${JSON.stringify({ chunk: full, length: sentLength })}\n\n`
         ));
         controller.enqueue(encoder.encode(
-          `event: done\ndata: ${JSON.stringify({ full, aiEnabled: true })}\n\n`
+          `event: done\ndata: ${JSON.stringify({
+            full,
+            aiEnabled: true,
+            stability: stabilityReport,
+            stabilityReport: stabilityReport ? formatStabilityReport(stabilityReport) : null,
+          })}\n\n`
         ));
         controller.close();
       } catch (e) {
