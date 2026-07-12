@@ -93,7 +93,22 @@ export default function ZiweiDeepClient() {
     let acc = '';
     let chartSet = false;
 
-    const handlePayload = (parsed: any) => {
+    const handlePayload = (parsed: any, eventName = '') => {
+      // SSE event: done 专门承载最终汇总 (full + stability + aiEnabled)
+      // 必须先于 chunk/full 分支, 否则稳定性数据被吞
+      if (eventName === 'done') {
+        if (parsed.full !== undefined) {
+          const finalText = String(parsed.full || '');
+          if (finalText.trim() && (!acc.trim() || finalText.length >= acc.length)) {
+            acc = finalText;
+            setStreamedText(acc);
+          }
+        }
+        if (parsed.stability !== undefined && parsed.stability !== null) {
+          setStability(parsed.stability);
+        }
+        return;
+      }
       if (parsed.mode !== undefined) {
         setMeta(parsed);
       } else if (parsed.chartText !== undefined) {
@@ -110,22 +125,28 @@ export default function ZiweiDeepClient() {
           acc = finalText;
           setStreamedText(acc);
         }
-      } else if (parsed.stability !== undefined && parsed.stability !== null) {
-        setStability(parsed.stability);
       } else if (parsed.message !== undefined) {
         setError(parsed.message);
       }
     };
 
     const flushEvent = (eventText: string) => {
-      const data = eventText
-        .split('\n')
-        .filter((line) => line.startsWith('data:'))
-        .map((line) => line.slice(5).trim())
-        .join('\n');
+      // 解析 SSE event 格式: "event: <name>\ndata: <json>\n\n"
+      // event 和 data 行都可能为空, 必须保留 event name 用于分支
+      const lines = eventText.split('\n');
+      let eventName = '';
+      const dataLines: string[] = [];
+      for (const line of lines) {
+        if (line.startsWith('event:')) {
+          eventName = line.slice(6).trim();
+        } else if (line.startsWith('data:')) {
+          dataLines.push(line.slice(5).trim());
+        }
+      }
+      const data = dataLines.join('\n');
       if (!data) return;
       try {
-        handlePayload(JSON.parse(data));
+        handlePayload(JSON.parse(data), eventName);
       } catch {
         setError('响应解析失败');
       }
