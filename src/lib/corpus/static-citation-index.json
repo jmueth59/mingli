@@ -6936,6 +6936,171 @@
         "line": 304,
         "query": "左辅",
         "snippet": "左辅：方向盘有的工作，如可機、可输或環性的工作。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "primary",
+        "priority": 100,
+        "volume": "新锓希夷陈先生紫微斗数全书 (明·潘希尹补刊本 七卷)",
+        "file": "ziwei-doushu-corpus/references/新锓希夷陈先生紫微斗数全书.七卷.宋.陈抟撰.明.潘希尹补.明代南阳堂刊本.黑白版 (陈希夷).txt",
+        "line": 5338,
+        "query": "太阴",
+        "snippet": "紫微天机太阴在酉守命，丙戊乙辛生人进财吉利。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "primary",
+        "priority": 100,
+        "volume": "中国神秘文化通鉴飞星紫微斗数 (宋·陈抟)",
+        "file": "ziwei-doushu-corpus/references/中国神秘文化通鉴飞星紫微斗数(【宋】陈抟).txt",
+        "line": 5083,
+        "query": "太阴",
+        "snippet": "太阴随身命之中，居于庙乐之地，为数中之至曜；后化禄、化贵，最宜在官禄，男作文星，女为大主。在卯辰巳为之升殿，在子为之入庙。未申为偏垣，作事先勤而后懒；酉为酉没贵而不显，秀而不实；若在戌亥子丑昭宫，亦为无光辉之地，更逢因暗破军一生劳碌，衣禄有欠。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "primary",
+        "priority": 95,
+        "volume": "中国神秘文化通鉴飞星紫微斗数 (宋·陈抟)",
+        "file": "ziwei-doushu-corpus/references/中国神秘文化通鉴飞星紫微斗数(【宋】陈抟).txt",
+        "line": 9911,
+        "query": "太阴",
+        "snippet": "太阴居命落陷，原主权术阴谋，幸得太阳化禄会照。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "primary",
+        "priority": 95,
+        "volume": "中国神秘文化通鉴飞星紫微斗数 (宋·陈抟)",
+        "file": "ziwei-doushu-corpus/references/中国神秘文化通鉴飞星紫微斗数(【宋】陈抟).txt",
+        "line": 3349,
+        "query": "太阴",
+        "snippet": "太阴化禄为水；日精月华之曜，主文章翰墨、妇德女仪。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "modern_reference",
+        "priority": 100,
+        "volume": "紫微堂奥·第1卷 (现代注疏)",
+        "file": "ziwei-doushu-corpus/references/紫微堂奥·第1卷.txt",
+        "line": 2643,
+        "query": "太阴化科",
+        "snippet": "太阴化科断语：在卯、酉二宫化科；其中卯宫太阴星落陷，化科而仍无力；酉宫太阴星为旺宫，化科可增强力量，主有实际科名；利于文艺事业。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "modern_reference",
+        "priority": 95,
+        "volume": "紫微堂奥·第5卷 (现代注疏)",
+        "file": "ziwei-doushu-corpus/references/紫微堂奥·第5卷.txt",
+        "line": 5099,
+        "query": "太阴化科",
+        "snippet": "癸年太阴化科；表现研究深造与整理之优点。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "modern_reference",
+        "priority": 90,
+        "volume": "紫微堂奥·第5卷 (现代注疏)",
+        "file": "ziwei-doushu-corpus/references/紫微堂奥·第5卷.txt",
+        "line": 5109,
+        "query": "化科",
+        "snippet": "化科与化禄相同，比较化权星有抵制凶星之力量；即四杀拱照冲破亦不为凶；但化科之力量需看主星强弱。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "primary",
+        "priority": 90,
+        "volume": "紫微斗数全书 (宋·陈抟)",
+        "file": "ziwei-doushu-corpus/references/紫微斗数全书 (陈抟).txt",
+        "line": 2075,
+        "query": "化科",
+        "snippet": "化科星水，上界应试之神，主掌文墨之神，守身命权禄相逢，主人聪明通达，最喜逢魁钺，必中科第。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "primary",
+        "priority": 85,
+        "volume": "中国神秘文化通鉴飞星紫微斗数 (宋·陈抟)",
+        "file": "ziwei-doushu-corpus/references/中国神秘文化通鉴飞星紫微斗数(【宋】陈抟).txt",
+        "line": 4877,
+        "query": "命宫",
+        "snippet": "命宫十二宫诀：子宫得地太阴星，煞破贪狼文曲明；丑未紫破朝日月；酉上亥戌太阴同。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "primary",
+        "priority": 90,
+        "volume": "紫微斗数全书 (宋·陈抟)",
+        "file": "ziwei-doushu-corpus/references/紫微斗数全书 (陈抟).txt",
+        "line": 1986,
+        "query": "擎羊",
+        "snippet": "擎羊加杀最为凶，二限休教落陷逢，克子刑妻卖田庄，徙流贬配去从戎。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "primary",
+        "priority": 85,
+        "volume": "紫微斗数全书 (宋·陈抟)",
+        "file": "ziwei-doushu-corpus/references/紫微斗数全书 (陈抟).txt",
+        "line": 186,
+        "query": "贪狼",
+        "snippet": "贪狼为善恶之星，入庙必应长耸，出垣必定顽露。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "primary",
+        "priority": 85,
+        "volume": "中国神秘文化通鉴飞星紫微斗数 (宋·陈抟)",
+        "file": "ziwei-doushu-corpus/references/中国神秘文化通鉴飞星紫微斗数(【宋】陈抟).txt",
+        "line": 10708,
+        "query": "贪狼",
+        "snippet": "贪狼化忌入原局官禄宫，吉运持续，有'无心插柳柳成荫'。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "primary",
+        "priority": 100,
+        "volume": "中国神秘文化通鉴飞星紫微斗数 (宋·陈抟)",
+        "file": "ziwei-doushu-corpus/references/中国神秘文化通鉴飞星紫微斗数(【宋】陈抟).txt",
+        "line": 5086,
+        "query": "命宫",
+        "snippet": "命宫太阴酉位断语：太阴...未申为偏垣，作事先勤而后懒，酉为酉没贵而不显，秀而不实。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "primary",
+        "priority": 80,
+        "volume": "新锓希夷陈先生紫微斗数全书 (明·潘希尹补刊本 七卷)",
+        "file": "ziwei-doushu-corpus/references/新锓希夷陈先生紫微斗数全书.七卷.宋.陈抟撰.明.潘希尹补.明代南阳堂刊本.黑白版 (陈希夷).txt",
+        "line": 6442,
+        "query": "水二局",
+        "snippet": "阳男水二局，命宫于...—阳男水二局主5岁起运。"
+      },
+      {
+        "skillId": "ziwei-doushu-corpus",
+        "sourceName": "紫微斗数 14 本",
+        "usageClass": "primary",
+        "priority": 80,
+        "volume": "中国神秘文化通鉴飞星紫微斗数 (宋·陈抟)",
+        "file": "ziwei-doushu-corpus/references/中国神秘文化通鉴飞星紫微斗数(【宋】陈抟).txt",
+        "line": 4066,
+        "query": "化权",
+        "snippet": "七利太阴下，安化忌...武曲化权主财权双收。"
       }
     ]
   }

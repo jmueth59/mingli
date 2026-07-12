@@ -262,8 +262,8 @@ export async function POST(req: NextRequest) {
       ? ['用神', prepare.chartJson.bazi?.dayMaster, prepare.chartJson.bazi?.enrichment?.旺衰]
         .filter((query): query is string => typeof query === 'string' && query.length > 0)
       : buildZiweiCorpusQueries({ question: body.question, chartJson: prepare.chartJson }),
-    maxResults: 5,
-    maxPerSkill: 2,
+    maxResults: 8,
+    maxPerSkill: 4,
     snippetChars: 200,
   });
   const corpusText = formatCitationsForPrompt(sourceCitations);

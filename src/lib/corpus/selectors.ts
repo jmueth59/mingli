@@ -163,13 +163,37 @@ export function buildZiweiCorpusQueries(input: {
   for (const star of ming?.auxStars || []) pushUnique(queries, star);
   for (const star of shen?.mainStars || []) pushUnique(queries, star);
 
+  // 复合 query: "主星+化星" 优先于单字 (search.ts 会按长度优先匹配)
+  // 这样一条引文能同时覆盖两个 query 桶, 提升密度
   for (const gong of gongs) {
-    for (const sihua of gong?.sihua || []) pushUnique(queries, sihua);
+    for (const sihua of gong?.sihua || []) {
+      // sihua 可能是 {star, hua} 对象或字符串
+      const huaText = typeof sihua === 'string'
+        ? sihua
+        : (sihua?.star && sihua?.hua ? `${sihua.star}${sihua.hua}` : null);
+      if (!huaText) continue;
+      pushUnique(queries, huaText);  // 例: "太阴化科"
+      const starName = huaText.replace(/化[禄权科忌]$/, '');
+      if (starName && starName !== huaText) pushUnique(queries, starName);
+    }
+  }
+
+  // 命宫主星 + 化星 的复合 query
+  for (const star of ming?.mainStars || []) {
+    for (const sihua of ming?.sihua || []) {
+      const sihuaStar = typeof sihua === 'string'
+        ? sihua.replace(/化[禄权科忌]$/, '')
+        : sihua?.star;
+      const sihuaHua = typeof sihua === 'string'
+        ? sihua.match(/化[禄权科忌]$/)?.[0]
+        : sihua?.hua;
+      if (sihuaStar === star && sihuaHua) pushUnique(queries, `${star}${sihuaHua}`);
+    }
   }
 
   for (const term of ZIWEI_TERMS) {
     if (input.question?.includes(term)) pushUnique(queries, term);
   }
 
-  return queries.slice(0, 12);
+  return queries.slice(0, 16);
 }
