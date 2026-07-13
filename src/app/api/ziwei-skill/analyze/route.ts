@@ -327,10 +327,10 @@ export async function POST(req: NextRequest) {
             stream: true,
             max_tokens: MAX_TOKENS,
             temperature: 0.5,
-            reasoning_split: true,
-            // M3: 'adaptive' 等同于开 thinking; reasoning_split 让 thinking 与 content 分离,
-            // client 循环只 forward content 给前端 (见下方 reasoningDelta 单独缓冲)
-            thinking: { type: 'adaptive' },
+            // 关闭 thinking: 之前 commit c4c53b8 切到 'adaptive' 让 M3 流式输出无 content
+            // (M3 thinking=adaptive 模式下, 所有 token 进 reasoning 字段, content 始终空)
+            // 切回 'disabled' 让 LLM 直接生成 content
+            thinking: { type: 'disabled' },
           } as any) as unknown as AsyncIterable<{
             choices?: Array<{ delta?: { content?: string | null; reasoning?: string | null } }>;
             reasoning?: string | null;
