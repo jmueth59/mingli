@@ -1,13 +1,16 @@
 // /pay/[orderId] - 本地模拟支付中转页 (Day 9d)
 // 真 Stripe 切上后, 这个页面整体删除, 改为 Stripe Checkout 托管页
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getUserBySession } from '@/lib/auth';
 import { getOrderForUser, formatAmount } from '@/lib/payment/local';
 import { getReading } from '@/lib/readings';
+import { isMockPaymentAllowed } from '@/lib/server/security';
 import { PayClient } from './pay-client';
 
 export default async function PayPage({ params }: { params: Promise<{ orderId: string }> }) {
+  if (!isMockPaymentAllowed()) notFound();
+
   const { orderId } = await params;
   const cookieStore = await cookies();
   const sid = cookieStore.get('mingli_session')?.value;

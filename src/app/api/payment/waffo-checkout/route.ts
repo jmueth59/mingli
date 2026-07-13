@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { getActiveSubscription } from '@/lib/payment/credits';
 import { createSubscriptionCheckout, isWaffoConfigured } from '@/lib/payment/waffo';
 import { requireApiUser } from '@/lib/server/security';
 
@@ -15,6 +16,10 @@ export async function POST() {
 
   if (!isWaffoConfigured()) {
     return NextResponse.json({ error: '支付服务未配置' }, { status: 503 });
+  }
+
+  if (await getActiveSubscription(auth.user.id)) {
+    return NextResponse.json({ error: '当前订阅仍有效，无需重复订阅' }, { status: 409 });
   }
 
   try {

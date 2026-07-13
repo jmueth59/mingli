@@ -5,6 +5,8 @@ import {
   centsFromDisplayAmount,
   dateFromIso,
   getWaffoClient,
+  isExpectedWaffoWebhook,
+  isWaffoConfigured,
   userIdFromWebhook,
   webhookEnvironment,
 } from '@/lib/payment/waffo';
@@ -34,6 +36,11 @@ function statusFromEvent(eventType: string): 'active' | 'canceling' | 'canceled'
 }
 
 export async function POST(req: Request) {
+  if (!isWaffoConfigured()) {
+    console.error('[waffo-webhook] payment configuration is incomplete');
+    return new Response('Payment service unavailable', { status: 503 });
+  }
+
   const body = await req.text();
   const signature = req.headers.get('x-waffo-signature');
 
@@ -45,6 +52,14 @@ export async function POST(req: Request) {
   } catch (e) {
     console.error('[waffo-webhook] invalid signature:', e);
     return new Response('Invalid signature', { status: 401 });
+  }
+
+  if (!isExpectedWaffoWebhook(event)) {
+    console.warn('[waffo-webhook] unexpected event source:', {
+      mode: event.mode,
+      storeId: event.storeId,
+    });
+    return new Response('Unexpected webhook source', { status: 400 });
   }
 
   const isNew = await markWebhookProcessed({

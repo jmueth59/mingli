@@ -1,4 +1,9 @@
-import { Environment, WaffoPancake, type WebhookEventData } from '@waffo/pancake-ts';
+import {
+  Environment,
+  WaffoPancake,
+  type WebhookEvent,
+  type WebhookEventData,
+} from '@waffo/pancake-ts';
 
 export const WAFFO_MONTHLY_AMOUNT_CENTS = 499;
 export const WAFFO_MONTHLY_AMOUNT_DISPLAY = '4.99';
@@ -22,7 +27,14 @@ export function waffoMode(): WaffoMode {
 }
 
 export function isWaffoConfigured(): boolean {
-  return Boolean(process.env.WAFFO_MERCHANT_ID && privateKey() && process.env.WAFFO_PRODUCT_ID);
+  if (process.env.NODE_ENV === 'production' && waffoMode() !== 'prod') return false;
+
+  return Boolean(
+    process.env.WAFFO_MERCHANT_ID &&
+      privateKey() &&
+      process.env.WAFFO_STORE_ID &&
+      process.env.WAFFO_PRODUCT_ID,
+  );
 }
 
 export function getWaffoClient(): WaffoPancake {
@@ -63,6 +75,10 @@ export async function createSubscriptionCheckout(input: {
 
 export function webhookEnvironment(): `${Environment}` {
   return waffoMode() === 'prod' ? Environment.Prod : Environment.Test;
+}
+
+export function isExpectedWaffoWebhook(event: WebhookEvent<WebhookEventData>): boolean {
+  return event.mode === waffoMode() && event.storeId === process.env.WAFFO_STORE_ID;
 }
 
 export function userIdFromWebhook(data: WebhookEventData): string | null {
