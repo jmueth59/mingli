@@ -57,10 +57,9 @@ export async function createSubscriptionCheckout(input: {
   if (!productId) throw new Error('Waffo product is not configured');
 
   const client = getWaffoClient();
-  return client.checkout.authenticated.create({
+  return client.checkout.createSession({
     productId,
     currency: WAFFO_CURRENCY,
-    buyerIdentity: input.userId,
     buyerEmail: input.email || undefined,
     orderMerchantExternalId: `mingli-sub-${input.userId}`,
     successUrl: `${siteUrl()}/account/subscription?status=success`,
