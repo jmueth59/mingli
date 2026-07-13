@@ -6,6 +6,7 @@ import { getSiZhuChangSheng } from './zhangsheng';
 import { getSiZhuNaYin } from './nayin';
 import { getAccurateMonthGanZhi } from './jieqi';
 import { birthInfoToSolar } from './time';
+import { getSiHuaByGan } from './sihua';
 
 /**
  * 十神关系映射
@@ -175,13 +176,21 @@ export function createBaziChart(birthInfo: BirthInfo): BaziChart {
       const liuNianList = d.getLiuNian();
       const liuNian: LiuNian[] = liuNianList.map((ln: any) => {
         const lnGanZhiStr = ln.getGanZhi();
+        const lnGan = lnGanZhiStr.substring(0, 1) as Tiangan;
+        const lnZhi = lnGanZhiStr.substring(1, 2) as any;
         return {
           year: ln.getYear(),
           age: ln.getAge(),
           ganZhi: {
-            gan: lnGanZhiStr.substring(0, 1) as Tiangan,
-            zhi: lnGanZhiStr.substring(1, 2) as any
-          }
+            gan: lnGan,
+            zhi: lnZhi
+          },
+          // 流年天干对日主的十神 (Phase 5 L1)
+          ganShiShen: getShiShen(dayMaster, lnGan) as any,
+          // 流年地支本气对日主的十神 (Phase 5 L2)
+          zhiShiShen: getShiShen(dayMaster, getZhiCangGan(lnZhi)) as any,
+          // 流年天干对应的四化 (Phase 5 L4)
+          liuNianSiHua: getSiHuaByGan(lnGan) as any
         };
       });
       
@@ -192,6 +201,8 @@ export function createBaziChart(birthInfo: BirthInfo): BaziChart {
         endYear: d.getEndYear(),
         ganShiShen,
         zhiShiShen,
+        // 大运天干对应的四化 (Phase 5 L3)
+        daXianSiHua: getSiHuaByGan(ganZhi.gan) as any,
         liuNian
       };
     });

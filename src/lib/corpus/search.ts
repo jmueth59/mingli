@@ -186,14 +186,23 @@ function searchSkill(
       const compact = line.replace(/\s+/g, '').trim();
       if (compact.length < 20 && (compact.includes('目录') || /第.+[章节卷]/.test(compact))) continue;
 
-      // 跳过内容稀薄行 (汉字 < 25 个, 古文断语最少 25 字)
+      // 跳过内容稀薄行 (汉字 < 18, 道家短语密布通常 18+ 字 + 含标点)
+      // 比早期 25 阈值略宽松, 让道藏类短行能命中
       const hanCount = (line.match(/[\u4e00-\u9fff]/g) || []).length;
-      if (hanCount < 25) continue;
+      if (hanCount < 18) continue;
 
-      // 跳过疑似目录/索引行 (25-60 字 + 无标点 = 多个星名紧密罗列的目录)
-      // 古文断语通常 60+ 字 + 有逗号句号, 不会落入这个区间
-      if (hanCount < 60) {
-        const punctuationCount = (line.match(/[，。！？；：、,.!?;:""''《》（）()]/g) || []).length;
+      // 跳过疑似目录/索引行 (18-30 字 + 无标点 = 多个星名紧密罗列的目录)
+      // 古文断语通常 30+ 字 + 有逗号句号, 不会落入这个区间
+      if (hanCount < 30) {
+        // 标点集包含:
+        // - 常用中文标点: ，。！？；：、
+        // - 英文标点: ,.!?;:
+        // - 单/双引号 (含弯引号 U+2018/U+2019): "''" ""
+        // - 破折号/省略号: — …
+        // - 方括号: 《》（）
+        // - 间隔符: · (古籍章节标识)
+        // - 全角空格
+        const punctuationCount = (line.match(/[，。！？；：、,.!?;:""''‘’—…《》（）()·　]/g) || []).length;
         if (punctuationCount < 1) continue;
       }
 

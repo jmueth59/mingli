@@ -25,7 +25,7 @@ export const ZHI_WUXING: Record<Dizhi, WuXing> = {
 // [{gan, role}] 顺序：本气、中气、余气
 export const ZHI_CANG_GAN: Record<Dizhi, Array<{gan: Tiangan, role: '本气'|'中气'|'余气'}>> = {
   子: [{gan:'癸',role:'本气'}],
-  丑: [{gan:'己',role:'本气'},{gan:'癸',role:'中气'},{gan:'辛',role:'余气'}],
+  丑: [{gan:'己',role:'本气'},{gan:'辛',role:'中气'},{gan:'癸',role:'余气'}],
   寅: [{gan:'甲',role:'本气'},{gan:'丙',role:'中气'},{gan:'戊',role:'余气'}],
   卯: [{gan:'乙',role:'本气'}],
   辰: [{gan:'戊',role:'本气'},{gan:'乙',role:'中气'},{gan:'癸',role:'余气'}],
