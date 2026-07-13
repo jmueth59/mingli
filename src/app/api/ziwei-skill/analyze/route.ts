@@ -92,9 +92,11 @@ function violatesRequestedLanguage(text: string, language?: string): boolean {
     const trimmed = line.trim();
     if (!trimmed || /[\u3400-\u9fff]/.test(trimmed)) return false;
     if (/^(?:AI|mingli|mingli\.dev)$/i.test(trimmed)) return false;
-    return /[A-Za-z]{3,}/.test(trimmed);
+    // 放宽: 4+ 字母 (之前 3+) 才认为英文
+    return /[A-Za-z]{4,}/.test(trimmed);
   });
-  const hasEnglishPhrase = /\b[A-Za-z]{3,}(?:\s+[A-Za-z]{3,})+\b/.test(text);
+  // 放宽: 4+ 字母英文短语 (之前 3+) 才认为英文
+  const hasEnglishPhrase = /\b[A-Za-z]{4,}(?:\s+[A-Za-z]{4,})+\b/.test(text);
   return hasEnglishOnlyLine || hasEnglishPhrase;
 }
 
@@ -360,7 +362,24 @@ export async function POST(req: NextRequest) {
           full = reading.full;
         }
         if (!full || violatesRequestedLanguage(full, body.language)) {
-          throw new Error('AI 未生成符合所选语言的可用解读，请重试');
+          // Fallback: 二次 retry 都失败, 退还 credit + 返回 chartText 摘要
+          // 避免用户白白消耗 credit 拿不到结果
+          console.warn(`[ziwei-skill] LLM 2 次 retry 都失败, fallback chartText 摘要`);
+          if (creditReservation?.refund) {
+            try {
+              await creditReservation.refund('ai_failed_after_retry');
+            } catch (e) {
+              console.error('[ziwei-skill] refund failed:', e);
+            }
+          }
+          // 用 chartText 前 1500 字作为 fallback 内容
+          full = (prepare.chartText || '').substring(0, 1500)
+            + (prepare.chartText && prepare.chartText.length > 1500
+                ? '\n\n(AI 解读服务暂时不稳定, 已退还 credit. 以上为命盘基础数据, 详细解读请稍后重试)'
+                : '');
+          if (!full.trim()) {
+            throw new Error('AI 未生成符合所选语言的可用解读，请重试');
+          }
         }
 
         // [DEBUG] thinking 启用后记录长度/前 200 字符, 排查 sanitizer 完整性
