@@ -8,9 +8,6 @@ export function SubscribeButton({ label = "订阅 $4.99/月" }: { label?: string
   const [error, setError] = useState<string | null>(null);
 
   async function subscribe() {
-    const checkoutWindow = window.open("about:blank", "_blank");
-    if (checkoutWindow) checkoutWindow.opener = null;
-
     setLoading(true);
     setError(null);
     try {
@@ -22,13 +19,8 @@ export function SubscribeButton({ label = "订阅 $4.99/月" }: { label?: string
       if (!res.ok || !data.checkoutUrl) {
         throw new Error(data.error || "创建支付会话失败");
       }
-      if (checkoutWindow) {
-        checkoutWindow.location.replace(data.checkoutUrl);
-      } else {
-        window.location.assign(data.checkoutUrl);
-      }
+      window.location.assign(data.checkoutUrl);
     } catch (e) {
-      checkoutWindow?.close();
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
