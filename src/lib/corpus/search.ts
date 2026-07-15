@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getCorpusRoot, getCorpusSkill, getCorpusSkillsForModule } from './registry';
 import { findStaticCorpusCitations } from './static-index';
-import type { CorpusCitation, CorpusRegistrySkill, CorpusSearchOptions } from './types';
+import type { CorpusCitation, CorpusModule, CorpusRegistrySkill, CorpusSearchOptions } from './types';
+import { getCorpusEvidenceMetadata, isCorpusCitationAllowedForModule } from './policy';
 
 interface LoadedVolume {
   file: string;
@@ -154,7 +155,7 @@ function loadVolumesForSkill(skill: CorpusRegistrySkill) {
 function searchSkill(
   skill: CorpusRegistrySkill,
   queries: string[],
-  options: { maxPerSkill: number; snippetChars: number }
+  options: { maxPerSkill: number; snippetChars: number; module?: CorpusModule }
 ) {
   // 简体 query 扩展为简+繁两套, 让繁体本也能命中
   const expandedQueries = expandToTrad(queries);
@@ -167,6 +168,7 @@ function searchSkill(
   const perQueryHits = new Map<string, CorpusCitation>();
 
   for (const volume of loadVolumesForSkill(skill)) {
+    if (options.module && !isCorpusCitationAllowedForModule(options.module, skill.id, volume.file)) continue;
     for (let index = 0; index < volume.lines.length; index += 1) {
       const line = volume.lines[index];
       // 跳过明显元数据 (PDF 页码标记/版权/纯章节编号)
@@ -224,6 +226,7 @@ function searchSkill(
         line: index + 1,
         query: bucketKey,
         snippet,
+        ...getCorpusEvidenceMetadata(skill.id, volume.file),
       };
 
       // 每个 query 桶只保留 line 最小的一条 (古籍靠前 = 早期章节)
@@ -254,11 +257,12 @@ export async function findCorpusCitations(options: CorpusSearchOptions): Promise
 
   const hits: CorpusCitation[] = [];
   for (const skill of skills) {
-    hits.push(...searchSkill(skill, queries, { maxPerSkill, snippetChars }));
+    hits.push(...searchSkill(skill, queries, { maxPerSkill, snippetChars, module: options.module }));
     if (hits.length >= maxResults) break;
   }
 
   const externalHits = hits
+    .filter((citation) => isCorpusCitationAllowedForModule(options.module, citation.skillId, citation.file))
     .sort((a, b) => b.priority - a.priority || a.line - b.line)
     .slice(0, maxResults);
   return externalHits.length ? externalHits : findStaticCorpusCitations({ ...options, queries });

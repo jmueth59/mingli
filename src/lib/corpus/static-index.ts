@@ -1,5 +1,6 @@
 import staticCitationIndex from './static-citation-index.json' with { type: 'json' };
 import type { CorpusCitation, CorpusModule, CorpusSearchOptions } from './types';
+import { getCorpusEvidenceMetadata, isCorpusCitationAllowedForModule } from './policy';
 
 interface StaticCitationIndex {
   version: number;
@@ -34,7 +35,12 @@ export function findStaticCorpusCitations(options: CorpusSearchOptions): CorpusC
 
   const maxResults = options.maxResults ?? 5;
   const maxPerSkill = options.maxPerSkill ?? 2;
-  const hits = index.modules[options.module as CorpusModule] || [];
+  const hits = (index.modules[options.module as CorpusModule] || [])
+    .filter((citation) => isCorpusCitationAllowedForModule(options.module, citation.skillId, citation.file))
+    .map((citation) => ({
+      ...citation,
+      ...getCorpusEvidenceMetadata(citation.skillId, citation.file),
+    }));
   const perSkillCounts = new Map<string, number>();
   const seen = new Set<string>();
   const matched: CorpusCitation[] = [];

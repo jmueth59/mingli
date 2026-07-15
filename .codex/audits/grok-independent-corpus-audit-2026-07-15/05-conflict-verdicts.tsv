@@ -1,0 +1,11 @@
+conflict_id	verdict	severity	status_claimed_or_parsed	status_recommended	finding	position_accuracy	evidence
+CONFLICT-001	incomplete_record	P0	parsed_status=错位notes; summary 未单列	cross_module_terminology_not_conflict_of_same_rule	字段缺列导致 status 丢失。实质是「大六壬三传刑」与「八字三刑」术语同形异系，不应投票合并；八字侧寅巳申三刑有 SRC-030 支持，无需等六壬裁决。	position_a 合理; position_b 缺八字直接 source_id	05-conflict line2 10 cols; 邵伟华 L680-683
+CONFLICT-002	status_ok	P2	insufficient_evidence	insufficient_evidence_or_school_convention	半刑是否独立判定：mingli zhi-relations 已输出(半)标注，属实现选择非已证传统唯一规则。status 合理。	position_a 描述 mingli 略过时(代码已区分半/全)	zhi-relations.ts:119-123
+CONFLICT-003	status_ok	P2	insufficient_evidence	insufficient_evidence	六合 vs 合化：mingli 已标「合不等于化」倾向；化气条件需原典。status 合理。	position 基本准	zhi-relations.ts:17,90-95; 邵伟华 L5918
+CONFLICT-004	status_ok_refine	P1	school_difference	school_difference	早/晚子时与换日：mingli 现行晚子(+23h)换日、早子不换，且 ziwei share 与 yiqi bazi 同向；但是否「唯一正确」属流派。UI 应暴露选项。	position_a 简化过度	share.ts:27-46; yiqi bazi.ts:88-98
+CONFLICT-005	status_ok_refine	P0	school_difference	school_difference_plus_impl_split	真太阳时：不仅流派问题，Mingli 内部双实现(EOT+经度 vs 仅经度)不一致。	position_b「八字传统不应用」未给原典	solar-time.ts vs share.ts
+CONFLICT-006	status_ok	P1	school_difference	school_difference	格局优先级：ge-ju 启发式 vs 传统细则/PDF 案例——正确标 school_difference；不得代码即传统。	准	ge-ju.ts; unresolved §6
+CONFLICT-007	field_corruption	P0	summary=confirmed_consensus; parsed status=school_difference; source_ids_b=confirmed_consensus	confirmed_consensus_on_principle_only	调候≠扶抑作为**原则**有 SRC-030 支持可标共识；具体调候表未跨版本验证仍 incomplete。TSV 字段错位使 status 不可信。	原则层准；表层不足	CONFLICT-007 line; BAZI-TIAOHOU-001
+CONFLICT-008	status_ok	P2	school_difference	school_difference	六亲取象——合理 school_difference；双方证据仍偏弱(仅 SRC-030)。	position 笼统	rule BAZI-LIUQIN-001
+CONFLICT-009	status_ok	P1	school_difference	school_difference	起运年龄 PDF5 vs mingli7——典型算法/流派差；应测多案例而非定单一。	准	unresolved §3; rule DAYUN
+CONFLICT-010	status_ok_grade_conflict	P1	edition_conflict	edition_conflict	四化版本差异登记合理；但 SRC-S0-006 仍标 S0 与本冲突矛盾。Mingli 双表一致≠无版本差异。	position 基本准	SI_HUA dual same; SRC-S0-006

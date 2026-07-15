@@ -14,9 +14,14 @@ const LIU_CHONG: [Dizhi, Dizhi][] = [
   ['子','午'],['丑','未'],['寅','申'],['卯','酉'],['辰','戌'],['巳','亥']
 ];
 
-// 六合
-const LIU_HE: [Dizhi, Dizhi][] = [
-  ['子','丑'],['寅','亥'],['卯','戌'],['辰','酉'],['巳','申'],['午','未']
+// 六合的五行只表示传统合化方向，是否成化仍需另审命局条件。
+const LIU_HE: Array<{zhi: [Dizhi, Dizhi], wuxing: string}> = [
+  {zhi:['子','丑'], wuxing:'土'},
+  {zhi:['寅','亥'], wuxing:'木'},
+  {zhi:['卯','戌'], wuxing:'火'},
+  {zhi:['辰','酉'], wuxing:'金'},
+  {zhi:['巳','申'], wuxing:'水'},
+  {zhi:['午','未'], wuxing:'土'},
 ];
 
 // 三合局 (申子辰水 / 亥卯未木 / 寅午戌火 / 巳酉丑金)
@@ -35,11 +40,11 @@ const SAN_HUI: Array<{zhi: [Dizhi, Dizhi, Dizhi], wuxing: string}> = [
   {zhi:['亥','子','丑'], wuxing:'水'}
 ];
 
-// 相刑 (无礼之刑 子卯; 恃势之刑 寅巳申; 无恩之刑 丑戌未)
+// 相刑 (无礼之刑 子卯; 无恩之刑 寅巳申; 恃势之刑 丑戌未)
 const XIANG_XING: Array<{zhi: Dizhi[], name: string}> = [
   {zhi:['子','卯'], name:'无礼之刑'},
-  {zhi:['寅','巳','申'], name:'恃势之刑'},
-  {zhi:['丑','戌','未'], name:'无恩之刑'}
+  {zhi:['寅','巳','申'], name:'无恩之刑'},
+  {zhi:['丑','戌','未'], name:'恃势之刑'}
 ];
 const ZI_XING: Dizhi[] = ['辰','午','酉','亥']; // 自刑
 
@@ -80,9 +85,14 @@ export function detectZhiRelations(zhis: Record<Pillar, Dizhi>): ZhiRelation[] {
 
   // 六合
   for (const [a, b] of pairs) {
-    for (const [x, y] of LIU_HE) {
+    for (const {zhi: [x, y], wuxing} of LIU_HE) {
       if ((a.zhi === x && b.zhi === y) || (a.zhi === y && b.zhi === x)) {
-        out.push({type:'六合', zhi:[a.zhi, b.zhi], pillars:[a.pillar, b.pillar]});
+        out.push({
+          type:'六合',
+          zhi:[a.zhi, b.zhi],
+          pillars:[a.pillar, b.pillar],
+          detail:`合${wuxing}倾向，合不等于化`,
+        });
       }
     }
   }

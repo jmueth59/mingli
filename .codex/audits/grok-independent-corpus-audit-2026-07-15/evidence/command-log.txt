@@ -1,0 +1,50 @@
+# Grok Independent Corpus Audit — command log
+# Date: 2026-07-15
+# Workspace: /Users/chenchao/mingli
+# Mode: read-only audit (no business code edits)
+
+## Scope setup
+mkdir -p .codex/audits/grok-independent-corpus-audit-2026-07-15/evidence
+ls -la .codex/audits/corpus-governance-2026-07-15/
+# exit 0 — all 10 prescribed Hermes deliverables + evidence/ present
+
+## Structural parse (node + python)
+node: parse all TSV with column-count validation
+node: js-yaml parse 07-rule-card-drafts.yaml → 27 rules (not 29)
+node: JSON.parse each line of 08-golden-case-candidates.jsonl → 14 cases, 0 parse errors
+# Key structural findings: SRC-S0-002..005 missing local_path col; CONFLICT-001 10/11 cols; summary count mismatches
+
+## Corpus inventory re-count
+find ~/.hermes/profiles/gui/skills/<13-corpus>/ -name '*.txt' | wc -l
+# total txt under skills ≈ 1228 references + scripts/judgment_candidates.txt outside ziwei references
+# fanguo: 67 .txt + 6 .TXT = 73 case-insensitive text files (inventory undercounted uppercase)
+# ziwei references: 14 .txt (inventory OK); skill-wide find counted +1 scripts/*.txt
+
+## Path existence spot-check
+test paths for SRC-001, SRC-030, SRC-040, SRC-060, SRC-081 → all exist
+
+## Algorithm dual-implementation crosscheck
+node: full 10×10 十神 matrix from 五行生克+阴阳 → 100 cells
+compare yiqi-core/ganzhi.ts SHISHEN_MAP → 0 diffs
+compare rule cards BAZI-SHISHEN-001/002 → multiple diffs
+node: 60 nayin coverage complete; classic sample 0 mismatch
+node: SI_HUA_TABLE (ziwei/constants) == yiqi-core/sihua → same
+node: 十二长生 tables.ts formula == zhangsheng.ts map → 0 diffs
+rg: 丑藏干 order differs across files (tables.ts 己辛癸 vs bazi.ts/yiqi-core/bazi.ts/zhouyi 己癸辛)
+rg: 巳藏干 order in bazi.ts ZHI_HIDDEN 丙戊庚 vs tables 丙庚戊
+
+## Corpus evidence searches
+rg in shaoweihua-zhouyi-corpus: 十神阴阳定义 L531-552; 六合 L625; 三合 L653-654; 三刑 L680-683/L845-850; 丑 己辛癸 L956
+rg in ziwei-doushu-corpus: 甲生人廉贞化禄… L1029 紫微斗数全书
+rg in dlr-liuren-corpus: 地支六合 L751 大六壬揭秘
+head zengshiqiang 020.txt → mojibake ASR confirmed
+
+## Git hygiene (end)
+git status --short
+# expected: only new files under .codex/audits/grok-independent-corpus-audit-2026-07-15/
+# no src/ scripts/ package.json modifications by this audit
+
+## Not executed (would write cache or require network/install)
+# npm run verify:* / tsc / lint / build — skipped to avoid cache writes; static analysis only
+# no pip/npm install
+# did NOT read .codex/handoffs/codex-corpus-integration-plan-2026-07-15.md (forbidden)

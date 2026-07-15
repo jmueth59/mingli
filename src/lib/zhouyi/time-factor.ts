@@ -18,7 +18,7 @@ export const TIANGAN: Record<string, FiveElement> = {
 // 地支 → 含藏天干（用于计算五行强度）
 export const DIZHI_HANCANG: Record<string, string[]> = {
   '子': ['癸'],
-  '丑': ['己', '癸', '辛'],
+  '丑': ['己', '辛', '癸'],
   '寅': ['甲', '丙', '戊'],
   '卯': ['乙'],
   '辰': ['戊', '乙', '癸'],

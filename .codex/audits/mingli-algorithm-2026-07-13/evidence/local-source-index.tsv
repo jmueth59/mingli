@@ -1,0 +1,21 @@
+source_id	path	module
+S0-wuxing-shengke	（先天规则）	五行人因
+S0-canggan-12	（公版共识）	藏干表
+S0-60-jiazi	（公版共识）	纳音/十天干四化
+S1-ziwei-quanshu	/Users/chenchao/.hermes/profiles/gui/skills/ziwei-doushu-corpus/references/*.txt	紫微全书/飞星策天/紫微堂奥
+S2-corpus-shaoweihua	/Users/chenchao/.hermes/profiles/gui/skills/shaoweihua-zhouyi-corpus/references/*.txt	邵伟华四柱
+S2-corpus-liushenquanshu	/Users/chenchao/.hermes/profiles/gui/skills/liuyao-quanshu-corpus/references/*.txt	六爻全书
+S2-corpus-ziwei-doushu	/Users/chenchao/.hermes/profiles/gui/skills/ziwei-doushu-corpus/references/*.txt	14 本紫微斗数古籍
+S2-corpus-zengshiqiang	/Users/chenchao/.hermes/profiles/gui/skills/zengshiqiang-jiangyi-corpus/references/*.txt	曾仕强讲易
+S2-corpus-yunqi	/Users/chenchao/.hermes/profiles/gui/skills/yunqi-qiqian-daozang-corpus/references/*.txt	云笈七签 4 卷
+S2-corpus-zhongyi-guyi	/Users/chenchao/.hermes/profiles/gui/skills/zhongyi-guyi-corpus/references/*.txt	中医古籍 725 张
+S2-corpus-zhanxing	/Users/chenchao/.hermes/profiles/gui/skills/zhanxing-zhongxi-corpus/references/*.txt	秦瑞生占星学
+S2-corpus-dlrliuren	/Users/chenchao/.hermes/profiles/gui/skills/dlr-liuren-corpus/references/*.txt	大六壬
+S2-corpus-juexue	/Users/chenchao/.hermes/profiles/gui/skills/zhongguo-juexue-quanji-corpus/references/*.txt	中国绝学 12 本
+S2-corpus-zou-xuexi	/Users/chenchao/.hermes/profiles/gui/skills/zou-xuexi-yixue-corpus/references/*.txt	邹学熹易学
+S2-corpus-mianxue	/Users/chenchao/.hermes/profiles/gui/skills/mianxue-corpus/references/*.txt	天下第一相书
+S2-corpus-fanguo	/Users/chenchao/.hermes/profiles/gui/skills/fanguo-zonghe-corpus/references/*	泛国学 66 本
+S2-corpus-kecheng	/Users/chenchao/.hermes/profiles/gui/skills/kecheng-jiangyi-corpus/references/*	某课程讲义
+S3-mingli-bazi-enrich	/Users/chenchao/mingli/src/lib/ziwei-skill/calculator/bazi-enrich/*	mingli 解释层算法
+S3-iztro	https://www.npmjs.com/package/iztro	iztro 紫微库
+S4-pdf-chenchao-v1	/Users/chenchao/Documents/analysis_陈超_v1.pdf	匿名 PDF (撤回作金标准)

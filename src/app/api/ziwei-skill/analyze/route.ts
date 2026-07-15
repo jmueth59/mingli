@@ -26,9 +26,12 @@ import type { AiCreditReservation } from '@/lib/payment/entitlements';
 import { buildZiweiCorpusQueries } from '@/lib/corpus';
 import { formatCitationsForPrompt } from '@/lib/corpus/format';
 import { findCorpusCitations } from '@/lib/corpus/search';
-import { buildCurrentDatePrompt } from '@/lib/current-time';
+import type { CorpusCitation } from '@/lib/corpus/types';
+import { buildCurrentDatePrompt, getCurrentDateContext } from '@/lib/current-time';
 import { createAiOutputStreamSanitizer } from '@/lib/interpret/sanitize';
-import { extractStableFacts, validateStability, formatStabilityReport } from '@/lib/interpret/stability';
+import { extractStableFacts, validateCriticalFacts, validateStability, validateZiweiCriticalFacts, formatStabilityReport } from '@/lib/interpret/stability';
+import { buildAnalysisFacts, formatAnalysisFactsForPrompt } from '@/lib/ziwei-skill/analysis-facts';
+import { DEFAULT_BIRTH_LONGITUDE, DEFAULT_BIRTH_TIME_ZONE } from '@/lib/ziwei/time-policy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,8 +39,6 @@ export const dynamic = 'force-dynamic';
 const DEFAULT_BASE_URL = 'https://api.minimaxi.com/v1';
 const MODEL = process.env.MINIMAX_MODEL || 'MiniMax-M3';
 const MAX_TOKENS = 4096;
-const DEFAULT_LONGITUDE = 121.47;
-const DEFAULT_TIME_ZONE = 8;
 
 function normalizeBaseURL(raw: string | undefined): string {
   const base = (raw || DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
@@ -84,20 +85,17 @@ function buildLanguageGuard(language?: string): string {
 
 function violatesRequestedLanguage(text: string, language?: string): boolean {
   if (language === 'en') {
-    return (text.match(/[\u3400-\u9fff]/g) || []).length > 8;
+    const withoutGanZhi = text.replace(/[甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥]/g, '');
+    return (withoutGanZhi.match(/[\u3400-\u9fff]/g) || []).length > 8;
   }
 
-  const lines = text.split('\n');
-  const hasEnglishOnlyLine = lines.some((line) => {
-    const trimmed = line.trim();
-    if (!trimmed || /[\u3400-\u9fff]/.test(trimmed)) return false;
-    if (/^(?:AI|mingli|mingli\.dev)$/i.test(trimmed)) return false;
-    // 放宽: 4+ 字母 (之前 3+) 才认为英文
-    return /[A-Za-z]{4,}/.test(trimmed);
-  });
-  // 放宽: 4+ 字母英文短语 (之前 3+) 才认为英文
-  const hasEnglishPhrase = /\b[A-Za-z]{4,}(?:\s+[A-Za-z]{4,})+\b/.test(text);
-  return hasEnglishOnlyLine || hasEnglishPhrase;
+  const withoutAllowedNames = text.replace(/\b(?:AI|mingli(?:\.dev)?)\b/gi, '');
+  if (/[A-Za-z][A-Za-z0-9-]*/.test(withoutAllowedNames)) return true;
+
+  if (language === 'zh-TW') {
+    return /[这为与后发体实应经关请仅从还过时里说让进个对业产东门见长将]/.test(text);
+  }
+  return /[這為與後發體實應經關請僅從還過時裡說讓進個對業產東門見長將]/.test(text);
 }
 
 function buildRetryInstruction(language?: string): string {
@@ -108,6 +106,17 @@ function buildRetryInstruction(language?: string): string {
     return '上一次草稿未符合輸出語言或正文要求。此次只輸出可直接交付客戶的正式報告；不要輸出英文草稿、思考、解釋或任何標籤。';
   }
   return '上一次草稿未符合输出语言或正文要求。此次只输出可直接交付客户的正式报告；不要输出英文草稿、思考、解释或任何标签。';
+}
+
+function filterRelevantCitations(citations: CorpusCitation[], mode: AnalysisMode): CorpusCitation[] {
+  const forbidden = /世爻|六爻|卦爻|動爻|动爻|用爻|變卦|变卦/;
+  return citations.filter((citation) => {
+    const source = `${citation.skillId} ${citation.sourceName} ${citation.volume} ${citation.file}`;
+    if (forbidden.test(`${source} ${citation.snippet}`)) return false;
+    if (mode === 'bazi') return /四柱|八字|子平|穷通|窮通|命理/.test(source);
+    if (mode === 'ziwei') return /紫微|斗数|斗數|天纪|天紀/.test(source);
+    return false;
+  });
 }
 
 function buildSystemPrompt(mode: AnalysisMode, question?: string, baziReport?: string, ziweiReport?: string, language?: string): string {
@@ -128,6 +137,10 @@ function buildSystemPrompt(mode: AnalysisMode, question?: string, baziReport?: s
 - ${currentDate}
 - 你的工作对象是海外华人（懂命理、懂中文）。
 - 必须基于排盘数据 + 算法层补层结论，不允许"凭感觉"推断。
+- 用户消息中的“机械排盘事实”是不可变事实。不得重新排盘、改写四柱与大运年份，也不得补造未列出的刑冲合害。
+- 机械事实给出的主格局是唯一主格局；其他十神组合只能称为组合信号。调候用神不等同于旺衰喜用神。
+- 寅巳申为无恩之刑，丑戌未为恃势之刑；六合只表示合化倾向，合不等于化。
+- 不得用印星直接定义父亲，不得把五行偏旺写成对应器官功能更强。
 - 输出末尾必带：「${disclaimer}」
 - 边界情况（旺衰临界、格局模糊、两盘对立）必须显式标注"置信度：低"。
 - 不替用户做决策（投资、择偶、医疗、堕胎等给信号不给指令）。
@@ -175,10 +188,10 @@ export async function POST(req: NextRequest) {
     minute: birth.minute ?? 0,
     gender: birth.gender,
     isLunar: birth.isLunar === true,
-    timeZone: birth.timeZone ?? DEFAULT_TIME_ZONE,
+    timeZone: birth.timeZone ?? DEFAULT_BIRTH_TIME_ZONE,
     trueSolarTime: true,
-    longitude: birth.longitude ?? DEFAULT_LONGITUDE,
-    standardMeridian: birth.standardMeridian ?? (birth.timeZone ?? DEFAULT_TIME_ZONE) * 15,
+    longitude: birth.longitude ?? DEFAULT_BIRTH_LONGITUDE,
+    standardMeridian: birth.standardMeridian ?? (birth.timeZone ?? DEFAULT_BIRTH_TIME_ZONE) * 15,
   };
   const validation = validateBirthInfo({
     ...normalizedBirth,
@@ -232,6 +245,9 @@ export async function POST(req: NextRequest) {
   }
 
   const aiEnabled = !!client;
+  const currentYear = getCurrentDateContext().year;
+  const analysisFacts = buildAnalysisFacts(prepare.chartJson, currentYear);
+  const analysisFactsText = formatAnalysisFactsForPrompt(analysisFacts, body.language);
 
   // 海报模式: 直接出 HTML, 不调 LLM
   if (mode === 'zonghe-poster') {
@@ -264,21 +280,28 @@ export async function POST(req: NextRequest) {
 
   // 长文模式: 调 LLM (或 mock)
   const systemPrompt = buildSystemPrompt(mode, body.question, body.baziReport, body.ziweiReport, body.language);
-  const sourceCitations = await findCorpusCitations({
-    module: mode === 'bazi' ? 'bazi' : 'ziwei',
-    queries: mode === 'bazi'
-      ? ['用神', prepare.chartJson.bazi?.dayMaster, prepare.chartJson.bazi?.enrichment?.旺衰]
-        .filter((query): query is string => typeof query === 'string' && query.length > 0)
-      : buildZiweiCorpusQueries({ question: body.question, chartJson: prepare.chartJson }),
-    maxResults: 8,
-    maxPerSkill: 4,
-    snippetChars: 200,
-  });
+  const rawCitations = mode === 'bazi' || mode === 'ziwei'
+    ? await findCorpusCitations({
+      module: mode,
+      queries: mode === 'bazi'
+        ? [
+          `${analysisFacts.dayMaster}日${prepare.chartJson.bazi?.siZhu?.month?.zhi || ''}月`,
+          analysisFacts.primaryGeJu,
+          analysisFacts.wangShuai,
+          '调候',
+        ].filter((query): query is string => typeof query === 'string' && query.length >= 2)
+        : buildZiweiCorpusQueries({ question: body.question, chartJson: prepare.chartJson }),
+      maxResults: 8,
+      maxPerSkill: 4,
+      snippetChars: 200,
+    })
+    : [];
+  const sourceCitations = filterRelevantCitations(rawCitations, mode);
   const corpusText = formatCitationsForPrompt(sourceCitations);
   const languageLabel = body.language === 'en' ? 'Output Language Constraint' : body.language === 'zh-TW' ? '輸出語言約束' : '输出语言约束';
   const dateLabel = body.language === 'en' ? 'Current Date Context' : body.language === 'zh-TW' ? '當前日期依據' : '当前日期依据';
   const chartDataLabel = body.language === 'en' ? 'Chart Data' : body.language === 'zh-TW' ? '命盤資料' : '命盘数据';
-  const userPrompt = `【${languageLabel}】\n${buildLanguageGuard(body.language)}\n\n【${dateLabel}】\n${buildCurrentDatePrompt(body.language)}\n\n${prepare.prompt}${corpusText ? `\n\n${corpusText}` : ''}\n\n【${chartDataLabel}】\n${prepare.chartText}`;
+  const userPrompt = `【${languageLabel}】\n${buildLanguageGuard(body.language)}\n\n【${dateLabel}】\n${buildCurrentDatePrompt(body.language)}\n\n${analysisFactsText}\n\n${prepare.prompt}${corpusText ? `\n\n${corpusText}` : ''}\n\n【${chartDataLabel}】\n${prepare.chartText}`;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -299,6 +322,7 @@ export async function POST(req: NextRequest) {
         `event: chart\ndata: ${JSON.stringify({
           chartText: prepare.chartText,
           chartJson: prepare.chartJson,
+          analysisFacts,
         })}\n\n`
       ));
 
@@ -311,15 +335,15 @@ export async function POST(req: NextRequest) {
       // 真实 LLM 流：模型完整返回并通过清洗后才发送给浏览器，避免思考片段泄漏。
       let sentLength = 0;
       try {
-        const requestReading = async (retry = false): Promise<{ full: string; thinkingChars: number; thinkingPreview: string }> => {
+        const requestReading = async (retryInstruction?: string): Promise<{ full: string; thinkingChars: number; thinkingPreview: string }> => {
           const sanitizer = createAiOutputStreamSanitizer();
           const completion = await client.chat.completions.create({
             model: MODEL,
             messages: [
               {
                 role: 'system',
-                content: retry
-                  ? `${systemPrompt}\n\n${buildRetryInstruction(body.language)}`
+                content: retryInstruction
+                  ? `${systemPrompt}\n\n${buildRetryInstruction(body.language)}\n${retryInstruction}`
                   : systemPrompt,
               },
               { role: 'user', content: userPrompt },
@@ -357,29 +381,23 @@ export async function POST(req: NextRequest) {
 
         let reading = await requestReading();
         let full = reading.full;
-        if (!full || violatesRequestedLanguage(full, body.language)) {
-          reading = await requestReading(true);
+        const collectValidationErrors = (draft: string) => !draft
+          ? ['模型没有返回正文']
+          : [
+            ...(violatesRequestedLanguage(draft, body.language) ? ['输出语言不符合用户选择'] : []),
+            ...(mode === 'bazi' ? validateCriticalFacts(draft, analysisFacts) : []),
+            ...(mode === 'ziwei' ? validateZiweiCriticalFacts(draft, analysisFacts) : []),
+          ];
+        let validationErrors = collectValidationErrors(full);
+        for (let attempt = 1; attempt < 3 && validationErrors.length > 0; attempt += 1) {
+          console.warn(`[ziwei-skill] attempt ${attempt} rejected:`, validationErrors);
+          reading = await requestReading(`上一次草稿存在以下问题：${validationErrors.join('；')}。必须以机械排盘事实和术理表达边界为准逐项修正；无法确认的关系直接删除，不得自行补算。`);
           full = reading.full;
+          validationErrors = collectValidationErrors(full);
         }
-        if (!full || violatesRequestedLanguage(full, body.language)) {
-          // Fallback: 二次 retry 都失败, 退还 credit + 返回 chartText 摘要
-          // 避免用户白白消耗 credit 拿不到结果
-          console.warn(`[ziwei-skill] LLM 2 次 retry 都失败, fallback chartText 摘要`);
-          if (creditReservation?.refund) {
-            try {
-              await creditReservation.refund('ai_failed_after_retry');
-            } catch (e) {
-              console.error('[ziwei-skill] refund failed:', e);
-            }
-          }
-          // 用 chartText 前 1500 字作为 fallback 内容
-          full = (prepare.chartText || '').substring(0, 1500)
-            + (prepare.chartText && prepare.chartText.length > 1500
-                ? '\n\n(AI 解读服务暂时不稳定, 已退还 credit. 以上为命盘基础数据, 详细解读请稍后重试)'
-                : '');
-          if (!full.trim()) {
-            throw new Error('AI 未生成符合所选语言的可用解读，请重试');
-          }
+        if (validationErrors.length > 0) {
+          console.warn('[ziwei-skill] LLM output rejected:', validationErrors);
+          throw new Error('AI 解读未通过命盘事实或语言校验，请重试');
         }
 
         // [DEBUG] thinking 启用后记录长度/前 200 字符, 排查 sanitizer 完整性
@@ -394,7 +412,7 @@ export async function POST(req: NextRequest) {
         let stabilityReport = null;
         if (enrichment) {
           const facts = extractStableFacts(full);
-          stabilityReport = validateStability(facts, enrichment, ziweiMingStars);
+          stabilityReport = validateStability(facts, enrichment, ziweiMingStars, analysisFacts, mode);
         }
 
         controller.enqueue(encoder.encode(

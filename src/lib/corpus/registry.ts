@@ -3,6 +3,7 @@ import 'server-only';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CorpusRegistry, CorpusRegistrySkill, CorpusModule } from './types';
+import { isCorpusSkillAllowedForModule } from './policy';
 
 const REGISTRY_FILE = 'corpus-registry.json';
 
@@ -61,5 +62,6 @@ export function getCorpusSkillsForModule(module: CorpusModule): CorpusRegistrySk
   return registry.skills
     .filter((skill) => skill.status !== 'missing')
     .filter((skill) => (skill.allowedMingliModules || skill.allowed_mingli_modules || []).includes(module))
+    .filter((skill) => isCorpusSkillAllowedForModule(module, skill.id))
     .sort((a, b) => (b.priority || 0) - (a.priority || 0));
 }

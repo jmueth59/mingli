@@ -1,0 +1,12 @@
+citation_id	work	author_or_edition	version_or_date	locator	access_path	access_date	used_for
+CIT-LOCAL-001	邵伟华四柱预测学入门（陈园整理）	邵伟华/陈园	modern OCR in corpus	L531-552 十神阴阳; L625 六合; L653-654 三合; L680-683/L845-850 三刑; L956 己辛癸	~/.hermes/profiles/gui/skills/shaoweihua-zhouyi-corpus/references/邵伟华四柱预测学入门 (陈园).txt	2026-07-15	十神/六合/三合/三刑/藏干交叉
+CIT-LOCAL-002	紫微斗数全书	陈抟（传）	corpus OCR	L1029 甲生人廉贞化禄破军化权武曲化科太阳化忌 余仿此	~/.hermes/.../ziwei-doushu-corpus/references/紫微斗数全书 (陈抟).txt	2026-07-15	四化表主流
+CIT-LOCAL-003	大六壬揭秘与现代应用研究	徐伟刚	modern	L751 地支六合列表	~/.hermes/.../dlr-liuren-corpus/references/大六壬揭秘与现代应用研究 -- 徐伟刚.txt	2026-07-15	六合跨体系旁证(非八字主证)
+CIT-LOCAL-004	曾仕强讲易 020.txt	曾仕强 ASR	modern course	file head mojibake	~/.hermes/.../zengshiqiang-jiangyi-corpus/references/020.txt	2026-07-15	OCR 质量否证
+CIT-LOCAL-005	Mingli tables.ts	code	repo main	ZHI_CANG_GAN/getShiShen/TIAO_HOU	src/lib/ziwei-skill/calculator/bazi-enrich/tables.ts	2026-07-15	算法主实现
+CIT-LOCAL-006	Mingli bazi.ts (legacy path)	code	repo	ZHI_HIDDEN/SHEN_MAP/tenShen	src/lib/bazi/bazi.ts	2026-07-15	错误十神/藏干分叉
+CIT-LOCAL-007	Mingli yiqi-core bazi.ts	code	repo	DIZHI_CANGGAN_FULL 丑=己癸辛	src/lib/ziwei-skill/calculator/yiqi-core/bazi.ts	2026-07-15	藏干顺序分叉
+CIT-LOCAL-008	Mingli sihua dual	code	repo	SI_HUA_TABLE vs SIHUA_BY_YEAR_GAN	src/lib/ziwei/constants.ts; yiqi-core/sihua.ts	2026-07-15	四化一致
+CIT-LOCAL-009	Mingli true solar dual	code	repo	EOT+lon vs lon only	src/lib/solar-time.ts; src/lib/ziwei/share.ts	2026-07-15	真太阳时实现分裂
+CIT-LOCAL-010	Hermes corpus governance bundle	Hermes audit	2026-07-15	00-09 + evidence	.codex/audits/corpus-governance-2026-07-15/	2026-07-15	结构与规则卡输入
+CIT-NOTE-001	外部网络古籍影印	—	—	—	本审计未使用外部网络覆盖本地	2026-07-15	遵守 handoff：本地优先

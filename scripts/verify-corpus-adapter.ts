@@ -64,14 +64,24 @@ async function verifyDisabledAndStaticPaths() {
   assert(staticCitations.length > 0, 'corpus adapter should use static citation fallback when external env is unset');
   const staticBaziCitations = await findCorpusCitations({
     module: 'bazi',
-    queries: ['用神'],
+    queries: ['调候'],
+    maxResults: 10,
   });
   assert(staticBaziCitations.length > 0, 'corpus adapter should use static bazi citations when external env is unset');
+  assert(
+    staticBaziCitations.every((citation) => citation.skillId === 'shaoweihua-zhouyi-corpus'),
+    'static bazi fallback must obey the production source allowlist'
+  );
   const staticZiweiCitations = await findCorpusCitations({
     module: 'ziwei',
     queries: ['命宫'],
+    maxResults: 10,
   });
   assert(staticZiweiCitations.length > 0, 'corpus adapter should use static ziwei citations when external env is unset');
+  assert(
+    staticZiweiCitations.every((citation) => citation.skillId === 'ziwei-doushu-corpus'),
+    'static ziwei fallback must obey the production source allowlist'
+  );
 
   if (originalRoot) process.env.MINGLI_CORPUS_ROOT = originalRoot;
   else delete process.env.MINGLI_CORPUS_ROOT;
@@ -83,7 +93,8 @@ async function verifyDisabledAndStaticPaths() {
 async function main() {
   const { findCorpusCitations, findCorpusCitationsInSkill } = await import('../src/lib/corpus/search');
   const { formatCitationsForPrompt } = await import('../src/lib/corpus/format');
-  const { loadCorpusRegistry, resetCorpusRegistryCacheForTests } = await import('../src/lib/corpus/registry');
+  const { getCorpusSkillsForModule, loadCorpusRegistry, resetCorpusRegistryCacheForTests } = await import('../src/lib/corpus/registry');
+  const { isCorpusSkillAllowedForModule, isCorpusSkillGloballyBlocked } = await import('../src/lib/corpus/policy');
 
   await verifyDisabledAndStaticPaths();
 
@@ -94,11 +105,23 @@ async function main() {
   assert(registry, `corpus registry should load from ${corpusRoot}`);
   assert(registry.skills.length >= 13, 'corpus registry should include all prepared skills');
 
+  const baziSkills = getCorpusSkillsForModule('bazi').map((skill) => skill.id);
+  const ziweiSkills = getCorpusSkillsForModule('ziwei').map((skill) => skill.id);
+  assert(
+    JSON.stringify(baziSkills) === JSON.stringify(['shaoweihua-zhouyi-corpus']),
+    `bazi production route should only use shaoweihua corpus, got ${baziSkills.join(', ')}`
+  );
+  assert(
+    JSON.stringify(ziweiSkills) === JSON.stringify(['ziwei-doushu-corpus']),
+    `ziwei production route should only use ziwei corpus, got ${ziweiSkills.join(', ')}`
+  );
+
   const smokePath = path.join(corpusRoot, SMOKE_FILE);
   const smoke = JSON.parse(fs.readFileSync(smokePath, 'utf8')) as { cases: SmokeCase[] };
   assert(Array.isArray(smoke.cases) && smoke.cases.length > 0, 'smoke cases should be present');
 
   const results: Record<string, number> = {};
+  const skipped: string[] = [];
   for (const smokeCase of smoke.cases) {
     if (smokeCase.skill === 'any') {
       let total = 0;
@@ -107,6 +130,16 @@ async function main() {
       }
       assert(!smokeCase.mustFind && total === 0, `universal negative query should not hit: ${smokeCase.query}`);
       results[`${smokeCase.skill}:${smokeCase.query}`] = total;
+      continue;
+    }
+
+    const registeredSkill = registry.skills.find((skill) => skill.id === smokeCase.skill);
+    const registeredModules = registeredSkill?.allowedMingliModules || registeredSkill?.allowed_mingli_modules || [];
+    const productionRouted = registeredModules.some((module) =>
+      isCorpusSkillAllowedForModule(module, smokeCase.skill)
+    );
+    if (!productionRouted || isCorpusSkillGloballyBlocked(smokeCase.skill)) {
+      skipped.push(`${smokeCase.skill}:${smokeCase.query}`);
       continue;
     }
 
@@ -133,15 +166,41 @@ async function main() {
   });
   assert(hexagramCitations.length > 0, 'hexagram module should return corpus citations');
   const promptBlock = formatCitationsForPrompt(hexagramCitations);
-  assert(promptBlock.includes('【可核验原典短引】'), 'formatted prompt block should include title');
-  assert(promptBlock.length < 1800, 'formatted prompt block should stay short');
+  assert(promptBlock.includes('【可核验资料短引】'), 'formatted prompt block should include title');
+  assert(promptBlock.length < 2400, 'formatted prompt block should stay short');
+
+  const baziCitations = await findCorpusCitations({ module: 'bazi', queries: ['调候'], maxResults: 5 });
+  assert(baziCitations.length > 0, 'bazi module should return approved corpus citations');
+  assert(
+    baziCitations.every((citation) => citation.skillId === 'shaoweihua-zhouyi-corpus'),
+    'bazi citations must not include medicine, Daoist, or cross-system corpora'
+  );
+  assert(
+    baziCitations.every((citation) => citation.sourceId === 'SRC-030' && citation.evidenceGrade === 'S2' && citation.allowedUse === 'cross_verification_only'),
+    'bazi citations must carry the registered SRC-030 / S2 cross-verification boundary'
+  );
+  const ziweiCitations = await findCorpusCitations({ module: 'ziwei', queries: ['命宫'], maxResults: 5 });
+  assert(ziweiCitations.length > 0, 'ziwei module should return approved corpus citations');
+  assert(
+    ziweiCitations.every((citation) => citation.skillId === 'ziwei-doushu-corpus'),
+    'ziwei citations must not include commercial mixed corpora'
+  );
+  assert(
+    ziweiCitations.every((citation) => citation.sourceId && citation.evidenceGrade && citation.allowedUse),
+    'ziwei citations must carry registered source evidence metadata'
+  );
+  const evidencePrompt = formatCitationsForPrompt([...baziCitations, ...ziweiCitations]);
+  assert(evidencePrompt.includes('SRC-030 · S2 · cross_verification_only'), 'formatted citations must expose source grade and allowed use');
+  assert(evidencePrompt.includes('不得覆盖机械排盘事实'), 'formatted citations must forbid source excerpts from overriding chart facts');
 
   console.log(JSON.stringify({
     ok: true,
     corpusRoot,
     skills: registry.skills.length,
     smokeCases: smoke.cases.length,
+    skippedSmokeCases: skipped,
     hexagramCitationCount: hexagramCitations.length,
+    productionRoutes: { bazi: baziSkills, ziwei: ziweiSkills },
     results,
   }, null, 2));
 }

@@ -98,7 +98,7 @@ function dumpZiwei(z: any, bi: BirthInfo): string[] {
   }
   lines.push(`│ ├阴阳 : ${z.yinYang || ''}`);
   lines.push(`│ ├五行局 : ${z.wuXingJu?.name || ''}`);
-  const mingDizhi = z.gongs[0]?.dizhi;
+  const mingDizhi = z.gongs.find((gong: any) => gong?.gong === '命宫')?.dizhi;
   const shenDizhi = DIZHI[z.shenGongIndex];
   lines.push(`│ └命宫=${mingDizhi}  身宫=${shenDizhi}`);
   lines.push('│');
@@ -199,19 +199,22 @@ function dumpBazi(b: any): string[] {
   // enrichBazi 输出
   if (b.enrichment) {
     const e = b.enrichment;
-    if (e.格局 && Array.isArray(e.格局) && e.格局.length > 0) {
+    if (e.格局?.primary) {
       lines.push('├格局');
-      e.格局.forEach((g: string, i: number) => {
-        const isLast = i === e.格局.length - 1;
-        lines.push(`${isLast ? '│ └' : '│ ├'}${g}`);
-      });
+      lines.push(`│ ├主格 : ${e.格局.primary}`);
+      lines.push(`│ ├依据 : ${e.格局.basis || '-'}`);
+      lines.push(`│ └置信度 : ${e.格局.confidence || '-'}`);
       lines.push('│');
     }
-    if (e.旺衰) {
-      lines.push(`├旺衰 : ${e.旺衰}`);
+    if (e.旺衰?.verdict) {
+      lines.push(`├旺衰 : ${e.旺衰.verdict}（分值 ${e.旺衰.score}，置信度 ${e.旺衰.confidence}）`);
     }
-    if (e.调候) {
-      lines.push(`├调候 : ${e.调候}`);
+    if (Array.isArray(e.调候用神) && e.调候用神.length > 0) {
+      lines.push(`├调候用神 : ${e.调候用神.join('、')}`);
+    }
+    if (e.五行统计) {
+      lines.push(`├最旺五行 : ${(e.五行统计.strongest || []).join('、') || '-'}`);
+      lines.push(`├表层五行计数 : ${Object.entries(e.五行统计.surface || {}).map(([key, value]) => `${key}${value}`).join('、')}`);
     }
     if (e.五行旺相) {
       lines.push('├五行旺相');
@@ -220,18 +223,20 @@ function dumpBazi(b: any): string[] {
       }
       lines.push('│');
     }
-    if (e.天干关系 && Object.keys(e.天干关系).length > 0) {
+    if (Array.isArray(e.天干关系) && e.天干关系.length > 0) {
       lines.push('├天干关系');
-      for (const [k, v] of Object.entries(e.天干关系)) {
-        lines.push(`│ ├${k} : ${v}`);
-      }
+      e.天干关系.forEach((relation: any, index: number) => {
+        const prefix = index === e.天干关系.length - 1 ? '│ └' : '│ ├';
+        lines.push(`${prefix}${(relation.gans || []).join('')} ${relation.type}（${(relation.pillars || []).join('、')}）`);
+      });
       lines.push('│');
     }
-    if (e.地支关系 && Object.keys(e.地支关系).length > 0) {
+    if (Array.isArray(e.地支关系) && e.地支关系.length > 0) {
       lines.push('├地支关系');
-      for (const [k, v] of Object.entries(e.地支关系)) {
-        lines.push(`│ ├${k} : ${v}`);
-      }
+      e.地支关系.forEach((relation: any, index: number) => {
+        const prefix = index === e.地支关系.length - 1 ? '│ └' : '│ ├';
+        lines.push(`${prefix}${(relation.zhi || []).join('')} ${relation.type}${relation.detail ? `（${relation.detail}）` : ''}（${(relation.pillars || []).join('、')}）`);
+      });
       lines.push('│');
     }
   }

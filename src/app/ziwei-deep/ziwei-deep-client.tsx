@@ -1050,17 +1050,21 @@ function SignalRadar({ gongs }: { gongs: ZiweiGongData[] }) {
 // =============== StabilityCard 子组件 ===============
 
 const FIELD_LABELS: Record<string, string> = {
-  primaryGeJu: '格局',
-  wangShuai: '旺衰',
-  tiaoHouYongShen: '调候用神',
+  fourPillars: '四柱',
+  primaryGeJu: '格局（当前算法口径）',
+  wangShuai: '旺衰（当前算法口径）',
+  tiaoHouYongShen: '调候（版本化表）',
   strongestWuXing: '最旺五行',
+  currentDayun: '当前大运',
+  currentLiuNian: '当前流年',
   mingGongZhuXing: '命宫主星',
 };
 
 function StabilityCard({ stability }: { stability: StabilityReport }) {
-  const { matchedCount, mismatchedCount, unmatchedCount, confidenceRate, checks } = stability;
+  const { matchedCount, mismatchedCount, unmatchedCount, confidenceRate, coverageRate, checks } = stability;
   const total = matchedCount + mismatchedCount + unmatchedCount;
   const pct = Math.round(confidenceRate * 100);
+  const coveragePct = Math.round((coverageRate ?? ((matchedCount + mismatchedCount) / Math.max(total, 1))) * 100);
   // 视觉颜色: >= 80% 绿, 60-80% 琥珀, < 60% 红
   const colorClass =
     pct >= 80 ? 'text-emerald-600 bg-emerald-500/10 border-emerald-500/30'
@@ -1073,16 +1077,16 @@ function StabilityCard({ stability }: { stability: StabilityReport }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-sm">
           <Icon className="h-4 w-4" />
-          机械稳定性校验
+          算法输出一致性校验
           <span className="ml-auto text-xs font-normal opacity-80">
-            {matchedCount}/{total} 一致 · 置信度 {pct}%
+            {matchedCount}/{total} 项一致 · 一致率 {pct}%
           </span>
         </CardTitle>
       </CardHeader>
       <CardContent>
         <p className="text-xs text-muted-foreground mb-3">
-          mingli 算法层（格局 / 旺衰 / 调候 / 五行 / 命宫主星）5 个核心事实，与本次 AI 解读输出比对的一致率。
-          一致率高 = 本次解读完全按命盘客观事实展开；一致率低 = 解读里有脱离命盘的自由发挥。
+          将报告中可识别的确定排盘字段与当前版本的格局、旺衰、调候等算法口径逐项比对。
+          未识别项同样会降低一致率；当前识别覆盖率为 {coveragePct}%。该数值不是整篇报告的正确率或置信度。
         </p>
         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {checks.map((c) => {
@@ -1105,8 +1109,13 @@ function StabilityCard({ stability }: { stability: StabilityReport }) {
           })}
         </div>
         {mismatchedCount > 0 && (
-          <p className="mt-3 text-xs text-amber-600">
-            ⚠ {mismatchedCount} 项与算法层不一致。可能原因：AI 采用了与 mingli 算法不同的学术派别（如&ldquo;伤官配印&rdquo; vs mingli 的&ldquo;劫财格&rdquo;是子平派 vs 民间派分歧），或 LLM 推理漂移。
+          <p className="mt-3 text-xs text-red-600">
+            {mismatchedCount} 项与算法结果不一致，本报告不应作为可靠解读使用。
+          </p>
+        )}
+        {unmatchedCount > 0 && (
+          <p className="mt-2 text-xs text-amber-600">
+            {unmatchedCount} 项未在报告中明确识别，因此未计为一致。
           </p>
         )}
       </CardContent>

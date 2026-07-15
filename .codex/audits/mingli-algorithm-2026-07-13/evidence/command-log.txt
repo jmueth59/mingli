@@ -1,0 +1,295 @@
+=== Phase 0.2 命令日志 ===
+日期: 2026-07-13
+基线 SHA: 5d3d67e416168714393b0f8e548308ce6f50de53
+工作区: clean (stash audit-baseline-2026-07-13)
+
+=== 1) git rev-parse HEAD ===
+5d3d67e416168714393b0f8e548308ce6f50de53
+exit: 0
+
+=== 2) git status ===
+?? .codex/audits/
+
+=== 3) git branch ===
+main
+
+=== 4) npm run verify:ziwei (baseline) ===
+        "dayCn": "初二"
+      },
+      "fromLunarInput": {
+        "lunarYearGanZhi": "癸卯",
+        "yinYang": "阴女",
+        "mingBranch": "戌",
+        "shenBranch": "申",
+        "ziweiBranch": "寅",
+        "mingStars": "武曲",
+        "mingDaXian": "2-11",
+        "secondDaXian": "112-121"
+      },
+      "fromSolarInput": {
+        "lunarYearGanZhi": "癸卯",
+        "yinYang": "阴女",
+        "mingBranch": "戌",
+        "shenBranch": "申",
+        "ziweiBranch": "寅",
+        "mingStars": "武曲",
+        "mingDaXian": "2-11",
+        "secondDaXian": "112-121"
+      }
+    },
+    "lunarCrossYear": {
+      "lunarInputBirthYear": 2023,
+      "lunarInputMingBranch": "申",
+      "solarEquivalentMingBranch": "申"
+    }
+  }
+}
+exit: 0
+
+=== 5) npm run verify:bazi (baseline) ===
+        "12:庚午",
+        "22:辛未"
+      ]
+    },
+    "promptReadable": true,
+    "trueSolarPromptReadable": true,
+    "invalidDateRejected": true,
+    "missingLongitudeRejected": true
+  }
+}
+exit: 0
+
+=== 6) npm run verify:corpus ===
+
+> mingli@0.2.5 verify:corpus
+> tsx scripts/verify-corpus-adapter.ts
+
+Error: expected hit for yunqi-qiqian-daozang-corpus / 道藏
+    at assert (/Users/chenchao/mingli/scripts/verify-corpus-adapter.ts:29:25)
+    at main (/Users/chenchao/mingli/scripts/verify-corpus-adapter.ts:117:7)
+exit: 1
+
+=== 7) 跑我写的 verify-ziwei-1980 (verify:ziwei 不一定覆盖 1980 早 1 点) ===
+    at finalizeResolution (node:internal/modules/esm/resolve:271:11)
+    at moduleResolve (node:internal/modules/esm/resolve:861:10)
+    at defaultResolve (node:internal/modules/esm/resolve:988:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:700:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:717:38)
+    at nextStep (node:internal/modules/customization_hooks:189:26)
+    at resolveBaseSync (file:///Users/chenchao/mingli/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:8745)
+    at resolveDirectorySync (file:///Users/chenchao/mingli/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:9958)
+    at resolveTsPathsSync (file:///Users/chenchao/mingli/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:11190)
+    at resolve2 (file:///Users/chenchao/mingli/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:12977) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///Users/chenchao/mingli/scripts/verify-ziwei-1980.ts'
+}
+
+Node.js v26.0.0
+exit: 1
+
+=== 8) 跑 verify-ziwei-ai-contract (AI 输出契约) ===
+    at finalizeResolution (node:internal/modules/esm/resolve:271:11)
+    at moduleResolve (node:internal/modules/esm/resolve:861:10)
+    at defaultResolve (node:internal/modules/esm/resolve:988:11)
+    at #cachedDefaultResolve (node:internal/modules/esm/loader:700:20)
+    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:717:38)
+    at nextStep (node:internal/modules/customization_hooks:189:26)
+    at resolveBaseSync (file:///Users/chenchao/mingli/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:8745)
+    at resolveDirectorySync (file:///Users/chenchao/mingli/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:9958)
+    at resolveTsPathsSync (file:///Users/chenchao/mingli/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:11190)
+    at resolve2 (file:///Users/chenchao/mingli/node_modules/tsx/dist/register-CqMfTiWi.mjs:2:12977) {
+  code: 'ERR_MODULE_NOT_FOUND',
+  url: 'file:///Users/chenchao/mingli/scripts/verify-ziwei-ai-contract.ts'
+}
+
+Node.js v26.0.0
+exit: 1
+
+=== 5b) verify:corpus 完整错误 ===
+
+> mingli@0.2.5 verify:corpus
+> tsx scripts/verify-corpus-adapter.ts
+
+exit: 1
+
+=== 9) npm run verify:hexagram ===
+    "deterministicCoinCasting": true,
+    "mockUsesExactTrigramNames": true,
+    "promptReadable": true
+  }
+}
+exit: 0
+
+=== 10) npm run verify:credits ===
+    "concurrentLastCreditAtomic": true,
+    "activeSubscriptionUnlimited": true,
+    "expiredSubscriptionBlocked": true
+  }
+}
+exit: 0
+
+=== 11) npm run verify:naming ===
+    },
+    "invalidDateRejected": true,
+    "promptReadable": true
+  }
+}
+exit: 0
+
+=== 12) npm run verify:fengshui ===
+    },
+    "promptsReadable": true,
+    "invalidYearRejected": true
+  }
+}
+exit: 0
+
+=== 13) npm run verify:dream ===
+    "promptReadable": true,
+    "mockSectionsParse": true,
+    "antiDeterministicClaims": true
+  }
+}
+exit: 0
+
+=== 14) npm run verify:qian ===
+    "promptReadable": true,
+    "mockReferencesCurrentPoem": true,
+    "sectionsParse": true
+  }
+}
+exit: 0
+
+=== 15) npm run verify:yinyuan ===
+    "invalidHourRejected": true,
+    "promptReadable": true,
+    "antiPromiseGuard": true
+  }
+}
+exit: 0
+
+=== 16) npm run verify:daily ===
+    },
+    "invalidDateRejected": true,
+    "outOfRangeRejected": true
+  }
+}
+exit: 0
+
+=== 17) npm run verify:account ===
+    "activeSubscriptionUnlimited": true,
+    "exhaustedUserBlockedWithPricing": true,
+    "eventsLogged": true
+  }
+}
+exit: 0
+
+=== 18) npm run verify:ai-output-sanitize ===
+  "ok": true,
+  "cleaned": "【命盘直读】\n这是客户应该看到的第一段。\n\n【行动建议】\n这是客户应该看到的建议。",
+  "streamed": "【命盘直读】\n这是客户应该看到的第一段。\n\n【行动建议】\n这是建议。",
+  "numberedCleaned": "0. 前置声明\n这是前置声明。\n\n一、命盘直读\n这是中文编号标题下的客户正文。\n\n二、行动建议\n这是第二段。",
+  "numberedStream": "一、命盘直读\n这是中文编号标题下的客户正文。",
+  "unclosedThinkStream": "0. 前置声明\n这是客户应该看到的正文。",
+  "unclosedThinkCleaned": "0. 前置声明\n这是客户应该看到的正文。"
+}
+exit: 0
+
+=== 19) npm run lint (eslint) ===
+
+> mingli@0.2.5 lint
+> eslint
+
+exit: 0
+
+=== 20) tsc --noEmit ===
+exit: 0
+
+=== npm run verify:hexagram ===
+    "deterministicCoinCasting": true,
+    "mockUsesExactTrigramNames": true,
+    "promptReadable": true
+  }
+}
+exit: 0
+
+=== npm run verify:credits ===
+    "concurrentLastCreditAtomic": true,
+    "activeSubscriptionUnlimited": true,
+    "expiredSubscriptionBlocked": true
+  }
+}
+exit: 0
+
+=== npm run verify:naming ===
+    },
+    "invalidDateRejected": true,
+    "promptReadable": true
+  }
+}
+exit: 0
+
+=== npm run verify:fengshui ===
+    },
+    "promptsReadable": true,
+    "invalidYearRejected": true
+  }
+}
+exit: 0
+
+=== npm run verify:dream ===
+    "promptReadable": true,
+    "mockSectionsParse": true,
+    "antiDeterministicClaims": true
+  }
+}
+exit: 0
+
+=== npm run verify:qian ===
+    "promptReadable": true,
+    "mockReferencesCurrentPoem": true,
+    "sectionsParse": true
+  }
+}
+exit: 0
+
+=== npm run verify:yinyuan ===
+    "invalidHourRejected": true,
+    "promptReadable": true,
+    "antiPromiseGuard": true
+  }
+}
+exit: 0
+
+=== npm run verify:daily ===
+    },
+    "invalidDateRejected": true,
+    "outOfRangeRejected": true
+  }
+}
+exit: 0
+
+=== npm run verify:account ===
+    "activeSubscriptionUnlimited": true,
+    "exhaustedUserBlockedWithPricing": true,
+    "eventsLogged": true
+  }
+}
+exit: 0
+
+=== ai-output-sanitize ===
+  "numberedCleaned": "0. 前置声明\n这是前置声明。\n\n一、命盘直读\n这是中文编号标题下的客户正文。\n\n二、行动建议\n这是第二段。",
+  "numberedStream": "一、命盘直读\n这是中文编号标题下的客户正文。",
+  "unclosedThinkStream": "0. 前置声明\n这是客户应该看到的正文。",
+  "unclosedThinkCleaned": "0. 前置声明\n这是客户应该看到的正文。"
+}
+exit: 0
+
+=== lint ===
+> mingli@0.2.5 lint
+> eslint
+
+exit: 0
+
+=== tsc --noEmit ===
+exit: 0

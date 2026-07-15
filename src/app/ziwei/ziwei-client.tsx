@@ -9,23 +9,29 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLang, t } from "@/lib/i18n";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  BirthLocationFields,
+  resolveBirthLocation,
+  type BirthLocationValue,
+} from "@/components/birth-location-fields";
+import type { SolarTimeAdjustment } from "@/lib/solar-time";
 
 const STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
 const BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
 const HOURS = [
-  { branch: 0, name: "早子时", range: "00:00-01:00" },
-  { branch: 1, name: "丑时", range: "01:00-03:00" },
-  { branch: 2, name: "寅时", range: "03:00-05:00" },
-  { branch: 3, name: "卯时", range: "05:00-07:00" },
-  { branch: 4, name: "辰时", range: "07:00-09:00" },
-  { branch: 5, name: "巳时", range: "09:00-11:00" },
-  { branch: 6, name: "午时", range: "11:00-13:00" },
-  { branch: 7, name: "未时", range: "13:00-15:00" },
-  { branch: 8, name: "申时", range: "15:00-17:00" },
-  { branch: 9, name: "酉时", range: "17:00-19:00" },
-  { branch: 10, name: "戌时", range: "19:00-21:00" },
-  { branch: 11, name: "亥时", range: "21:00-23:00" },
-  { branch: 12, name: "晚子时", range: "23:00-00:00" },
+  { hour: 0, name: "早子时", range: "00:00-01:00" },
+  { hour: 1, name: "丑时", range: "01:00-03:00" },
+  { hour: 3, name: "寅时", range: "03:00-05:00" },
+  { hour: 5, name: "卯时", range: "05:00-07:00" },
+  { hour: 7, name: "辰时", range: "07:00-09:00" },
+  { hour: 9, name: "巳时", range: "09:00-11:00" },
+  { hour: 11, name: "午时", range: "11:00-13:00" },
+  { hour: 13, name: "未时", range: "13:00-15:00" },
+  { hour: 15, name: "申时", range: "15:00-17:00" },
+  { hour: 17, name: "酉时", range: "17:00-19:00" },
+  { hour: 19, name: "戌时", range: "19:00-21:00" },
+  { hour: 21, name: "亥时", range: "21:00-23:00" },
+  { hour: 23, name: "晚子时", range: "23:00-00:00" },
 ];
 
 function hourLabel(name: string, range: string, lang: ReturnType<typeof useLang>) {
@@ -52,10 +58,17 @@ function genderLabel(value: "male" | "female", lang: ReturnType<typeof useLang>)
   return value === "male" ? "男" : "女";
 }
 
-function selectedHourLabel(value: string, lang: ReturnType<typeof useLang>) {
-  const h = HOURS.find((item) => String(item.branch) === String(value));
+function selectedHourLabel(value: number, lang: ReturnType<typeof useLang>) {
+  const h = HOURS.find((item) => value === 23 ? item.hour === 23 : value >= item.hour && value < item.hour + 2);
   return h ? hourLabel(h.name, h.range, lang) : "";
 }
+
+const initialLocation: BirthLocationValue = {
+  countryCode: "",
+  cityId: "",
+  direction: "E",
+  longitudeDegrees: "",
+};
 
 interface Palace {
   branch: number;
@@ -80,6 +93,8 @@ interface ChartResult {
   daXians: any[];
   currentAge: number;
   currentDaXianIndex: number;
+  effectiveBirthInfo?: { year: number; month: number; day: number; hour: number; minute: number };
+  timeAdjustment?: SolarTimeAdjustment;
 }
 
 export default function ZiweiClient() {
@@ -87,8 +102,10 @@ export default function ZiweiClient() {
   const [yearStr, setYearStr] = useState("1990");
   const [monthStr, setMonthStr] = useState("6");
   const [dayStr, setDayStr] = useState("15");
-  const [hour, setHour] = useState("7");
+  const [hourStr, setHourStr] = useState("13");
+  const [minuteStr, setMinuteStr] = useState("0");
   const [gender, setGender] = useState<"male" | "female">("male");
+  const [location, setLocation] = useState<BirthLocationValue>(initialLocation);
   const [loading, setLoading] = useState(false);
   const [chart, setChart] = useState<ChartResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -103,6 +120,8 @@ export default function ZiweiClient() {
     const year = parseInt(yearStr, 10);
     const month = parseInt(monthStr, 10);
     const day = parseInt(dayStr, 10);
+    const hour = parseInt(hourStr, 10);
+    const minute = parseInt(minuteStr, 10);
     if (Number.isNaN(year) || year < 1900 || year > 2100) {
       setError(lang === "en" ? "Year should be 1900-2100" : "年份须在 1900-2100 之间");
       return;
@@ -115,6 +134,22 @@ export default function ZiweiClient() {
       setError(lang === "en" ? "Day should be 1-31" : "日期须在 1-31 之间");
       return;
     }
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
+      setError(lang === "en" ? "Hour should be 0-23" : "小时须在 0-23 之间");
+      return;
+    }
+    if (!Number.isInteger(minute) || minute < 0 || minute > 59) {
+      setError(lang === "en" ? "Minute should be 0-59" : "分钟须在 0-59 之间");
+      return;
+    }
+    if (location.longitudeDegrees.trim()) {
+      const longitude = Number(location.longitudeDegrees);
+      if (!Number.isFinite(longitude) || longitude < 0 || longitude > 180) {
+        setError(lang === "en" ? "Longitude should be 0-180" : "经度须在 0-180 之间");
+        return;
+      }
+    }
+    const resolvedLocation = resolveBirthLocation(location);
     setLoading(true);
     setChart(null);
     try {
@@ -122,9 +157,11 @@ export default function ZiweiClient() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          year, month, day,
-          hour: parseInt(hour, 10),
+          year, month, day, hour, minute,
           gender,
+          longitude: resolvedLocation?.longitude,
+          timeZone: resolvedLocation?.timeZone,
+          standardMeridian: resolvedLocation?.standardMeridian,
         }),
       });
       const data = await r.json();
@@ -169,22 +206,28 @@ export default function ZiweiClient() {
             </Select>
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-4 mb-4">
+        <div className="grid grid-cols-2 gap-4 mb-5">
           <div>
             <Label htmlFor="hour" className="text-xs">{t(lang, "form.hour")}</Label>
-            <Select value={hour} onValueChange={(v) => v && setHour(v)}>
-              <SelectTrigger id="hour"><SelectValue>{(value) => selectedHourLabel(String(value), lang)}</SelectValue></SelectTrigger>
-              <SelectContent>
-                {HOURS.map((h) => (
-                  <SelectItem key={h.branch} value={String(h.branch)}>
-                    {hourLabel(h.name, h.range, lang)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Input id="hour" type="number" min={0} max={23} value={hourStr} onChange={(e) => setHourStr(e.target.value)} />
+            {Number.isInteger(Number(hourStr)) && Number(hourStr) >= 0 && Number(hourStr) <= 23 && (
+              <p className="mt-1 text-[11px] text-muted-foreground">{selectedHourLabel(Number(hourStr), lang)}</p>
+            )}
+          </div>
+          <div>
+            <Label htmlFor="minute" className="text-xs">
+              {lang === "en" ? "Minute" : lang === "zh-TW" ? "分鐘" : "分钟"}
+            </Label>
+            <Input id="minute" type="number" min={0} max={59} value={minuteStr} onChange={(e) => setMinuteStr(e.target.value)} />
           </div>
         </div>
-        <Button onClick={cast} disabled={loading} className="w-full font-heading" size="lg">
+        <BirthLocationFields
+          value={location}
+          onChange={setLocation}
+          lang={lang}
+          idPrefix="ziwei-birth"
+        />
+        <Button onClick={cast} disabled={loading} className="mt-6 w-full font-heading" size="lg">
           {loading ? t(lang, "common.loading") : t(lang, "page.ziwei.castBtn")}
         </Button>
         {error && <div className="mt-3 text-sm text-destructive">{error}</div>}
@@ -207,6 +250,15 @@ function ChartDisplay({ chart }: { chart: ChartResult }) {
     <div className="space-y-6">
       {/* 命盘元信息 */}
       <Card className="p-6">
+        {chart.effectiveBirthInfo && chart.timeAdjustment && (
+          <p className="mb-4 text-center text-xs text-muted-foreground">
+            {lang === "en" ? "Chart time" : lang === "zh-TW" ? "排盤時間" : "排盘时间"}：
+            {chart.effectiveBirthInfo.year}-{String(chart.effectiveBirthInfo.month).padStart(2, "0")}-{String(chart.effectiveBirthInfo.day).padStart(2, "0")}{" "}
+            {String(chart.effectiveBirthInfo.hour).padStart(2, "0")}:{String(chart.effectiveBirthInfo.minute).padStart(2, "0")}{" "}
+            ({lang === "en" ? "true solar time" : lang === "zh-TW" ? "真太陽時" : "真太阳时"}，
+            {chart.timeAdjustment.totalCorrectionMinutes >= 0 ? "+" : ""}{Math.round(chart.timeAdjustment.totalCorrectionMinutes)} min)
+          </p>
+        )}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
           <InfoCell label="命宫" value={branchName(chart.mingGongBranch)} />
           <InfoCell label="身宫" value={branchName(chart.shenGongBranch)} />

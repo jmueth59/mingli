@@ -1,0 +1,25 @@
+finding_id	severity	category	file_path	locator	finding	expected	actual
+STR-001	P0	count_mismatch	.codex/audits/corpus-governance-2026-07-15/09-final-summary.md	§6 / §11	汇总宣称 29 条规则卡，YAML 实际解析 27 条	29 rules	27 rules (js-yaml parse)
+STR-002	P0	count_mismatch	.codex/audits/corpus-governance-2026-07-15/09-final-summary.md	§2 / §11	汇总宣称 29 sources (6S0+13S1+7S2+7S3=33 内部也不自洽)，TSV 实际 36 行且含复合 grade/复合 ID	原子来源数与 grade 分布自洽	36 行; raw grade: S0=6 S1=13 S2=7 S3=7 S1-S2=1 S1-S3=2; compound ID SRC-082-SRC-086
+STR-003	P0	tsv_schema	.codex/audits/corpus-governance-2026-07-15/02-source-register.tsv	lines 33-36	SRC-S0-002..005 仅 13 列（缺 local_path），表头 14 列	14 cols/row	13 cols; local_path empty after parse
+STR-004	P0	tsv_schema	.codex/audits/corpus-governance-2026-07-15/05-conflict-register.tsv	line 2 CONFLICT-001	仅 10 列（缺 status），导致 status 字段被 notes 内容占据；汇总的 status 分布失真	11 cols; status=insufficient_evidence 或 school_difference	10 cols; parsed status=大六壬"寅巳申"是三传刑…(notes 错位)
+STR-005	P1	tsv_schema	.codex/audits/corpus-governance-2026-07-15/05-conflict-register.tsv	line 8 CONFLICT-007	source_ids_b 填了 confirmed_consensus，status 填了 school_difference；字段语义错位，汇总却写 confirmed_consensus=1	source_ids_b=真实 source；status 与汇总一致	source_ids_b=confirmed_consensus; status=school_difference; summary 声称 confirmed_consensus=1
+STR-006	P1	compound_enum	.codex/audits/corpus-governance-2026-07-15/02-source-register.tsv	SRC-010,SRC-080,SRC-100	grade 使用 S1-S3 / S1-S2 复合枚举，无法按登记定义做原子 S0-S4 统计	grade ∈ {S0,S1,S2,S3,S4}	S1-S3×2, S1-S2×1
+STR-007	P1	compound_id	.codex/audits/corpus-governance-2026-07-15/02-source-register.tsv	SRC-082-SRC-086	一行复合 ID 代表卷 4-8，非唯一原子 source_id；引用链无法精确到单卷	每卷独立 source_id	单行复合 ID
+STR-008	P1	count_mismatch	.codex/audits/corpus-governance-2026-07-15/00-status.md	Task 7 row	status 表写 29 rules；YAML 27	29	27
+STR-009	P1	count_mismatch	.codex/audits/corpus-governance-2026-07-15/09-final-summary.md	§6 Tier 分布	宣称 Tier A14 / B6 / C6 +跨模块3；实际 A13 B7 C7（无独立跨模块计数键）	与 YAML 一致	A=13 B=7 C=7
+STR-010	P2	inventory_count	.codex/audits/corpus-governance-2026-07-15/01-corpus-inventory.tsv	fanguo-zonghe-corpus	txt_count=67 仅计 .txt；references 另有 6 个 .TXT（大小写）	若计文本则 73 或分列	67 .txt + 6 .TXT
+STR-011	P2	inventory_count	.codex/audits/corpus-governance-2026-07-15/01-corpus-inventory.tsv	liuyao-quanshu-corpus	other_file_count=1 合理(INDEX.md)；reference_file_count=6 与 txt 一致	OK	OK; has_index=yes 与 INDEX.md 存在一致
+STR-012	P2	inventory_count	.codex/audits/corpus-governance-2026-07-15/01-corpus-inventory.tsv	ziwei-doushu-corpus	references 下 14 txt 与 inventory 一致；skill 内 scripts/judgment_candidates.txt 额外 1 txt 未计入 inventory（可接受）	references=14	references=14
+STR-013	P2	jsonl_schema	.codex/audits/corpus-governance-2026-07-15/08-golden-case-candidates.jsonl	CASE-011	字段名 source_source_location 拼写错误（缺 source_location）	source_location	source_source_location
+STR-014	P2	jsonl_schema	.codex/audits/corpus-governance-2026-07-15/08-golden-case-candidates.jsonl	all rows	使用 candidate_id 而非 handoff 期望的 case_id；解析可用但命名不一致	case_id 或文档统一	candidate_id only
+STR-015	P2	yaml_parse	.codex/audits/corpus-governance-2026-07-15/07-rule-card-drafts.yaml	full file	js-yaml 完整解析成功；rule_id 27 全部唯一	parse OK + unique IDs	OK unique
+STR-016	P2	uniqueness	.codex/audits/corpus-governance-2026-07-15/02-source-register.tsv	source_id col	36 source_id 字符串唯一（含 1 复合 ID）	unique	unique (with compound)
+STR-017	P2	uniqueness	.codex/audits/corpus-governance-2026-07-15/05-conflict-register.tsv	conflict_id	10 个 conflict_id 唯一	unique	unique
+STR-018	P2	uniqueness	.codex/audits/corpus-governance-2026-07-15/06-terminology-glossary.tsv	term_id	52 term_id 唯一；列数一致	unique + ncol match	OK
+STR-019	P2	uniqueness	.codex/audits/corpus-governance-2026-07-15/04-duplicate-and-ocr-findings.tsv	finding_id	14 findings 唯一；列数一致	OK	OK
+STR-020	P1	summary_vs_data	.codex/audits/corpus-governance-2026-07-15/09-final-summary.md	§5 status 表	宣称 insufficient_evidence=3 school_difference=5 confirmed_consensus=1；因 CONFLICT-001/007 字段错位，按解析 status 实际为 insufficient_evidence=2 school_difference=6 edition_conflict=1 + 1 乱字段	与可解析 status 一致	不可靠
+STR-021	P2	file_presence	.codex/audits/corpus-governance-2026-07-15/	prescribed set	10 规定文件 + evidence 3 文件全部存在	all present	all present
+STR-022	P3	routing_matrix	.codex/audits/corpus-governance-2026-07-15/03-module-routing.tsv	13 rows	13 skills × 模块列完整；ncol=14 一致	13×matrix	OK
+STR-023	P2	source_path	.codex/audits/corpus-governance-2026-07-15/02-source-register.tsv	SRC-S0-001..006	S0 来源 local_path=canonical，无真实文件路径；允许但不可被路径存在性测试	文档化 canonical	canonical only
+STR-024	P1	tier_stats_in_yaml	.codex/audits/corpus-governance-2026-07-15/evidence/command-log.txt	Task 7	Hermes command-log 亦写 29 条规则，与 YAML 不一致——统计未用解析器重算	parser recount	hand-count 29

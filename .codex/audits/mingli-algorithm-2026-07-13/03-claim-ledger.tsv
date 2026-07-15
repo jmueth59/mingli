@@ -1,0 +1,26 @@
+claim_id	module	claim_type	input_domain	claim	expected_output	alternative_output	convention_or_school	source_ids	source_grade_min	confidence	consensus_status	current_mingli_behavior	verdict	notes
+CLAIM-001	shishen	deterministic	{dayMaster:"己",target:"庚"}	己土日主对庚金 = 伤官	伤官	[]	N/A	S0-wuxing-shengke	S0	high	consensus	"伤官"（verify-bazi 通过）	confirmed_correct	异阴阳 + 我生
+CLAIM-002	shishen	deterministic	{dayMaster:"己",target:"丙"}	己土日主对丙火 = 正印	正印	[]	N/A	S0-wuxing-shengke	S0	high	consensus	"正印"（verify-bazi 通过）	confirmed_correct	生我 + 异阴阳
+CLAIM-003	shishen	deterministic	{dayMaster:"己",target:"壬"}	己土日主对壬水 = 偏财	偏财	[]	N/A	S0-wuxing-shengke	S0	high	consensus	偏财（需 verify-bazi 样本验证）	confirmed_correct	我克 + 同阴阳
+CLAIM-004	shishen	deterministic	{dayMaster:"己",target:"甲"}	己土日主对甲木 = 正官	正官	[]	N/A	S0-wuxing-shengke	S0	high	consensus	正官（需 verify-bazi 样本验证）	confirmed_correct	克我 + 异阴阳
+CLAIM-005	shishen	deterministic	{dayMaster:"己",target:"乙"}	己土日主对乙木 = 七杀	七杀	[]	N/A	S0-wuxing-shengke	S0	high	consensus	七杀（需 verify-bazi 样本验证）	confirmed_correct	克我 + 同阴阳
+CLAIM-006	canggan	deterministic	{zhi:"申"}	申藏干 = 庚(本)/壬(中)/戊(余)	["庚","壬","戊"]	[]	主流	mingli + S0	S0	high	consensus	["庚","壬","戊"]（PDF §1.1 表列）	confirmed_correct	OCR 校对一致
+CLAIM-007	canggan	deterministic	{zhi:"戌"}	戌藏干 = 戊(本)/辛(中)/丁(余)	["戊","辛","丁"]	[]	主流	mingli + S0	S0	high	consensus	["戊","辛","丁"]（PDF §1.1 表列）	confirmed_correct	OCR 校对一致
+CLAIM-008	canggan	deterministic	{zhi:"巳"}	巳藏干 = 丙(本)/庚(中)/戊(余)	["丙","庚","戊"]	[]	主流	mingli + S0	S0	high	consensus	["丙","庚","戊"]（PDF §1.1 表列）	confirmed_correct	OCR 校对一致
+CLAIM-009	canggan	deterministic	{zhi:"子"}	子藏干 = 癸(本)	["癸"]	[]	主流	mingli + S0	S0	high	consensus	["癸"]（PDF §1.1 表列）	confirmed_correct	单藏干
+CLAIM-010	changsheng	deterministic	{gan:"庚",zhi:"申"}	庚金长生 = 申	临官	[]	阳干顺行	S0-wuxing-shengke + 三命通会	S1	high	consensus	临官（PDF §2.3 列）	confirmed_correct	庚金申为禄位
+CLAIM-011	changsheng	deterministic	{gan:"己",zhi:"巳"}	己土长生 = 巳（帝旺）	帝旺	[]	阴干逆行	S0-wuxing-shengke + 三命通会	S1	high	consensus	帝旺（PDF §2.3 列）	confirmed_correct	己土巳为帝旺
+CLAIM-012	nayin	deterministic	{gan:"庚",zhi:"申"}	庚申 = 石榴木	石榴木	[]	N/A	S0-60-jiazi	S0	high	consensus	石榴木（PDF §1.2 列）	confirmed_correct	公版 60 甲子表
+CLAIM-013	nayin	deterministic	{gan:"己",zhi:"巳"}	己巳 = 大林木	大林木	[]	N/A	S0-60-jiazi	S0	high	consensus	大林木（PDF §1.2 列）	confirmed_correct	公版 60 甲子表
+CLAIM-014	sihua	deterministic	{gan:"庚"}	庚年四化 = 太阳化禄/武曲化权/太阴化科/天同化忌	{lu:"太阳",quan:"武曲",ke:"太阴",ji:"天同"}	[]	主流十天干四化表	S1-ziwei-quanshu	S1	high	consensus	{太阳,武曲,太阴,天同}	confirmed_correct	PDF §1.3 对，PDF 末尾附典错（写贪狼化忌）
+CLAIM-015	tiaohou	deterministic	{dayMaster:"己",monthZhi:"戌"}	己土戌月调候 = 甲/丙/癸	["甲","丙","癸"]	[辛]	S2-qiongtong-baojian	S2	medium	consensus_with_extension	["甲","丙","癸"]（穷通宝鉴三秋己土原文）	school_difference	mingli 简化版；PDF 原文含辛金（"取辛辅癸"）
+CLAIM-016	wuxing-strength	deterministic	{siZhu:{year:"庚申",month:"丙戌",day:"己巳",hour:"甲子"}}	金 = 4（不含壬水）	4（庚×3 + 辛×1）	[2/3/6]	口径不同	S0-canggan-12	S0	high	consensus	4（mingli surface 含藏干加权）	source_error	PDF "金=6" 错误：双重计数壬水（既计入金又计入水）
+CLAIM-017	wuxing-strength	deterministic	{siZhu:{year:"庚申",month:"丙戌",day:"己巳",hour:"甲子"}}	水 = 3（含壬水）	3（壬×1 + 癸×2）	[2]	口径不同	S0-canggan-12	S0	high	consensus	3（mingli surface 含藏干加权）	source_error	PDF "水=2" 错误：漏壬水（已误计入金）
+CLAIM-018	geju	deterministic	{siZhu:{year:"庚申",month:"丙戌",day:"己巳",hour:"甲子"}}	mingli 格局 = 劫财格	劫财格	[伤官生财格/伤官配印格]	不同派别	S3-mingli-bazi-enrich	S3	medium	school_disagreement	劫财格（mingli 子平派）	school_difference	mingli 子平派 vs PDF 民间派
+CLAIM-019	geju	deterministic	{siZhu:{year:"庚申",month:"丙戌",day:"己巳",hour:"甲子"}}	mingli 调候 = ["甲","丙","癸"]	["甲","丙","癸"]	[]	N/A	S2-qiongtong-baojian	S2	high	consensus_with_extension	["甲","丙","癸"]	confirmed_correct	PDF 穷通宝鉴原文 + mingli tiao-hou 一致
+CLAIM-020	shenGong	school_interpretation	{mingGong:"戌",shengYue:"戌",shengShi:"子"}	mingli 身宫 = 戌（命宫位置）	戌	[子（PDF 主张）]	不同算法	S3-mingli-bazi-enrich + S1-ziwei-quanshu	S1	medium	school_disagreement	10 (戌)	school_difference	mingli 用生月宫+生时顺数；PDF 用命宫逆数生月
+CLAIM-021	wangshuai	heuristic	{siZhu:{year:"庚申",month:"丙戌",day:"己巳",hour:"甲子"}}	mingli 旺衰 = 偏旺（score 3.4）	偏旺	[身极强（PDF 主张）]	不同判定方法	S3-mingli-bazi-enrich	S3	low	school_disagreement	偏旺（3.4）	school_difference	mingli 权重法 vs PDF 简化法
+CLAIM-022	shishen	deterministic	{dayMaster:"己",target:"甲"}	PDF §1.1 错误写"己土日主甲木=正官"——其实是克我+异阴阳=正官 ✓	正官	[]	主流	S0-wuxing-shengke	S0	high	consensus	正官（verify-bazi 通过）	source_error	PDF 表述不全（漏七杀）但这个推导对
+CLAIM-023	canggan	deterministic	{siZhu:{year:"庚申",month:"丙戌",day:"己巳",hour:"甲子"}}	PDF §2.1 错误写"土=4（含丑待大运）"	土 surface = 2（含藏干 = 2.6）	[]	N/A	mingli + S0	S0	high	consensus	2/2.6	source_error	混入未来大运不当
+CLAIM-024	sihua	deterministic	{gan:"庚"}	PDF 末尾附典错误"庚年贪狼化忌"	贪狼化忌（错）	[天同化忌（对）]	主流十天干	S1-ziwei-quanshu	S1	high	consensus	天同化忌	source_error	PDF 内部矛盾，§1.3 对末尾错
+CLAIM-025	corpus	deterministic	{skillId:"yunqi-qiqian-daozang-corpus",query:"道藏"}	mingli corpus 适配器应命中"道藏"	>0 citations	[0]	N/A	smoke-cases.json	S0	high	consensus	0 citations	confirmed_bug	verify:corpus FAIL；corpus references/云笈七签-1.txt line 1261/1268 含"道藏"字面

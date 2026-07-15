@@ -2,6 +2,10 @@ import { generateChart } from '../src/lib/ziwei/algorithm';
 import { createChart, formatChartResult } from '../src/lib/ziwei-skill/calculator/yiqi-core';
 import { buildZiweiCorpusQueries } from '../src/lib/corpus';
 import { getCurrentDateContext } from '../src/lib/current-time';
+import {
+  DEFAULT_BIRTH_LONGITUDE,
+  generateLocationAdjustedZiweiChart,
+} from '../src/lib/ziwei/time-policy';
 
 const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 
@@ -96,6 +100,32 @@ function run() {
   assertEqual('true solar adjusted minute keeps minute precision', anKangTrueSolar.effectiveBirthInfo?.minute, 55);
   assertEqual('true solar longitude correction', anKangTrueSolar.timeAdjustment?.longitudeCorrectionMinutes, -44);
   assertEqual('true solar changes ziwei hour branch', anKangTrueSolar.ziwei.siZhu?.hour.zhi, '子');
+
+  const adjustedZiweiEntry = generateLocationAdjustedZiweiChart({
+    year: 1980,
+    month: 10,
+    day: 23,
+    hour: 1,
+    minute: 23,
+    gender: 'male',
+    longitude: 109,
+    timeZone: 8,
+    standardMeridian: 120,
+  });
+  assertEqual('ziwei entry uses adjusted day', adjustedZiweiEntry.effectiveBirthInfo.day, 23);
+  assertEqual('ziwei entry uses adjusted hour', adjustedZiweiEntry.effectiveBirthInfo.hour, 0);
+  assertEqual('ziwei entry uses adjusted minute', adjustedZiweiEntry.effectiveBirthInfo.minute, 55);
+  assertEqual('ziwei entry uses adjusted ming palace', BRANCHES[adjustedZiweiEntry.mingGongBranch], '戌');
+
+  const defaultLocationEntry = generateLocationAdjustedZiweiChart({
+    year: 1990,
+    month: 6,
+    day: 15,
+    hour: 13,
+    minute: 0,
+    gender: 'male',
+  });
+  assertEqual('ziwei entry default longitude', defaultLocationEntry.timeAdjustment.longitude, DEFAULT_BIRTH_LONGITUDE);
 
   const leapMonthChart = createChart({
     year: 2023,
@@ -192,6 +222,11 @@ function run() {
         effectiveBirthInfo: anKangTrueSolar.effectiveBirthInfo,
         timeAdjustment: anKangTrueSolar.timeAdjustment,
         hourPillar: anKangTrueSolar.ziwei.siZhu?.hour,
+      },
+      unifiedZiweiEntry: {
+        effectiveBirthInfo: adjustedZiweiEntry.effectiveBirthInfo,
+        mingBranch: BRANCHES[adjustedZiweiEntry.mingGongBranch],
+        defaultLongitude: defaultLocationEntry.timeAdjustment.longitude,
       },
       leapMonth: {
         lunarDate: leapMonthChart.ziwei.lunarDate,

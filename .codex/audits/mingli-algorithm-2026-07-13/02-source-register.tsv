@@ -1,0 +1,24 @@
+source_id	title	author_or_project	edition_or_version	year	local_path_or_url	page_or_section	source_grade	school	copyright_class	ocr_status	independence_notes	allowed_use	known_errors
+S0-wuxing-shengke	五行生克 + 阴阳五行	数学/物理规则	N/A	N/A	（先天规则，不依赖任何源）	N/A	S0	无	N/A	不适用	数学真理，可穷举验证	可作确定性代码对错金标准	N/A
+S0-canggan-12	12 地支藏干表	传统命理共识	N/A	pre-2026	（mingli + 经典通用）	N/A	S0	无	公版	不适用	数学/历法规则，可穷举	可作确定性代码对错金标准	部分流派有"中气/余气"顺序差异
+S1-ziwei-quanshu	紫微斗数全书	陈抟（宋）传	羊城明经阁木版本（同治 9 年 1870）	1870	~/.hermes/profiles/gui/skills/ziwei-doushu-corpus/references/	全文	S1	三合派	公版	OCR 已校对（有错字风险）	独立 OCR 来源，与 mingli 算法可交叉验证	可建立规则基线	OCR 错字（如"太崴"→"太岁"），需抽查
+S1-qiongtong-baojian	穷通宝鉴	（清）	多版本	pre-2026	（mingli corpus 引用）	卷三·三秋己土	S1	子平派	公版	需抽查	至少 2 个独立引用（PDF + mingli tiao-hou.ts）	可作调候用神基线	版本差异可能存在
+S1-sannong-tonghui	三命通会	（明）万民英	万历年间	pre-2026	（mingli corpus 引用）	N/A	S1	子平派	公版	需抽查	mingli zhangsheng.ts 引用	可作十二长生基线	N/A
+S1-shanghan-lun	伤寒论	（东汉）张仲景	N/A	pre-2026	（mingli corpus 引用）	N/A	S1	经方派	公版	N/A	mingli + 外部引用一致	仅作参考（N/A 本审查范围）	N/A
+S2-corpus-shaoweihua	邵伟华四柱预测学	邵伟华	1991 初版 / 多次修订	pre-2026	~/.hermes/profiles/gui/skills/shaoweihua-zhouyi-corpus/references/	全文	S2	子平派现代	公版	OCR 已校对	独立传统注本	可作工程金标准或交叉验证	N/A
+S2-corpus-zengshiqiang	曾仕强讲易	曾仕强	N/A	pre-2026	~/.hermes/profiles/gui/skills/zengshiqiang-jiangyi-corpus/references/	全文	S2	现代讲义	公版	OCR 已校对	独立传统讲义	可作工程金标准或交叉验证	N/A
+S2-corpus-kecheng	某课程讲义	未知	N/A	pre-2026	~/.hermes/profiles/gui/skills/kecheng-jiangyi-corpus/references/	全文	S2 / S3	现代课程	S3	OCR 已校对	课程讲义，独立但来源不明	只能作候选解释	N/A
+S2-corpus-liushenquanshu	六爻全书（李涵予/民国抄本）	传统汇编	N/A	pre-2026	~/.hermes/profiles/gui/skills/liuyao-quanshu-corpus/references/	全文	S2	京房派	公版	OCR 已校对	独立传统资料	可作工程金标准或交叉验证	N/A
+S2-corpus-zhongyi-guyi	中医古籍 725 张扫描页 OCR	N/A	N/A	pre-2026	~/.hermes/profiles/gui/skills/zhongyi-guyi-corpus/references/	全文	S2	中医	N/A	OCR 已校对	中医古籍扫描页	N/A	N/A
+S2-corpus-yunqi	云笈七签 4 卷	N/A	N/A	pre-2026	~/.hermes/profiles/gui/skills/yunqi-qiqian-daozang-corpus/references/	全文	S2	道家	N/A	OCR 已校对	道家经典	N/A	N/A
+S2-corpus-zhanxing	秦瑞生占星学	秦瑞生	N/A	pre-2026	~/.hermes/profiles/gui/skills/zhanxing-zhongxi-corpus/references/	全文	S2	占星学	N/A	OCR 已校对	独立占星学资料	N/A	N/A
+S2-corpus-dlrliuren	大六壬系列	传统汇编	N/A	pre-2026	~/.hermes/profiles/gui/skills/dlr-liuren-corpus/references/	全文	S2	六壬派	公版	OCR 已校对	独立传统资料	N/A	N/A
+S2-corpus-juexue	中国绝学全集 12 本	方外人 主编	1986 初版	pre-2026	~/.hermes/profiles/gui/skills/zhongguo-juexue-quanji-corpus/references/	全文	S2	玄学综合	公版	OCR 已校对	独立传统资料	N/A	N/A
+S2-corpus-zou-xuexi	邹学熹易学	N/A	N/A	pre-2026	~/.hermes/profiles/gui/skills/zou-xuexi-yixue-corpus/references/	全文	S2	医易	N/A	OCR 已校对	独立传统资料	N/A	N/A
+S2-corpus-mianxue	天下第一相书	传统汇编	N/A	pre-2026	~/.hermes/profiles/gui/skills/mianxue-corpus/references/	全文	S2	面相	N/A	OCR 已校对	独立传统资料	N/A	N/A
+S2-corpus-fanguo	泛国学经典 66 本	传统汇编	N/A	pre-2026	~/.hermes/profiles/gui/skills/fanguo-zonghe-corpus/references/	全文	S2	国学综合	公版	OCR 已校对	独立传统资料	N/A	N/A
+S2-corpus-ziwei-doushu	紫微斗数 14 本 + 飞星紫微	传统汇编	N/A	pre-2026	~/.hermes/profiles/gui/skills/ziwei-doushu-corpus/references/	全文	S2	紫微斗数综合	公版	OCR 已校对	独立传统资料	N/A	N/A
+S3-mingli-bazi-enrich	mingli bazi-enrich 模块	mingli 算法	N/A	2026-07	/Users/chenchao/mingli/src/lib/ziwei-skill/calculator/bazi-enrich/	ge-ju.ts/wang-shuai.ts/tiao-hou.ts/wu-xing.ts	S3	倪海厦一气流派	内部	S3	未独立验证	S3	只能作候选解释，待 Phase 3 验证	N/A
+S3-iztro	iztro npm 库	iztro	N/A	2026-07	https://www.npmjs.com/package/iztro	N/A	S3	紫微库	S3	未独立验证	S3	只能作候选解释	N/A
+S4-pdf-chenchao-v1	陈超乾造论局(v1) PDF	(anonymous)	v1	2026-07-05	/Users/chenchao/Documents/analysis_陈超_v1.pdf	10 pages	S4	民间派 + 子平派混合	不可作金标准	ReportLab 生成 + Chase Chen 残留	独立来源不明	S4	只能发现问题，不得定义预期结果，不写入 fixture	10 个错误（见 04-chenchao-pdf-correction.md）
+S4-chenchao-vs-pdf	我自己之前的对比文档	Hermes	2026-07-13	/Users/chenchao/mingli/.codex/handoffs/chenchao-vs-pdf-2026-07-13.md	10 KB	S4	综合	S4	撤回	违反审计计划 §8 规则	撤回，仅本地保留	违反 §8 规则

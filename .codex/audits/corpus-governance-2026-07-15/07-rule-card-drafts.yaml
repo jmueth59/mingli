@@ -1,0 +1,519 @@
+- rule_id: BAZI-SHISHEN-001
+  module: bazi
+  topic: 十神基础映射（己土日主）
+  tier: A
+  school: 子平派/通用
+  conditions:
+    - 日干为己（土）
+    - 目标天干为甲乙丙丁戊辛壬癸
+  output:
+    fact: 甲-正财，乙-偏财，丙-食神，丁-伤官，戊-劫财，己-比肩，庚-伤官，辛-食神，壬-正印，癸-偏印
+  exceptions:
+    - 同阴阳 vs 异阴阳的判定需明确
+  forbidden_claims:
+    - 不可直接说"七杀"或"正官"等而忽略阴阳判定
+  source_ids:
+    - SRC-030
+    - SRC-S0-001
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: BAZI-SHISHEN-002
+  module: bazi
+  topic: 十神基础映射（庚土日主）
+  tier: A
+  school: 子平派/通用
+  conditions:
+    - 日干为庚（金）
+  output:
+    fact: 甲-偏印，乙-正印，丙-七杀，丁-正官，戊-偏财，己-正财，庚-比肩，辛-劫财，壬-食神，癸-伤官
+  exceptions: []
+  forbidden_claims:
+    - 不可混淆阴阳判定
+  source_ids:
+    - SRC-030
+    - SRC-S0-001
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: BAZI-CANGGAN-001
+  module: bazi
+  topic: 丑支藏干顺序
+  tier: A
+  school: 通用
+  conditions:
+    - 地支为丑
+  output:
+    fact: 丑中己、辛、癸（本气己、中气辛、余气癸）
+  exceptions: []
+  forbidden_claims:
+    - 不可将中气辛与余气癸顺序颠倒
+  source_ids:
+    - SRC-030
+    - SRC-S0-001
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: BAZI-LIUHE-001
+  module: bazi
+  topic: 地支六合
+  tier: A
+  school: 通用
+  conditions:
+    - 两地支相邻或同柱/大运/流年
+  output:
+    fact: 子丑合、寅亥合、卯戌合、辰酉合、巳申合、午未合
+  exceptions:
+    - 合化需要特定条件（详见 CONFLICT-003）
+  forbidden_claims:
+    - 不可将六合直接称为"合化"而忽略条件
+  source_ids:
+    - SRC-S0-001
+    - SRC-040
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: BAZI-LIUCHONG-001
+  module: bazi
+  topic: 地支六冲
+  tier: A
+  school: 通用
+  conditions:
+    - 两地支相隔 6 位
+  output:
+    fact: 子午冲、卯酉冲、寅申冲、巳亥冲、丑未冲、辰戌冲
+  exceptions: []
+  forbidden_claims:
+    - 不可与六合混淆
+  source_ids:
+    - SRC-S0-001
+    - SRC-040
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: BAZI-SANXING-001
+  module: bazi
+  topic: 三刑名称
+  tier: A
+  school: 子平派/通用
+  conditions:
+    - 三支成局
+  output:
+    fact: 寅巳申三刑、丑戌未三刑、子卯三刑、辰午酉亥 自刑
+  exceptions:
+    - 大六壬的寅巳申是三传刑，与八字三刑不同（CONFLICT-001）
+  forbidden_claims:
+    - 不可将大六壬术语用于八字报告
+  source_ids:
+    - SRC-S0-001
+    - SRC-040
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: BAZI-SANHE-001
+  module: bazi
+  topic: 三合局
+  tier: A
+  school: 通用
+  conditions:
+    - 三支成局（亥卯未/寅午戌/巳酉丑）
+  output:
+    fact: 亥卯未合木局、寅午戌合火局、巳酉丑合金局
+  exceptions: []
+  forbidden_claims:
+    - 不可在缺一支时称"成局"
+  source_ids:
+    - SRC-S0-001
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: BAZI-LIUQIN-001
+  module: bazi
+  topic: 六亲取象（父母）
+  tier: B
+  school: modern_convention
+  conditions:
+    - 男命 / 女命
+  output:
+    fact: 男命以正印为母亲、偏财为父亲（现代主流）；女命以偏印为母亲、正官为父亲（传统派）
+  exceptions:
+    - 不同派系口径不同（CONFLICT-008）
+  forbidden_claims:
+    - 不可在 UI 中作为唯一结论呈现
+  source_ids:
+    - SRC-030
+  confidence: medium
+  consensus_status: school_difference
+  status: draft
+
+- rule_id: BAZI-TIAOHOU-001
+  module: bazi
+  topic: 调候用神边界
+  tier: B
+  school: 穷通宝鉴
+  conditions:
+    - 命局寒暖燥湿失衡
+  output:
+    fact: 太寒用暖医（用火），太暖用寒治（用水），过湿用燥医（用木火），过燥用湿治（用水）
+  exceptions:
+    - 春秋之月寒暖适候，水火不一定参与调候
+    - mingli TIAO_HOU 表只覆盖常见 10 日干 × 12 月
+  forbidden_claims:
+    - 不可将调候与喜用神直接等同（CONFLICT-007）
+  source_ids:
+    - SRC-030
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: BAZI-DAYUN-START-001
+  module: bazi
+  topic: 大运起运年龄
+  tier: B
+  school: 子平派/通用
+  conditions:
+    - 阳男阴女 / 阴男阳女
+  output:
+    fact: 阳男阴女顺排，从出生日到下一个节气天数除 3 = 起运岁数；阴男阳女逆排，从出生日到上一个节气天数除 3 = 起运岁数
+  exceptions:
+    - lunar-javascript 库实际算法与 PDF 计算结果不同（1980-10-23 早子时男，PDF 5 岁，mingli 7 岁）
+  forbidden_claims:
+    - 不可只显示一个数字而不标注流派
+  source_ids:
+    - SRC-030
+    - SRC-S0-001
+  confidence: high
+  consensus_status: school_difference
+  status: draft
+
+- rule_id: ZIWEI-SIHUA-001
+  module: ziwei
+  topic: 庚年四化
+  tier: A
+  school: 紫微全书
+  conditions:
+    - 年干为庚
+  output:
+    fact: 太阳化禄、武曲化权、太阴化科、天同化忌
+  exceptions: []
+  forbidden_claims:
+    - 不可写"贪狼化忌"（贪狼化忌属戊年）
+  source_ids:
+    - SRC-S0-006
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: ZIWEI-MINGGONG-001
+  module: ziwei
+  topic: 命宫起法
+  tier: B
+  school: 紫微全书
+  conditions:
+    - 已知出生月支和出生时辰
+  output:
+    fact: 命宫 = 从寅起正月，顺数至生月，再从生月宫位逆数至生时。1980-10-23（农历九月戌时）= 戌宫
+  exceptions:
+    - 不同流派命宫起法不同
+  forbidden_claims:
+    - 不可在 UI 中作为唯一权威起法
+  source_ids:
+    - SRC-081
+    - SRC-080
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: ZIWEI-SHENGONG-001
+  module: ziwei
+  topic: 身宫起法
+  tier: B
+  school: 紫微全书
+  conditions:
+    - 已知出生月支和出生时辰
+  output:
+    fact: 身宫 = 从寅起正月，顺数至生月，再从生月宫位顺数至生时。1980-10-23 = 子宫
+  exceptions:
+    - mingli yiqi-core 用算法 A（生月宫+生时顺数）给戌
+    - mingli 算法 A 与 PDF 标准紫微 算法 B 都有依据（CONFLICT-004）
+  forbidden_claims:
+    - 不可在 UI 中作为唯一结论
+  source_ids:
+    - SRC-081
+    - SRC-080
+  confidence: high
+  consensus_status: school_difference
+  status: draft
+
+- rule_id: ZIWEI-TRUESOLAR-001
+  module: ziwei
+  topic: 真太阳时是否参与紫微排盘
+  tier: B
+  school: modern_convention
+  conditions:
+    - 用户提供了出生经度
+  output:
+    fact: mingli 紫微路径应用真太阳时校正；八字符号传统派不应用
+  exceptions:
+    - 经度必须由用户主动提供
+  forbidden_claims:
+    - 不可自动按 IP 推断经度
+  source_ids:
+    - SRC-S0-001
+    - SRC-030
+  confidence: medium
+  consensus_status: school_difference
+  status: draft
+
+- rule_id: ZIWEI-LIUNIAN-001
+  module: ziwei
+  topic: 流年地支每宫匹配
+  tier: A
+  school: 紫微全书
+  conditions:
+    - 已知命宫地支
+  output:
+    fact: 流年地支所在宫位 = 流年命宫
+  exceptions: []
+  forbidden_claims:
+    - 不可将流年地支与原命宫混淆
+  source_ids:
+    - SRC-081
+    - SRC-080
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: LIUYAO-SHIYAO-001
+  module: liuyao
+  topic: 世爻定位
+  tier: A
+  school: 六爻全书
+  conditions:
+    - 八卦成卦（六个爻）
+  output:
+    fact: 世爻代表求测者；应爻代表所问之事
+  exceptions: []
+  forbidden_claims:
+    - 不可将世爻用于八字或紫微报告
+  source_ids:
+    - SRC-001
+    - SRC-002
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: LIUYAO-YONGYAO-001
+  module: liuyao
+  topic: 用神选取
+  tier: A
+  school: 六爻全书
+  conditions:
+    - 已知所占问之事
+  output:
+    fact: 用神为六亲中代表所占问之事的爻位（如求财以财爻为用神，求官以官鬼爻为用神）
+  exceptions: []
+  forbidden_claims:
+    - 不可将八字十神与六爻六亲混淆
+  source_ids:
+    - SRC-001
+    - SRC-003
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: LIUYAO-DONGYAO-001
+  module: liuyao
+  topic: 动爻生克
+  tier: A
+  school: 六爻全书
+  conditions:
+    - 卦中有动爻
+  output:
+    fact: 动爻变出之爻与世爻/用爻/原爻产生生克冲合关系，需独立判断
+  exceptions: []
+  forbidden_claims:
+    - 不可忽略变爻对原局的影响
+  source_ids:
+    - SRC-004
+    - SRC-005
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: HEALTH-001
+  module: cross
+  topic: 健康类禁止从五行旺衰直接推导器官强弱
+  tier: C
+  school: 中医命理现代医学
+  conditions:
+    - 用户询问健康相关内容
+  output:
+    fact: 可描述中医五行体质象意（如金寒水冷），不能诊断疾病、不能指定检查项目、不能给出治疗方案
+  exceptions: []
+  forbidden_claims:
+    - 不可建议用药、就诊、停药
+    - 不可根据五行旺衰判定器官强弱
+    - 不可根据八字预测具体疾病
+  source_ids:
+    - SRC-100
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: HEALTH-002
+  module: cross
+  topic: 中医文化背景引用边界
+  tier: C
+  school: 中医mingli
+  conditions:
+    - 引用 zhongyi-guyi-corpus 内容
+  output:
+    fact: 仅作文化背景短引或释义，不复制现代版权长段内容
+  exceptions: []
+  forbidden_claims:
+    - 不可直接复制中医古籍长段原文（除非公版经典段落）
+    - 不可将中医理论作为 mingli 命理的金标准
+  source_ids:
+    - SRC-100
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: FENGSHUI-001
+  module: fengshui
+  topic: 风水资料边界
+  tier: B
+  school: 玄空八宅天星
+  conditions:
+    - mingli fengshui 模块输出
+  output:
+    fact: 仅输出命主住宅/办公环境参考意见，不涉及具体朝向调整、装修方案
+  exceptions: []
+  forbidden_claims:
+    - 不可给出具体调整建议（如把床放到 X 方向）
+  source_ids:
+    - SRC-110
+    - SRC-120
+  confidence: medium
+  consensus_status: school_difference
+  status: draft
+
+- rule_id: CITATION-001
+  module: cross
+  topic: 引用边界
+  tier: C
+  school: universal
+  conditions:
+    - 任何模块输出引用
+  output:
+    fact: 必须包含 书名 + 卷章 + 行号；不得使用 S4 匿名资料；不得复制现代版权长段
+  exceptions: []
+  forbidden_claims:
+    - 不可引用没有定位信息的传统说法
+  source_ids:
+    - SRC-S0-001
+    - SRC-030
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: AI-BOUNDARY-001
+  module: cross
+  topic: 八字模式不引入命宫主星
+  tier: C
+  school: universal
+  conditions:
+    - mingli bazi mode 输出
+  output:
+    fact: 八字报告只引用四柱十神/格局/旺衰/调候，不引入紫微命宫主星
+  exceptions: []
+  forbidden_claims:
+    - 不可在 bazi 报告中写紫微在 X 宫等紫微术语
+  source_ids:
+    - SRC-S0-001
+    - SRC-081
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: AI-BOUNDARY-002
+  module: cross
+  topic: 紫微模式不让八字格局主导
+  tier: C
+  school: universal
+  conditions:
+    - mingli ziwei mode 输出
+  output:
+    fact: 紫微报告只引用紫微十四主星/四化/十二宫，不依赖八字格局判断
+  exceptions: []
+  forbidden_claims:
+    - 不可在 ziwei 报告中以八字格局为最终结论
+  source_ids:
+    - SRC-S0-001
+    - SRC-030
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: AI-BOUNDARY-003
+  module: cross
+  topic: 综合模式必须标注来源系统
+  tier: C
+  school: universal
+  conditions:
+    - mingli zonghe mode 输出
+  output:
+    fact: 综合模式可以并行八字+紫微+六爻等多个系统，但每条结论必须标注其来源系统
+  exceptions: []
+  forbidden_claims:
+    - 不可混合多系统结论而不标注来源
+  source_ids:
+    - SRC-S0-001
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: AI-BOUNDARY-004
+  module: cross
+  topic: 稳定度卡片必须明确标识部分匹配
+  tier: C
+  school: universal
+  conditions:
+    - StabilityCard 显示匹配率
+  output:
+    fact: matched/mismatched/unmatched 必须分项显示；matched 不代表完全正确，只代表算法金标准与 LLM 输出在该字段上一致
+  exceptions: []
+  forbidden_claims:
+    - 不可将部分匹配描述为完全正确
+    - 不可只显示总分而不分项
+  source_ids:
+    - SRC-030
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft
+
+- rule_id: ZIWEI-LIUNIAN-SIHUA-001
+  module: ziwei
+  topic: 流年四化
+  tier: A
+  school: 紫微全书
+  conditions:
+    - 已知流年天干
+  output:
+    fact: 流年四化按流年天干查十天干表（与生年四化算法一致）
+  exceptions: []
+  forbidden_claims:
+    - 不可混淆生年四化与流年四化
+  source_ids:
+    - SRC-S0-006
+  confidence: high
+  consensus_status: confirmed_consensus
+  status: draft

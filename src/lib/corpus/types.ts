@@ -40,6 +40,9 @@ export interface CorpusCitation {
   line: number;
   query: string;
   snippet: string;
+  sourceId?: string;
+  evidenceGrade?: 'S0' | 'S1' | 'S2' | 'S3' | 'S4';
+  allowedUse?: 'short_quote_only' | 'cross_verification_only' | 'reference_only';
 }
 
 export interface CorpusSearchOptions {

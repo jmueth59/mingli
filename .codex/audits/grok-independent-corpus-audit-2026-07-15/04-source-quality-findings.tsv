@@ -1,0 +1,21 @@
+finding_id	severity	source_id_or_skill	grade_claimed	finding	recommended_grade_or_action	evidence
+SRCQ-001	P0	SRC-S0-006	S0	十干四化被登记为 S0「无流派争议的数学/历法公理」，但 CONFLICT-010 同时登记 edition_conflict；S0 定义被违反。主流表可测但非无争议公理。	降为 S1 主流表 / 或 S0 仅限「选定版本内的查表」并写明版本	02-source-register SRC-S0-006; 05 CONFLICT-010
+SRCQ-002	P0	BAZI-SHISHEN-001/002 sources	SRC-030 S2 + S0	规则卡错误事实却标 high confidence + confirmed_consensus；SRC-030 原文阴阳定义并不支持错误表——引用未真正支撑 output。	重写规则；confidence 不得高于证据	邵伟华 L531-552 vs rule output
+SRCQ-003	P1	BAZI-LIUHE/LIUCHONG/SANXING	SRC-040	八字规则卡用大六壬现代整理本(SRC-040 S2)作 source——跨模块旁证；同内容在 SRC-030 更合适。	换 SRC-030；SRC-040 仅标 cross-system terminology	03-module-routing dlr forbidden bazi; rule cards
+SRCQ-004	P1	SRC-010 fanguo	S1-S3	混合 67+ 本诗词戏曲诸子，grade 复合；SKILL 易被当成公版原典。	拆文件级 grade；禁止作排盘事实(路由已禁)	FND-META-002; inventory notes
+SRCQ-005	P1	SRC-100 zhongyi	S1-S3	720 OCR 页未抽查质量却可 short_quote_or_fact；FND-OCR-005 P2 未关闭。	保持 health_reference_only；fact 用途降级	04-findings FND-OCR-005; routing
+SRCQ-006	P1	SRC-120 zengshiqiang	S3	ASR-OCR mojibake(020.txt「马拉雅·扳听哈有」)；332 文件无章节索引；却被 FENGSHUI-001 与 CASE-013 引用。	S3→标注 incomplete/unusable_for_quote 直至重转写	FND-OCR-001..003; head 020.txt
+SRCQ-007	P1	SRC-090 vs SRC-120	S3	kecheng 与 zeng 大量重复(FND-COPY-001)；路由未强制去重。	adapter 层去重；优先单一 skill	04 FND-COPY-001
+SRCQ-008	P1	SRC-080	S1-S2	飞星紫微斗数原旨 classical+modern 混合却作 ZIWEI 规则 source 之一。	拆分古典/现代段落或降引用权重	source-register SRC-080
+SRCQ-009	P2	SRC-081	S1 verified	同治木版飞星策天 spot_checked——合格 S1 直接来源候选；但仍是 OCR 文本非影印页码。	可作 short_quote；金标准需页码/卷次	FND-OCR-006 P0_OK
+SRCQ-010	P2	SRC-030	S2	现代整理本(陈园)——可作交叉验证，不可单独升 S0/S1 原典。	保持 S2 cross_verification	source-register
+SRCQ-011	P2	SRC-S0-001..005	S0	五行/干支序/纳音/月令旺相——内容属可穷举基础；但 local_path=canonical 无本地原文。纳音/长生 Mingli 实现与经典一致可支持 S0。	保留 S0；补 canonical 表文件进仓库更好	nayin 60 OK; 十神公式 OK
+SRCQ-012	P2	SRC-041	S3 残篇	大六壬入门到提高2023 残篇仍登记——引用风险。	allowed_use=reference_only 已标；禁止金标准	source-register
+SRCQ-013	P2	mianxue SRC-060	S1	夫妻宫 smoke 期望错(unresolved)：原文「夫妻宫」多为目录标识。	修正 smoke；非升级来源	unresolved-questions §1
+SRCQ-014	P3	liuyao SRC-001..006	S1	六爻公版汇编+OCR——适合 short_quote；规则卡未抽出可测表。	补表后再升测试	inventory+rules
+SRCQ-015	P1	Tier A 规则源	mixed	14→实际 13 条 Tier A 中，至少 3 条(SHISHEN×2,SANHE)事实错；若干用跨模块 SRC-040。	Tier A 入口审计失败项不得进生产测试	02-rule-card-verdicts
+SRCQ-016	P2	routing zhanxing	not_applicable all	占星 skill 全模块 not_applicable 合理。	保持	03-module-routing
+SRCQ-017	P2	routing fanguo huangli=primary	primary	泛国学对 huangli primary 可能过宽(诗词非黄历算法)。	huangli 改为 secondary/culture	03-module-routing fanguo row
+SRCQ-018	P2	routing mianxue ziwei=secondary	secondary	面相 secondary 于 ziwei 可能误导「可参与紫微排盘事实」。	改为 not_applicable 或 culture_only	03 row mianxue
+SRCQ-019	P3	SHA256 exact dups	—	Hermes 报 0 精确重复——本审计未重跑全量 shasum(耗时)，采信其 command-log 结果并标注未复验。	可选复验	evidence/command-log Hermes
+SRCQ-020	P2	grade stats summary	—	汇总 S 分布无法从原子 grade 直接复算(复合 grade)。	重算前先原子化 grade	STR-002/006

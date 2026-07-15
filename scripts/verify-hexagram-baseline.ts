@@ -75,7 +75,7 @@ const prompt = buildInterpretPrompt({
 assert(prompt.user.includes('【动爻】'), 'prompt should include moving lines block');
 assert(prompt.user.includes('初爻(9): 潛龍勿用。'), 'prompt should include actual moving line text');
 assert(prompt.user.includes(`【变卦】${firstOldYangZhi?.name}`), 'prompt should include changed hexagram');
-assert(prompt.user.includes('【可核验原典短引】'), 'prompt should include corpus citation block when provided');
+assert(prompt.user.includes('【可核验资料短引】'), 'prompt should include corpus citation block when provided');
 assert(prompt.user.includes('动爻为事之机'), 'prompt should include short corpus citation snippet');
 assert(!prompt.user.includes('[object Object]'), 'hexagram prompt must not serialize objects');
 assert(!prompt.user.includes('undefined'), 'hexagram prompt must not leak undefined');

@@ -1,0 +1,15 @@
+finding_id	skill_id	finding_type	file_a	file_b	evidence	severity	recommended_action
+FND-OCR-001	zengshiqiang-jiangyi-corpus	mojibake	zengshiqiang-jiangyi-corpus/references/020.txt	(无对照)	020.txt 3688 字节含 "马拉雅·扳听哈有" 等 mojibake；原本应为喜马拉雅音频转写但 OCR 失败	P2	标注此 skill 内容为 ASR-OCR 未校对，建议下游不直接引用
+FND-OCR-002	zengshiqiang-jiangyi-corpus	bad_segmentation	zengshiqiang-jiangyi-corpus/references/010.txt, 030.txt, 040.txt, 070.txt	(无对照)	多个文件首行 = "===PAGE-1===\n听" 后内容极少（400-4600 字节），疑似按音频片段切分而非按章节	P3	重新切分按"易经 64 卦"或"乾/坤/屯/蒙"等实际章节
+FND-OCR-003	zengshiqiang-jiangyi-corpus	bad_segmentation	zengshiqiang-jiangyi-corpus/references/100.txt	(无对照)	"===PAGE-1===\nfuaigekhaste0e03\n喜马拉雅" 整文件疑似 mojibake 标题	P3	重新 OCR 或人工核对
+FND-OCR-004	kecheng-jiangyi-corpus	probable_duplicate	kecheng-jiangyi-corpus/references/	kecheng-jiangyi-corpus/references/	"曾仕强"相关文件目录未列出，疑似被全部移到 zengshiqiang-jiangyi-corpus，但 kecheng-jiangyi 仍有 52 个文件未清理	P3	grep -l "曾仕强" kecheng-jiangyi-corpus/references/ 找出全部曾仕强相关文件，标记为 probable_duplicate 指向 zengshiqiang-jiangyi
+FND-OCR-005	zhongyi-guyi-corpus	mojibake	zhongyi-guyi-corpus/references/*.txt	(无对照)	720 个文件 OCR 标识为扫描页（jpg），但 .txt 是 OCR 结果，需 spot-check 抽查 10-20 个文件验证识别质量	P2	随机抽取 10 个文件人工校对，标 mojibake 率
+FND-OCR-006	ziwei-doushu-corpus	mojibake	ziwei-doushu-corpus/references/【飛星策天紫微斗數全集】一簑古523.5-J562b-v.1-6 陳博(宋) 著 羊城[同治9年(1870)]明經閣 木版本（3）.txt	(无对照)	文件名含 "J562b" 索书号 + "明經閣" 出版机构 + "同治9年(1870)" 版本，P1 标识已 spot_checked 通过	P0_OK	维持 SRC-081 等级 S1
+FND-OCR-007	yunqi-qiqian-daozang-corpus	ocr_error	yunqi-qiqian-daozang-corpus/references/云笈七签-1.txt line 1261	(无对照)	"太清宝蕴太清宝蕴：指太清宫唐写本《道藏》" 含 OCR 重复（"太清宝蕴"被 OCR 重复一次），但"道藏"字面正确	P1_OK	mingli corpus search 已修阈值 25→18+弯引号支持；该问题在 P0 道藏漏命中修复中已解决
+FND-OCR-008	yunqi-qiqian-daozang-corpus	ocr_error	yunqi-qiqian-daozang-corpus/references/云笈七签-1.txt line 1268	(无对照)	"并续取到苏州旧《道藏》经本千余卷，越州、台州旧《道藏》" OCR 正确	P1_OK	无需修复
+FND-OCR-009	mianxue-corpus	ocr_error	mianxue-corpus/references/天下第一相书.txt	(无对照)	多处使用弯单引号 U+2019（相书常见），mingli search 此前过滤掉这些字符	P1_OK	míngli corpus search 已修 标点集含 U+2018/U+2019
+FND-OCR-010	all	0-byte-files	none	(无对照)	1228 个文件中 0 个 0 字节文件	P0_OK	OCR 流水线状态良好
+FND-COPY-001	kecheng-jiangyi-corpus vs zengshiqiang-jiangyi-corpus	probable_duplicate	kecheng-jiangyi-corpus/references/	kecheng-jiangyi-corpus/references/	kecheng-jiangyi 标 52 本，但大量文件名非课程编号（00、01、02...），疑似含曾仕强讲义；zengshiqiang-jiangyi 332 条专门收曾仕强	P1	在 corpus adapter routing 层去重：kecheng-jiangyi 中"曾仕强"相关文件标 probable_duplicate，引用时优先 zengshiqiang-jiangyi
+FND-COPY-002	liuyao-quanshu-corpus	exact_duplicate	liuyao-quanshu-corpus/references/附录诸篇.txt	(可能)	liuyao-quanshu SKILL.md 提及"铁翼凤凰 2010 编注已过滤"——但 附录诸篇.txt 内容需 spot-check 确认未含凤凰注	S2	抽查 5 处【】或()包围的现代注；保留 SRC-006 等级
+FND-META-001	zengshiqiang-jiangyi-corpus	source_unknown	all 332 files	(无对照)	文件名仅数字编号（000.txt-331.txt），无作者、章节标题	P3	增加 INDEX.md 列出每文件对应的曾仕强讲易具体章节（如"乾卦/坤卦/屯卦"等）
+FND-META-002	fanguo-zonghe-corpus	source_unknown	fanguo-zonghe-corpus/references/	(无对照)	67 本混合，公版与近现代整理共存但 SKILL.md 标 "公版古籍"——mixed copyright 未细分	P2	逐文件加 copyright_status 字段，区分 public_domain 与 modern_reference

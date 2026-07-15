@@ -1,0 +1,31 @@
+topic	implementation_a	implementation_b	same_or_different	expected	evidence	severity
+十神100映射_公式vs_yiqi_ganzhi	bazi-enrich/tables.ts getShiShen	yiqi-core/ganzhi.ts SHISHEN_MAP	same	100 组阴阳生克映射	node 穷举 0 diff; ganzhi.ts:34-45; tables.ts:54-68	P0_OK
+十神100映射_公式vs_yiqi_bazi	bazi-enrich/tables.ts getShiShen	yiqi-core/bazi.ts SHISHEN_MAP	same	同左	bazi.ts:15-25 复制同表	P0_OK
+十神_按五行简化表	src/lib/bazi/bazi.ts SHEN_MAP+tenShen	tables.ts getShiShen	different	必须按日干阴阳非仅五行	bazi.ts:158-171 仅用 GAN_ELEMENT[dayMaster]→阴干日主十神系统性错误(己用戊表)	P0
+丑藏干顺序	bazi-enrich/tables.ts 己辛癸	yiqi-core/bazi.ts DIZHI_CANGGAN_FULL 己癸辛	different	本气己、中气辛、余气癸	tables.ts:28-29; bazi.ts:41; 邵伟华 L956 己辛癸	P0
+丑藏干顺序_bazi_path	tables.ts 己辛癸	src/lib/bazi/bazi.ts ZHI_HIDDEN 己癸辛	different	同上	bazi.ts:152	P0
+丑藏干顺序_zhouyi	tables.ts 己辛癸	zhouyi/wangshuai.ts & time-factor.ts 己癸辛	different	同上	wangshuai.ts:18; time-factor.ts:21	P1
+巳藏干顺序	tables.ts 丙庚戊	bazi.ts ZHI_HIDDEN 丙戊庚	different	主流本气丙、中气庚、余气戊	tables.ts:33; bazi.ts:153	P1
+六合六对	zhi-relations.ts LIU_HE	邵伟华 L625 / 大六壬 L751	same	子丑寅亥卯戌辰酉巳申午未	zhi-relations.ts:18-25	P0_OK
+六冲六对	zhi-relations.ts LIU_CHONG	传统	same	子午丑未寅申卯酉辰戌巳亥	zhi-relations.ts:13-15	P0_OK
+六害六对	zhi-relations.ts LIU_HAI	邵伟华 L854 子未等	same	子未丑午寅巳卯辰申亥酉戌	zhi-relations.ts:52-54	P0_OK
+三合四局	zhi-relations.ts SAN_HE 四组	Hermes BAZI-SANHE-001 三组	different(rule incomplete)	申子辰水+亥卯未木+寅午戌火+巳酉丑金	zhi-relations 完整; rule 缺申子辰	P0
+三会四方	zhi-relations.ts SAN_HUI	邵伟华 L661 概念	same	寅卯辰木/巳午未火/申酉戌金/亥子丑水	zhi-relations.ts:36-41	P0_OK
+三刑分组	zhi-relations 子卯/寅巳申/丑戌未+自刑	邵伟华 L680-683 vs L845-847 名称对调	same_groups_diff_names	组别确定；无恩/恃势名称有书内冲突	zhi-relations.ts:44-49; 邵伟华两处	P1
+半刑标注	zhi-relations distinct>=2 标(半)	CONFLICT-002 insufficient	school_or_convention	全刑需三支齐；半刑是否输出取决于产品	zhi-relations.ts:119-123	P1
+十二长生	tables.ts getChangSheng	yiqi-core/zhangsheng.ts CHANGSHENG_MAP	same	阳顺阴逆 120 格	node 0 diff	P0_OK
+纳音60	yiqi-core/nayin.ts NAYIN_MAP	经典 60 甲子	same	60 对齐全且经典样本一致	node missing=[]; classic sample 0	P0_OK
+天干阴阳五行	tables.ts GAN_YINYANG/WUXING	yiqi-core/ganzhi TIANGAN_WUXING	same	甲阳木…癸阴水	tables.ts:12-18; ganzhi.ts:12-18	P0_OK
+五行生克	tables.ts shengKe	传统	same	木火土金水生；木土火金土水金木水火克	tables.ts:42-51	P0_OK
+紫微四化表	ziwei/constants SI_HUA_TABLE	yiqi-core/sihua SIHUA_BY_YEAR_GAN	same	甲廉破武阳…癸破巨阴贪	node equal; constants.ts:48-59; sihua.ts:9-20	P0_OK
+紫微四化_庚	SI_HUA_TABLE[6]	ZIWEI-SIHUA-001 / 全书仿此	same	太阳武曲太阴天同	constants 庚行	P0_OK
+命宫算法	yiqi-core/ziwei-standard calculateMingGong	iztro via ziwei/algorithm generateChart	not_byte_compared	寅起月顺+逆时；两路径库不同需金案例对照	ziwei-standard.ts:88-100; algorithm.ts uses iztro	P1
+身宫算法	ziwei-standard calculateShenGong	iztro body palace	not_byte_compared	月宫顺时；CONFLICT 案例差	ziwei-standard.ts:108-120	P1
+大限起法_紫微	yiqi-core/daxian 起运=五行局数	iztro decadal range	different_possible	紫微大限起岁与八字大运不同体系	daxian.ts:47-48 startAge=wuXingJuNumber	P1
+八字晚子时换日	yiqi-core/bazi getAdjustedSolarForZiShi hour==23 +1day	ziwei/share formToBirthInfo clockHour==23 +1day	same_direction	晚子换日/早子不换是 mingli 现行统一口径(流派选择未暴露)	bazi.ts:88-98; share.ts:37-46	P1
+真太阳时	solar-time.ts 经度+均时差EOT	ziwei/share calcTrueSolarBranch 仅经度*4	different	若启用应统一含 EOT 或明确标注近似	solar-time.ts:46-48; share.ts:17-22	P0
+八字真太阳可选	bazi/bazi.ts options.trueSolarTime default false	yiqi-core index trueSolarTime	same_optional	默认关；开启需 longitude	bazi.ts:68-74,122-143	P1
+格局取法	ge-ju.ts 月令本气+透干启发式	传统子平细规则 / PDF 伤官生财案例	school_difference	CONFLICT-006；不得当唯一金标准	ge-ju.ts:28-77	P1
+调候表	tables.ts TIAO_HOU 10×12	穷通宝鉴多版本	not_cross_verified	CONFLICT-007；需双版本对照	tables.ts:96-167	P2
+五行局_紫微	ziwei-standard calculateWuXingJu	iztro fiveElementsClass	not_byte_compared	纳音局数 2/3/4/5/6	ziwei-standard.ts:126-149	P2
+SHISHEN_三份复制	ganzhi.ts / bazi.ts(yiqi) / tables getShiShen	—	same_logic_dup_code	应单源；当前内容一致(除 bazi/bazi 错误路径)	三文件对照	P2
