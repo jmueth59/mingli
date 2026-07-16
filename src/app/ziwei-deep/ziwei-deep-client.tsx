@@ -546,7 +546,7 @@ export default function ZiweiDeepClient() {
           showChart={showChart}
           setShowChart={setShowChart}
           stability={stability}
-          workbench={false}
+          workbench
           onContinue={() => reset()}
           continueLabel="完成"
         />
