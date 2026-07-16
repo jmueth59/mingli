@@ -1,7 +1,7 @@
 import { createChart } from '../src/lib/ziwei-skill/calculator/yiqi-core';
 import { enrichBazi } from '../src/lib/ziwei-skill/calculator/bazi-enrich/enrich';
-import { buildAnalysisFacts, formatAnalysisFactsForPrompt } from '../src/lib/ziwei-skill/analysis-facts';
-import { extractStableFacts, validateCriticalFacts, validateStability, validateZiweiCriticalFacts } from '../src/lib/interpret/stability';
+import { buildAnalysisFacts, formatAnalysisFactsForPrompt, formatVerifiedFactsForReport, stripGeneratedFactRestatements } from '../src/lib/ziwei-skill/analysis-facts';
+import { extractStableFacts, stripUnsupportedRelationClaims, validateCriticalFacts, validateStability, validateZiweiCriticalFacts } from '../src/lib/interpret/stability';
 import { detectZhiRelations } from '../src/lib/ziwei-skill/calculator/bazi-enrich/zhi-relations';
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -56,6 +56,26 @@ assert(traditionalPromptFacts.includes('時柱甲子'), 'traditional prompt must
 assert(!traditionalPromptFacts.includes('时柱'), 'traditional prompt must not leak simplified hour-pillar label');
 const englishPromptFacts = formatAnalysisFactsForPrompt(facts, 'en');
 assert(englishPromptFacts.includes('Hour pillar 甲子'), 'English prompt must preserve exact hour pillar');
+const verifiedReportFacts = formatVerifiedFactsForReport(facts);
+assert(verifiedReportFacts.includes('年柱庚申，月柱丙戌，日柱己巳，时柱甲子'), 'verified report baseline must use exact pillars');
+assert(verifiedReportFacts.includes('当前大运：2026-2035 辛卯'), 'verified report baseline must use exact current dayun');
+assert(verifiedReportFacts.includes('当前流年：2026 丙午'), 'verified report baseline must use exact current liunian');
+const wrongGeneratedBaseline = `# 1. 排盘基准
+年柱庚申，月柱辛未，日柱甲午，时柱壬辰。
+
+# 2. 命盘技法解读
+日主极旺，喜用方向为木火。
+正文只解释算法事实，不重复机械字段。`;
+const strippedGeneratedBaseline = stripGeneratedFactRestatements(wrongGeneratedBaseline);
+assert(!strippedGeneratedBaseline.includes('月柱辛未'), 'model-generated wrong baseline must be removed');
+assert(!strippedGeneratedBaseline.includes('日主极旺'), 'model-generated strength restatement must be removed');
+assert(!strippedGeneratedBaseline.includes('喜用方向'), 'prohibited favorable-element ranking must be removed');
+assert(strippedGeneratedBaseline.includes('命盘技法解读'), 'interpretive body must remain after baseline removal');
+assertEqual(
+  'verified baseline plus interpretation must pass critical fact validation',
+  validateCriticalFacts(`${verifiedReportFacts}\n\n${strippedGeneratedBaseline}`, facts).length,
+  0
+);
 
 const badReport = `
 排盘基准：年柱庚申，月柱丙戌，日柱己巳，时柱乙丑。
@@ -75,10 +95,13 @@ const goodReport = `
 排盘基准：年柱庚申，月柱丙戌，日柱己巳，时柱甲子。
 当前大运为2026-2035 辛卯。
 当前流年为2026 丙午。
-格局为劫财格，日主偏旺。调候用神为甲、丙、癸，土最旺。
+格局为劫财格，日主偏旺。调候用神为甲、丙、癸，最旺五行为土。
 原局可见巳申六合。
 `;
 assertEqual('valid report critical errors', validateCriticalFacts(goodReport, facts).length, 0);
+const scopedStrengthFacts = extractStableFacts('今年水旺，木气较强。整体旺衰：中和。最旺五行：火、土。');
+assertEqual('local element wording must not override overall strength', scopedStrengthFacts.wangShuai, '中和');
+assertEqual('annual element wording must not override strongest natal element', scopedStrengthFacts.strongestWuXing, '火');
 const explanatoryTiaoHouReport = `
 排盘基准：年柱庚申，月柱丙戌，日柱己巳，时柱甲子。
 当前大运为2026-2035 辛卯。当前流年为2026 丙午。
@@ -90,6 +113,14 @@ const invalidDynamicRelationReport = `${explanatoryTiaoHouReport}\n另见戌午�
 assert(validateCriticalFacts(invalidDynamicRelationReport, facts).some((error) => error.includes('戌午六合')), 'must reject universally invalid dynamic relation');
 const invalidPairAsSanheReport = `${explanatoryTiaoHouReport}\n另见午戌三合。`;
 assert(validateCriticalFacts(invalidPairAsSanheReport, facts).some((error) => error.includes('午戌三合')), 'must reject a two-branch pair mislabeled as a complete sanhe');
+const cleanedUnsupportedRelations = stripUnsupportedRelationClaims(
+  `${goodReport}\n寅午戌三合会强化火势，宜据此判断事业。\n巳申六合只表示合水倾向。\n其余解释应当保留。`,
+  facts
+);
+assert(!cleanedUnsupportedRelations.includes('寅午戌三合'), 'unsupported relation sentence must be removed');
+assert(cleanedUnsupportedRelations.includes('巳申六合'), 'supported relation sentence must remain');
+assert(cleanedUnsupportedRelations.includes('其余解释应当保留'), 'unrelated interpretation must remain');
+assertEqual('cleaned relation claims critical errors', validateCriticalFacts(cleanedUnsupportedRelations, facts).length, 0);
 const unverifiedPunishmentReport = `${explanatoryTiaoHouReport}\n另见辰午相刑。`;
 assert(validateCriticalFacts(unverifiedPunishmentReport, facts).some((error) => error.includes('辰午相刑')), 'must not accept an unverified punishment relation as universal');
 

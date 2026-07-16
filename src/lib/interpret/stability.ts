@@ -16,8 +16,6 @@ const GONG_GE_OPTIONS = [
   '偏印格', '正印格', '建禄格', '羊刃格', '月刃格',
 ] as const;
 
-const WU_XING_OPTIONS = ['木', '火', '土', '金', '水'] as const;
-
 export interface StableFacts {
   fourPillars: Partial<Record<PillarKey, string>>;
   /** 主格局 (e.g. "劫财格") */
@@ -163,15 +161,13 @@ function extractGeJu(text: string): string | null {
 }
 
 function extractWangShuai(text: string): string | null {
-  // 先匹配 "身旺"/"身强"/"偏旺"/"偏弱" 这类强信号 (整个句子级别)
-  // 避免被"水木偏弱"这种局部表述误判
+  // 只接受日主/整体旺衰结论，避免把“某五行较强”误判为日主偏旺。
   const strongSignals: Array<[RegExp, string]> = [
-    [/日[主元](?:偏|极)?旺|己土(?:偏|极)?旺|日元(?:偏|极)?旺/, '偏旺'],
-    [/身[旺强]|偏旺|较强|旺相/i, '偏旺'],
-    [/身[弱]|偏弱|较弱|不得令/i, '偏弱'],
     [/极旺(?:有气)?|身极旺/, '极旺'],
     [/极弱|从弱|从强/, '极弱'],
-    [/中和|平衡|不旺不弱/, '中和'],
+    [/(?:日主|日元|身势|整体旺衰|旺衰(?:判定|结论)?)\s*(?:为|是|：|:)?\s*(?:中和|平衡|不旺不弱)|身势中和/, '中和'],
+    [/(?:日主|日元|身势|整体旺衰|旺衰(?:判定|结论)?)\s*(?:为|是|：|:)?\s*(?:偏旺|身旺|身强)|身[旺强]/, '偏旺'],
+    [/(?:日主|日元|身势|整体旺衰|旺衰(?:判定|结论)?)\s*(?:为|是|：|:)?\s*(?:偏弱|身弱)|身弱/, '偏弱'],
   ];
   for (const [re, mapped] of strongSignals) {
     if (re.test(text)) return mapped;
@@ -198,19 +194,12 @@ function extractTiaoHouYongShen(text: string): string[] {
 }
 
 function extractStrongestWuXing(text: string): string | null {
-  // 表述: "土当令" / "土旺" / "土五行当令" / "最旺的五行是土"
-  // 弱表述: "五行缺木" / "水缺失" 单独不算
-  for (const wx of WU_XING_OPTIONS) {
-    // 当令/最旺/当值等强信号
-    if (new RegExp(`${wx}(?:当令|最旺|当值|最强)`).test(text)) return wx;
-    if (new RegExp(`${wx}五行(?:当令|最旺|当值)`).test(text)) return wx;
-  }
-  // 五行旺相表: "土旺金相火休木囚水死"
-  const wxStatus = text.match(/(木|火|土|金|水)旺(?:[^。]{0,20})(木|火|土|金|水)相/);
-  if (wxStatus) return wxStatus[1];
-  // 五行统计: "火土旺" / "土火两旺" / "土旺金相"
-  const wxWang = text.match(/(木|火|土|金|水)旺/);
-  if (wxWang) return wxWang[1];
+  // 必须明确指向全局五行统计，避免把“水旺年份”等局部描述当成命局最旺五行。
+  const explicit = text.match(/(?:最旺(?:的)?五行|五行(?:统计|分布)?[^。\n]{0,12}最旺)\s*(?:为|是|：|:)?\s*([木火土金水])/);
+  if (explicit) return explicit[1];
+
+  const statusTable = text.match(/五行旺相(?:表|次序|排序)?\s*(?:为|是|：|:)?\s*([木火土金水])旺/);
+  if (statusTable) return statusTable[1];
   return null;
 }
 
@@ -417,6 +406,31 @@ function isUniversallyValidRelation(pair: string, type: string): boolean {
   return UNIVERSAL_RELATION_PAIRS[type]?.has(pair) ?? false;
 }
 
+function relationClaimMatchesFacts(relation: StableFacts['mentionedRelations'][number], facts: AnalysisFacts): boolean {
+  const originalBranches = new Set(Object.values(facts.pillars).map((pillar) => pillar[1]));
+  const pairBranches = relation.pair.split('');
+  const isOriginalPair = pairBranches.every((branch) => originalBranches.has(branch));
+
+  return isOriginalPair
+    ? facts.zhiRelations.some((expected) => (
+      relationPairs(expected.zhi).includes(relation.pair)
+      && relationTypeMatches(relation.type, expected.type)
+    ))
+    : isUniversallyValidRelation(relation.pair, relation.type);
+}
+
+/**
+ * 删除模型自行补算且不受算法事实支持的整句地支关系，保留其余解读后再做硬校验。
+ */
+export function stripUnsupportedRelationClaims(text: string, facts: AnalysisFacts): string {
+  const segments = text.match(/[^。！？!?\n]+[。！？!?]?|\n/g) ?? [text];
+  return segments
+    .filter((segment) => !extractMentionedRelations(segment).some((relation) => !relationClaimMatchesFacts(relation, facts)))
+    .join('')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function validateInterpretiveClaims(text: string, facts: AnalysisFacts): string[] {
   const errors: string[] = [];
   const sentences = text.split(/[。！？!?；;\n]+/).map((sentence) => sentence.trim()).filter(Boolean);
@@ -502,16 +516,7 @@ export function validateCriticalFacts(text: string, facts: AnalysisFacts): strin
   }
 
   for (const relation of extracted.mentionedRelations) {
-    const originalBranches = new Set(Object.values(facts.pillars).map((pillar) => pillar[1]));
-    const pairBranches = relation.pair.split('');
-    const isOriginalPair = pairBranches.every((branch) => originalBranches.has(branch));
-    const matched = isOriginalPair
-      ? facts.zhiRelations.some((expected) => (
-        relationPairs(expected.zhi).includes(relation.pair)
-        && relationTypeMatches(relation.type, expected.type)
-      ))
-      : isUniversallyValidRelation(relation.pair, relation.type);
-    if (!matched) errors.push(`模型写出的地支关系“${relation.raw}”不在算法结果中`);
+    if (!relationClaimMatchesFacts(relation, facts)) errors.push(`模型写出的地支关系“${relation.raw}”不在算法结果中`);
   }
 
   errors.push(...validateInterpretiveClaims(text, facts));

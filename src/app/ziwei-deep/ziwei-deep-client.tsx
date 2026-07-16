@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ChevronDown, ChevronRight, CircleDot, Compass, Loader2, MessageSquareText, Orbit, Sparkles, ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
+import { BookOpenText, ChevronDown, ChevronRight, CircleDot, Compass, Layers3, Loader2, MessageSquareText, Orbit, Sparkles, ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
 import type { StabilityReport } from "@/lib/interpret/stability";
 import {
   BirthLocationFields,
@@ -62,6 +62,8 @@ const initialLocation: BirthLocationValue = {
   longitudeDegrees: '',
 };
 
+const ANALYZE_TIMEOUT_MS = 110_000;
+
 export default function ZiweiDeepClient() {
   const lang = useLang();
   const [step, setStep] = useState<'mode' | 'birth' | 'bazi-result' | 'ziwei-result' | 'format' | 'zonghe-result'>('mode');
@@ -74,6 +76,7 @@ export default function ZiweiDeepClient() {
   const [chartJson, setChartJson] = useState<any>(null);
   const [meta, setMeta] = useState<StreamMeta | null>(null);
   const [streaming, setStreaming] = useState(false);
+  const [streamStatus, setStreamStatus] = useState('');
   const [streamedText, setStreamedText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [showChart, setShowChart] = useState(false);
@@ -87,6 +90,7 @@ export default function ZiweiDeepClient() {
     setChartText('');
     setChartJson(null);
     setMeta(null);
+    setStreamStatus('');
     setStreamedText('');
     setError(null);
     setShowChart(false);
@@ -112,6 +116,10 @@ export default function ZiweiDeepClient() {
     let streamError = '';
 
     const handlePayload = (parsed: any, eventName = '') => {
+      if (eventName === 'status') {
+        setStreamStatus(String(parsed.message || ''));
+        return;
+      }
       // SSE event: done 专门承载最终汇总 (full + stability + aiEnabled)
       // 必须先于 chunk/full 分支, 否则稳定性数据被吞
       if (eventName === 'done') {
@@ -239,38 +247,43 @@ export default function ZiweiDeepClient() {
     setChartJson(null);
     setShowChart(false);
     setStreaming(true);
+    setStreamStatus(lang === 'en' ? 'Generating the reading...' : lang === 'zh-TW' ? '正在生成解讀…' : '正在生成解读…');
     setStreamedText('');
     setStep(which === 'bazi' ? 'bazi-result' : 'ziwei-result');
 
-    const res = await fetch('/api/ziwei-skill/analyze', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        mode: which,
-        language: lang,
-        birth: birthPayload(),
-      }),
-    });
-
-    if (!res.ok) {
-      const e = await res.json().catch(() => ({ error: '请求失败' }));
-      setError(e.error || '请求失败');
-      setStreaming(false);
-      return;
-    }
-
     let acc = '';
+    const abortController = new AbortController();
+    const requestTimeout = setTimeout(() => abortController.abort(), ANALYZE_TIMEOUT_MS);
     try {
+      const res = await fetch('/api/ziwei-skill/analyze', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: abortController.signal,
+        body: JSON.stringify({
+          mode: which,
+          language: lang,
+          birth: birthPayload(),
+        }),
+      });
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({ error: '请求失败' }));
+        setError(e.error || '请求失败');
+        return;
+      }
       acc = await consumeAnalyzeStream(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '响应解析失败');
+      const timedOut = e instanceof Error && e.name === 'AbortError';
+      setError(timedOut ? 'AI 生成超时，请重试' : e instanceof Error ? e.message : '响应解析失败');
+    } finally {
+      clearTimeout(requestTimeout);
+      setStreaming(false);
+      setStreamStatus('');
     }
     if (which === 'bazi') {
       setBaziReport(acc);
     } else {
       setZiweiReport(acc);
     }
-    setStreaming(false);
   };
 
   // 综合印证流程: 先 bazi → 再 ziwei → 选长文/海报
@@ -290,34 +303,39 @@ export default function ZiweiDeepClient() {
     setChartJson(null);
     setShowChart(false);
     setStreaming(true);
+    setStreamStatus(lang === 'en' ? 'Generating the reading...' : lang === 'zh-TW' ? '正在生成解讀…' : '正在生成解读…');
     setStreamedText('');
     setStep('zonghe-result');
 
-    const res = await fetch('/api/ziwei-skill/analyze', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        mode: 'zonghe-long',
-        language: lang,
-        birth: birthPayload(),
-        baziReport,
-        ziweiReport,
-      }),
-    });
-
-    if (!res.ok) {
-      const e = await res.json().catch(() => ({ error: '请求失败' }));
-      setError(e.error || '请求失败');
-      setStreaming(false);
-      return;
-    }
-
+    const abortController = new AbortController();
+    const requestTimeout = setTimeout(() => abortController.abort(), ANALYZE_TIMEOUT_MS);
     try {
+      const res = await fetch('/api/ziwei-skill/analyze', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: abortController.signal,
+        body: JSON.stringify({
+          mode: 'zonghe-long',
+          language: lang,
+          birth: birthPayload(),
+          baziReport,
+          ziweiReport,
+        }),
+      });
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({ error: '请求失败' }));
+        setError(e.error || '请求失败');
+        return;
+      }
       await consumeAnalyzeStream(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '响应解析失败');
+      const timedOut = e instanceof Error && e.name === 'AbortError';
+      setError(timedOut ? 'AI 生成超时，请重试' : e instanceof Error ? e.message : '响应解析失败');
+    } finally {
+      clearTimeout(requestTimeout);
+      setStreaming(false);
+      setStreamStatus('');
     }
-    setStreaming(false);
   };
 
   return (
@@ -478,6 +496,7 @@ export default function ZiweiDeepClient() {
           chartText={chartText}
           chartJson={chartJson}
           streamedText={streamedText}
+          streamStatus={streamStatus}
           streaming={streaming}
           error={error}
           showChart={showChart}
@@ -521,6 +540,7 @@ export default function ZiweiDeepClient() {
           chartText={chartText}
           chartJson={chartJson}
           streamedText={streamedText}
+          streamStatus={streamStatus}
           streaming={streaming}
           error={error}
           showChart={showChart}
@@ -545,7 +565,9 @@ interface ZiweiGongData {
   mainStars?: string[];
   auxStars?: string[];
   sihua?: Array<{ star: string; hua: string }>;
-  daXian?: { startAge: number; endAge: number; isCurrent?: boolean };
+  daXian?: { startAge: number; endAge: number; isCurrent?: boolean; daXianGongName?: string };
+  liuNian?: number[];
+  liuNianYear?: number;
 }
 
 interface ZiweiChartData {
@@ -565,12 +587,13 @@ interface DeepChartData {
 }
 
 function ResultView({
-  meta, chartText, chartJson, streamedText, streaming, error, showChart, setShowChart, stability, workbench, onContinue, continueLabel,
+  meta, chartText, chartJson, streamedText, streamStatus, streaming, error, showChart, setShowChart, stability, workbench, onContinue, continueLabel,
 }: {
   meta: StreamMeta | null;
   chartText: string;
   chartJson: DeepChartData | null;
   streamedText: string;
+  streamStatus: string;
   streaming: boolean;
   error: string | null;
   showChart: boolean;
@@ -586,6 +609,7 @@ function ResultView({
         chart={chartJson}
         chartText={chartText}
         streamedText={streamedText}
+        streamStatus={streamStatus}
         streaming={streaming}
         error={error}
         stability={stability}
@@ -657,7 +681,9 @@ function ResultView({
               {streamedText}
             </div>
           ) : streaming ? (
-            <p className="text-sm text-muted-foreground">正在生成解读...</p>
+            <p className="text-sm text-muted-foreground">{streamStatus || '正在生成解读…'}</p>
+          ) : error ? (
+            <p className="text-sm text-muted-foreground">本次解读未生成，请重试。</p>
           ) : (
             <p className="text-sm text-muted-foreground">准备中...</p>
           )}
@@ -688,14 +714,28 @@ const PALACE_POSITIONS: Record<string, { column: number; row: number }> = {
 };
 
 const TOPIC_GONGS = [
-  { key: 'overview', label: '命格总览', gongs: ['命宫'] },
-  { key: 'career', label: '事业', gongs: ['官禄宫', '迁移宫'] },
-  { key: 'wealth', label: '财运', gongs: ['财帛宫', '田宅宫'] },
-  { key: 'love', label: '感情', gongs: ['夫妻宫', '福德宫'] },
-  { key: 'health', label: '健康', gongs: ['疾厄宫', '父母宫'] },
-  { key: 'people', label: '人际', gongs: ['交友宫', '兄弟宫'] },
-  { key: 'migration', label: '迁移', gongs: ['迁移宫', '官禄宫'] },
-];
+  { key: 'overview', label: '命格总览', gongs: ['命宫', '福德宫'], context: '观察命宫主轴、内在动机与三方四正的基本结构。' },
+  { key: 'career', label: '事业', gongs: ['官禄宫', '迁移宫'], context: '观察职业承载方式、外部环境与行动空间。' },
+  { key: 'wealth', label: '财运', gongs: ['财帛宫', '田宅宫'], context: '观察资源取得、配置方式与长期积累结构。' },
+  { key: 'love', label: '感情', gongs: ['夫妻宫', '福德宫'], context: '观察亲密关系、情感需求与相处边界。' },
+  { key: 'personality', label: '性格', gongs: ['命宫', '福德宫'], context: '观察外在反应模式与内在价值取向。' },
+  { key: 'health', label: '健康', gongs: ['疾厄宫', '父母宫'], context: '仅呈现传统命理中的结构线索，不替代医学判断。' },
+  { key: 'partnership', label: '兄弟合伙', gongs: ['兄弟宫', '交友宫'], context: '观察同辈关系、协作方式与资源边界。' },
+  { key: 'children', label: '子女', gongs: ['子女宫', '田宅宫'], context: '观察子女宫位及家庭结构中的互动线索。' },
+  { key: 'migration', label: '迁移外出', gongs: ['迁移宫', '官禄宫'], context: '观察异地环境、对外发展与事业轴线的联动。' },
+  { key: 'network', label: '人际贵人', gongs: ['交友宫', '父母宫'], context: '观察社会关系、支持系统与合作网络。' },
+  { key: 'property', label: '田宅', gongs: ['田宅宫', '财帛宫'], context: '观察居所、资产承载与家庭资源结构。' },
+  { key: 'wellbeing', label: '福德', gongs: ['福德宫', '命宫'], context: '观察精神需求、恢复方式与长期满足感。' },
+  { key: 'parents', label: '父母长辈', gongs: ['父母宫', '疾厄宫'], context: '观察长辈关系、支持模式与责任边界。' },
+] as const;
+
+type TopicKey = typeof TOPIC_GONGS[number]['key'];
+
+const PALACE_TOPIC: Record<string, TopicKey> = {
+  命宫: 'overview', 官禄宫: 'career', 财帛宫: 'wealth', 夫妻宫: 'love', 疾厄宫: 'health',
+  兄弟宫: 'partnership', 子女宫: 'children', 迁移宫: 'migration', 交友宫: 'network',
+  田宅宫: 'property', 福德宫: 'wellbeing', 父母宫: 'parents',
+};
 
 function formatClock(input?: { year: number; month: number; day: number; hour: number; minute: number }) {
   if (!input) return '—';
@@ -732,23 +772,67 @@ function getMainProfile(gong?: ZiweiGongData) {
   };
 }
 
-function buildStageNodes(birthYear: number | undefined, startAge: number, endAge: number) {
-  const span = Math.max(1, endAge - startAge);
-  return [0, 0.34, 0.67, 1].map((ratio, index) => {
-    const age = Math.round(startAge + span * ratio);
+function buildStageNodes(birthYear: number | undefined, gong: ZiweiGongData) {
+  if (!gong.daXian) return [];
+  const { startAge, endAge } = gong.daXian;
+  const ages = gong.liuNian?.length ? gong.liuNian : Array.from({ length: endAge - startAge + 1 }, (_, index) => startAge + index);
+  const points = [0, Math.round((ages.length - 1) / 3), Math.round((ages.length - 1) * 2 / 3), ages.length - 1];
+  return points.map((point, index) => {
+    const age = ages[point];
     return {
       age,
       year: birthYear ? birthYear + age - 1 : null,
-      title: ['阶段开启', '结构成形', '方向验证', '阶段交接'][index],
-      text: ['确认本阶段的主轴与资源边界。', '观察有效路径并减少分散投入。', '依据现实反馈调整节奏与协作方式。', '沉淀经验，为下一阶段预留空间。'][index],
+      title: ['阶段起点', '阶段前段', '阶段后段', '阶段交接'][index],
+      text: index === 0
+        ? `进入${gong.gong}大限，主轴星曜为${gongStars(gong)}。`
+        : index === 3
+          ? `本限末段，下一大限切换前的结构观察点。`
+          : `延续${gong.gong}大限主轴；具体事件需结合流年盘与现实条件。`,
     };
   });
+}
+
+interface ReadingSection {
+  id: string;
+  title: string;
+  body: string;
+}
+
+function cleanReadingText(text: string) {
+  return text.replace(/\*\*/g, '').replace(/^>\s?/gm, '').trim();
+}
+
+function parseReadingSections(text: string): ReadingSection[] {
+  const lines = text.split(/\r?\n/);
+  const sections: ReadingSection[] = [];
+  let title = '解读总览';
+  let body: string[] = [];
+  const flush = () => {
+    const content = cleanReadingText(body.join('\n'));
+    if (content) sections.push({ id: `section-${sections.length}`, title: cleanReadingText(title), body: content });
+    body = [];
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const heading = trimmed.match(/^(?:#{1,4}\s+|【)(.+?)(?:】)?$/)
+      || trimmed.match(/^(\d+(?:\.\d+)*[.、]\s*.+)$/);
+    if (heading) {
+      flush();
+      title = heading[1].replace(/^\d+(?:\.\d+)*[.、]\s*/, '').trim();
+    } else {
+      body.push(line);
+    }
+  }
+  flush();
+  return sections.length ? sections : text.trim() ? [{ id: 'section-0', title: '解读总览', body: cleanReadingText(text) }] : [];
 }
 
 function ZiweiWorkbench({
   chart,
   chartText,
   streamedText,
+  streamStatus,
   streaming,
   error,
   stability,
@@ -760,6 +844,7 @@ function ZiweiWorkbench({
   chart: DeepChartData;
   chartText: string;
   streamedText: string;
+  streamStatus: string;
   streaming: boolean;
   error: string | null;
   stability: StabilityReport | null;
@@ -772,20 +857,39 @@ function ZiweiWorkbench({
   const currentGong = gongs.find((gong) => gong.daXian?.isCurrent);
   const currentRange = currentGong?.daXian ? `${currentGong.daXian.startAge}-${currentGong.daXian.endAge}` : '';
   const [panel, setPanel] = useState<'analysis' | 'reading'>('analysis');
-  const [topic, setTopic] = useState('overview');
+  const [topic, setTopic] = useState<TopicKey>('overview');
+  const [selectedPalaceName, setSelectedPalaceName] = useState('命宫');
   const [selectedRange, setSelectedRange] = useState(currentRange);
+  const readingSections = useMemo(() => parseReadingSections(streamedText), [streamedText]);
+  const [activeReadingSection, setActiveReadingSection] = useState('section-0');
+  useEffect(() => {
+    if (readingSections.length && !readingSections.some((section) => section.id === activeReadingSection)) {
+      setActiveReadingSection(readingSections[0].id);
+    }
+  }, [activeReadingSection, readingSections]);
   const topicConfig = TOPIC_GONGS.find((item) => item.key === topic) || TOPIC_GONGS[0];
   const mingGong = gongs.find((gong) => gong.gong === '命宫');
-  const fuDeGong = gongs.find((gong) => gong.gong === '福德宫');
-  const guanLuGong = gongs.find((gong) => gong.gong === '官禄宫');
-  const fuQiGong = gongs.find((gong) => gong.gong === '夫妻宫');
-  const qianYiGong = gongs.find((gong) => gong.gong === '迁移宫');
+  const selectedPalace = gongs.find((gong) => gong.gong === selectedPalaceName) || mingGong;
+  const topicGongs = topicConfig.gongs.map((name) => gongs.find((gong) => gong.gong === name)).filter((gong): gong is ZiweiGongData => Boolean(gong));
+  const focusGong = topicGongs.find((gong) => gong.gong === selectedPalace?.gong) || topicGongs[0] || selectedPalace;
+  const relatedGong = topicGongs.find((gong) => gong.gong !== focusGong?.gong);
+  const topicSiHua = topicGongs.flatMap((gong) => (gong.sihua || []).map((item) => `${gong.gong.replace('宫', '')} · ${item.star}${item.hua}`));
   const selectedDaXianGong = gongs.find((gong) => gong.daXian && `${gong.daXian.startAge}-${gong.daXian.endAge}` === selectedRange);
-  const profile = getMainProfile(mingGong);
-  const selectedDaXian = selectedDaXianGong?.daXian;
-  const stageNodes = selectedDaXian
-    ? buildStageNodes(chart.inputBirthInfo?.year, selectedDaXian.startAge, selectedDaXian.endAge)
-    : [];
+  const profile = getMainProfile(focusGong);
+  const stageNodes = selectedDaXianGong ? buildStageNodes(chart.inputBirthInfo?.year, selectedDaXianGong) : [];
+  const activeSection = readingSections.find((section) => section.id === activeReadingSection) || readingSections[0];
+  const relatedReadingSection = readingSections.find((section) => section.title.includes(topicConfig.label.replace('总览', '')));
+
+  const selectTopic = (key: TopicKey) => {
+    const nextTopic = TOPIC_GONGS.find((item) => item.key === key) || TOPIC_GONGS[0];
+    setTopic(key);
+    setSelectedPalaceName(nextTopic.gongs[0]);
+  };
+
+  const selectPalace = (gong: ZiweiGongData) => {
+    setSelectedPalaceName(gong.gong);
+    setTopic(PALACE_TOPIC[gong.gong] || 'overview');
+  };
 
   return (
     <div className="relative overflow-hidden border-y border-[#1d2a26] bg-[#090b0a] text-[#e8e3d8] shadow-[0_24px_90px_-54px_rgba(55,183,162,.45)]">
@@ -802,8 +906,8 @@ function ZiweiWorkbench({
         </div>
       </header>
 
-      <div className="grid min-h-[calc(100vh-8rem)] xl:grid-cols-[minmax(520px,39vw)_1fr]">
-        <aside className="border-b border-[#1d2a26] bg-[#0b0f0d] p-4 md:p-6 xl:border-b-0 xl:border-r">
+      <div className="grid min-h-[calc(100vh-8rem)] min-w-0 grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(520px,39vw)_minmax(0,1fr)]">
+        <aside className="min-w-0 border-b border-[#1d2a26] bg-[#0b0f0d] p-4 md:p-6 xl:border-b-0 xl:border-r">
           <div className="mb-4 flex items-end justify-between gap-4">
             <div>
               <p className="text-[10px] uppercase tracking-[.18em] text-[#37b7a2]">Zi Wei Dou Shu / Chart</p>
@@ -817,15 +921,16 @@ function ZiweiWorkbench({
               const position = PALACE_POSITIONS[gong.dizhi];
               if (!position) return null;
               const range = gong.daXian ? `${gong.daXian.startAge}-${gong.daXian.endAge}` : '';
-              const topicActive = topicConfig.gongs.includes(gong.gong);
+              const topicActive = (topicConfig.gongs as readonly string[]).includes(gong.gong);
+              const palaceActive = selectedPalace?.gong === gong.gong;
               const daXianActive = selectedRange && range === selectedRange;
               return (
                 <button
                   key={`${gong.gong}-${gong.dizhi}`}
                   type="button"
                   style={{ gridColumn: position.column, gridRow: position.row }}
-                  onClick={() => gong.daXian && setSelectedRange(range)}
-                  className={`relative overflow-hidden border-b border-r border-[#2b3934] p-2 text-left transition-colors sm:p-3 ${topicActive || daXianActive ? 'bg-[#11251f] ring-1 ring-inset ring-[#47ad9e] shadow-[inset_0_0_0_1px_rgba(71,173,158,.45),0_0_28px_rgba(55,183,162,.10)]' : 'bg-[#0c120f] hover:bg-[#101915]'}`}
+                  onClick={() => selectPalace(gong)}
+                  className={`relative overflow-hidden border-b border-r border-[#2b3934] p-2 text-left transition-colors sm:p-3 ${palaceActive ? 'bg-[#143028] ring-1 ring-inset ring-[#57c6b5] shadow-[inset_0_0_0_1px_rgba(71,173,158,.55),0_0_28px_rgba(55,183,162,.12)]' : topicActive ? 'bg-[#11211c]' : 'bg-[#0c120f] hover:bg-[#101915]'} ${daXianActive ? 'after:absolute after:inset-x-2 after:top-0 after:h-px after:bg-[#d5b668]' : ''}`}
                 >
                   <div className="flex items-start justify-between gap-2 text-[9px] text-[#71817a] sm:text-[10px]">
                     <span>{gong.tiangan}{gong.dizhi}</span>
@@ -837,6 +942,7 @@ function ZiweiWorkbench({
                     {(gong.auxStars || []).slice(0, 4).map((star) => <span key={star} className="mr-1">{star}</span>)}
                   </div>
                   {!!gong.sihua?.length && <div className="absolute bottom-1.5 right-1.5 text-[8px] text-[#d56a5f] sm:bottom-2 sm:right-2 sm:text-[10px]">{gong.sihua.map((item) => `${item.star}${item.hua}`).join(' · ')}</div>}
+                  {palaceActive && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#57c6b5] shadow-[0_0_8px_rgba(87,198,181,.8)]" />}
                 </button>
               );
             })}
@@ -857,12 +963,29 @@ function ZiweiWorkbench({
             </div>
           </div>
 
+          {selectedPalace && (
+            <div className="mt-3 grid gap-3 border border-[#27352f] bg-[#0d1310] p-3 text-xs sm:grid-cols-[88px_1fr]">
+              <div>
+                <span className="text-[10px] text-[#71817a]">{selectedPalace.tiangan}{selectedPalace.dizhi}</span>
+                <strong className="mt-1 block font-heading text-sm text-[#e8e3d8]">{selectedPalace.gong}</strong>
+              </div>
+              <div className="grid gap-2 text-[#8b9690] sm:grid-cols-2">
+                <p><span className="text-[#b69a59]">主星</span>　{selectedPalace.mainStars?.join(' · ') || '空宫'}</p>
+                <p><span className="text-[#b69a59]">辅曜</span>　{selectedPalace.auxStars?.join(' · ') || '未标'}</p>
+                {!!selectedPalace.sihua?.length && <p className="sm:col-span-2"><span className="text-[#d56a5f]">四化</span>　{selectedPalace.sihua.map((item) => `${item.star}${item.hua}`).join(' · ')}</p>}
+              </div>
+            </div>
+          )}
+
           <div className="mt-5 border-t border-[#1d2a26] pt-4">
             <div className="mb-2 flex items-center justify-between text-xs">
               <span className="text-[#8b9690]">时间层 · 选择后右侧解读与盘面同步联动</span>
               {selectedDaXianGong && <span className="text-[#37b7a2]">{selectedDaXianGong.gong}</span>}
             </div>
             <div className="flex gap-2 overflow-x-auto pb-2">
+              <button type="button" onClick={() => setSelectedRange('')} className={`min-w-[82px] border px-3 py-2 text-left text-xs ${!selectedRange ? 'border-[#46a596] bg-[#11251f] text-[#37b7a2]' : 'border-[#27352f] text-[#8b9690] hover:border-[#40574f]'}`}>
+                <span>时间层</span><b className="mt-1 block font-heading text-sm text-[#e8e3d8]">本命</b>
+              </button>
               {gongs.filter((gong) => gong.daXian).sort((a, b) => (a.daXian?.startAge || 0) - (b.daXian?.startAge || 0)).map((gong) => {
                 const range = `${gong.daXian!.startAge}-${gong.daXian!.endAge}`;
                 return (
@@ -877,9 +1000,10 @@ function ZiweiWorkbench({
 
         <section className="min-w-0 bg-[#0a0d0b]">
           <div className="px-5 pt-5 md:px-8 xl:px-12 xl:pt-7">
-            <div className="inline-flex gap-1">
+            <div className="flex items-center gap-1">
               <button type="button" onClick={() => setPanel('analysis')} className={`rounded-[4px] border px-4 py-2 text-sm ${panel === 'analysis' ? 'border-[#42534d] bg-[#141d19] text-[#e8e3d8]' : 'border-transparent text-[#8b9690]'}`}>命盘分析</button>
               <button type="button" onClick={() => setPanel('reading')} className={`flex items-center gap-2 rounded-[4px] border px-4 py-2 text-sm ${panel === 'reading' ? 'border-[#42534d] bg-[#141d19] text-[#e8e3d8]' : 'border-transparent text-[#8b9690]'}`}><MessageSquareText className="h-4 w-4" />AI 解读</button>
+              {streaming && <span className="ml-auto flex items-center gap-2 text-xs text-[#37b7a2]"><Loader2 className="h-3.5 w-3.5 animate-spin" />{streamStatus || '正在生成解读…'}</span>}
             </div>
           </div>
 
@@ -887,17 +1011,17 @@ function ZiweiWorkbench({
             <>
               <div className="mx-5 mt-5 flex gap-6 overflow-x-auto border-y border-[#1d2a26] py-3 md:mx-8 xl:mx-12">
                 {TOPIC_GONGS.map((item) => (
-                  <button key={item.key} type="button" onClick={() => setTopic(item.key)} className={`relative whitespace-nowrap py-1 text-sm ${topic === item.key ? 'text-[#e8e3d8] after:absolute after:-bottom-3 after:left-0 after:right-0 after:h-0.5 after:bg-[#37b7a2]' : 'text-[#7d8882]'}`}>{item.label}</button>
+                  <button key={item.key} type="button" onClick={() => selectTopic(item.key)} className={`relative whitespace-nowrap py-1 text-sm ${topic === item.key ? 'text-[#e8e3d8] after:absolute after:-bottom-3 after:left-0 after:right-0 after:h-0.5 after:bg-[#37b7a2]' : 'text-[#7d8882] hover:text-[#b6bdb8]'}`}>{item.label}</button>
                 ))}
               </div>
 
               <div className="px-5 pb-12 md:px-8 xl:px-12">
                 <div className="grid gap-8 border-b border-[#1d2a26] py-9 xl:grid-cols-[1.05fr_.95fr] xl:gap-10">
                   <div>
-                    <p className="text-[11px] uppercase tracking-[.12em] text-[#37b7a2]">命宫主轴 · {gongStars(mingGong)}</p>
+                    <p className="text-[11px] uppercase tracking-[.12em] text-[#37b7a2]">{focusGong?.gong || '命宫'}主轴 · {gongStars(focusGong)}</p>
                     <h1 className="mt-3 font-heading text-[36px] leading-[1.14] text-[#e8e3d8] md:text-[42px]">{profile.title[0]}，<br />{profile.title[1]}</h1>
                     <p className="mt-4 max-w-xl text-[15px] leading-8 text-[#a8afa9]">
-                      {profile.summary} 当前查看「{topicConfig.label}」，所有摘要均可回溯到对应宫位和星曜。
+                      {profile.summary} {topicConfig.context} 本页结构描述只整理算法盘面，不替代 AI 深度判断。
                     </p>
                     <div className="mt-5 flex flex-wrap gap-3 text-xs">
                       {topicConfig.gongs.map((gongName) => {
@@ -910,9 +1034,9 @@ function ZiweiWorkbench({
                 </div>
 
                 <div className="grid gap-3 py-6 md:grid-cols-3">
-                  <InsightPanel icon={<CircleDot className="h-4 w-4" />} title="核心结构" text={`命宫：${gongStars(mingGong)}`} />
-                  <InsightPanel icon={<Compass className="h-4 w-4" />} title="关系轴线" text={`夫妻 / 福德：${gongStars(fuQiGong)}；${gongStars(fuDeGong)}`} />
-                  <InsightPanel icon={<Sparkles className="h-4 w-4" />} title="发展轴线" text={`官禄 / 迁移：${gongStars(guanLuGong)}；${gongStars(qianYiGong)}`} />
+                  <InsightPanel icon={<CircleDot className="h-4 w-4" />} title="主宫结构" text={`${focusGong?.gong || '未标'}：${gongStars(focusGong)}`} />
+                  <InsightPanel icon={<Compass className="h-4 w-4" />} title="关联宫位" text={relatedGong ? `${relatedGong.gong}：${gongStars(relatedGong)}` : '当前专题以单宫结构为主'} />
+                  <InsightPanel icon={<Layers3 className="h-4 w-4" />} title="四化线索" text={topicSiHua.length ? topicSiHua.join('；') : '相关宫位未见本命四化直接落点'} />
                 </div>
 
                 <div className="border-t border-[#1d2a26] pt-7">
@@ -921,13 +1045,21 @@ function ZiweiWorkbench({
                     <span className="hidden text-xs text-[#8b9690] sm:block">展开查看完整算法排盘文本</span>
                   </div>
                   <div className="mt-4 border-t border-[#26362f]">
-                    <EvidenceRow title="命宫主轴" text={`${mingGong?.tiangan || ''}${mingGong?.dizhi || ''} · ${gongStars(mingGong)}`} />
-                    <EvidenceRow title="三方四正" text={`官禄：${gongStars(guanLuGong)}；迁移：${gongStars(qianYiGong)}`} />
+                    <EvidenceRow title="当前主宫" text={`${focusGong?.tiangan || ''}${focusGong?.dizhi || ''} · ${focusGong?.gong || '未标'} · ${gongStars(focusGong)}`} />
+                    <EvidenceRow title="关联宫位" text={relatedGong ? `${relatedGong.tiangan}${relatedGong.dizhi} · ${relatedGong.gong} · ${gongStars(relatedGong)}` : '当前专题未配置第二关联宫位'} />
+                    <EvidenceRow title="四化与大限" text={`${topicSiHua.join('；') || '相关宫位无本命四化直接落点'}${selectedDaXianGong ? `；当前查看 ${selectedRange} 岁 ${selectedDaXianGong.gong}大限` : '；当前查看本命层'}`} />
                     <button type="button" onClick={() => setShowChart(!showChart)} className="flex w-full items-center gap-4 border-b border-[#26362f] px-2 py-4 text-left text-sm">
                       <span className="w-32 font-heading text-[#e8e3d8]">完整排盘</span><span className="flex-1 text-[#8d9993]">八字、紫微十二宫、大限与流年原始数据</span><ChevronDown className={`h-4 w-4 text-[#37b7a2] transition-transform ${showChart ? 'rotate-180' : ''}`} />
                     </button>
                     {showChart && <pre className="max-h-[420px] overflow-auto border-b border-[#26362f] bg-[#0d1310] p-4 text-xs leading-6 text-[#8d9993] whitespace-pre-wrap">{chartText}</pre>}
                   </div>
+                  {relatedReadingSection && (
+                    <button type="button" onClick={() => { setActiveReadingSection(relatedReadingSection.id); setPanel('reading'); }} className="mt-4 flex w-full items-center gap-3 border border-[#2f4b42] bg-[#0d1713] px-4 py-3 text-left text-sm text-[#a8b4ae] transition-colors hover:bg-[#11211c]">
+                      <BookOpenText className="h-4 w-4 text-[#37b7a2]" />
+                      <span>AI 报告中已有「{relatedReadingSection.title}」章节</span>
+                      <ChevronRight className="ml-auto h-4 w-4 text-[#5f6c66]" />
+                    </button>
+                  )}
                 </div>
 
                 {!!stageNodes.length && (
@@ -937,7 +1069,7 @@ function ZiweiWorkbench({
                     <div className="mt-7 grid border-l border-[#36534a] sm:grid-cols-2 xl:grid-cols-4">
                       {stageNodes.map((node) => (
                         <div key={`${node.age}-${node.title}`} className="relative px-5 pb-6 before:absolute before:-left-[5px] before:top-0 before:h-2 before:w-2 before:rounded-full before:border-2 before:border-[#37b7a2] before:bg-[#090b0a] xl:pb-0">
-                          <span className="text-xs text-[#37b7a2]">{node.year || `${node.age} 岁`}</span>
+                          <span className="text-xs text-[#37b7a2]">{node.age} 虚岁{node.year ? ` · 约 ${node.year}` : ''}</span>
                           <b className="mt-2 block font-heading text-sm text-[#e8e3d8]">{node.title}</b>
                           <p className="mt-2 text-xs leading-6 text-[#8b9690]">{node.text}</p>
                         </div>
@@ -954,8 +1086,25 @@ function ZiweiWorkbench({
                 <div><h2 className="font-heading text-xl text-[#e8e3d8]">AI 深度解读</h2><p className="mt-1 text-xs text-[#8b9690]">算法排盘、语料引证与稳定性校验共同约束</p></div>
                 {streaming && <Loader2 className="ml-auto h-4 w-4 animate-spin text-[#37b7a2]" />}
               </div>
-              <div className="min-h-[360px] py-6">
-                {streamedText ? <div className="whitespace-pre-wrap text-sm leading-8 text-[#d7d8d2]">{streamedText}</div> : <p className="text-sm text-[#8b9690]">{streaming ? '正在完成推演与语言校验…' : '准备中…'}</p>}
+              <div className="min-h-[420px] py-6">
+                {readingSections.length ? (
+                  <div className="grid gap-6 lg:grid-cols-[190px_minmax(0,1fr)]">
+                    <nav className="flex gap-2 overflow-x-auto border-b border-[#26362f] pb-3 lg:block lg:space-y-1 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4" aria-label="AI 解读章节">
+                      {readingSections.map((section, index) => (
+                        <button key={section.id} type="button" onClick={() => setActiveReadingSection(section.id)} className={`min-w-[150px] border px-3 py-2 text-left text-xs transition-colors lg:block lg:w-full lg:min-w-0 ${activeSection?.id === section.id ? 'border-[#39645a] bg-[#11211c] text-[#e8e3d8]' : 'border-transparent text-[#7f8b85] hover:bg-[#0e1512] hover:text-[#b8c0bb]'}`}>
+                          <span className="mr-2 text-[10px] text-[#37b7a2]">{String(index + 1).padStart(2, '0')}</span>{section.title}
+                        </button>
+                      ))}
+                    </nav>
+                    <article className="min-w-0">
+                      <p className="text-[10px] uppercase tracking-[.18em] text-[#37b7a2]">AI Reading / Section</p>
+                      <h3 className="mt-2 font-heading text-2xl text-[#e8e3d8]">{activeSection?.title}</h3>
+                      <div className="mt-5 whitespace-pre-wrap text-sm leading-8 text-[#d1d5cf]">{activeSection?.body}</div>
+                    </article>
+                  </div>
+                ) : (
+                  <p className="text-sm text-[#8b9690]">{streaming ? streamStatus || '正在生成解读…' : error ? '本次解读未生成，请重试。' : '准备中…'}</p>
+                )}
               </div>
               {stability && !streaming && <StabilityCard stability={stability} />}
             </div>

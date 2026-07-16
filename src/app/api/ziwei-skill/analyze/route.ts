@@ -29,8 +29,8 @@ import { findCorpusCitations } from '@/lib/corpus/search';
 import type { CorpusCitation } from '@/lib/corpus/types';
 import { buildCurrentDatePrompt, getCurrentDateContext } from '@/lib/current-time';
 import { createAiOutputStreamSanitizer } from '@/lib/interpret/sanitize';
-import { extractStableFacts, validateCriticalFacts, validateStability, validateZiweiCriticalFacts, formatStabilityReport } from '@/lib/interpret/stability';
-import { buildAnalysisFacts, formatAnalysisFactsForPrompt } from '@/lib/ziwei-skill/analysis-facts';
+import { extractStableFacts, stripUnsupportedRelationClaims, validateCriticalFacts, validateStability, validateZiweiCriticalFacts, formatStabilityReport } from '@/lib/interpret/stability';
+import { buildAnalysisFacts, formatAnalysisFactsForPrompt, formatVerifiedFactsForReport, stripGeneratedFactRestatements } from '@/lib/ziwei-skill/analysis-facts';
 import { DEFAULT_BIRTH_LONGITUDE, DEFAULT_BIRTH_TIME_ZONE } from '@/lib/ziwei/time-policy';
 
 export const runtime = 'nodejs';
@@ -39,6 +39,9 @@ export const dynamic = 'force-dynamic';
 const DEFAULT_BASE_URL = 'https://api.minimaxi.com/v1';
 const MODEL = process.env.MINIMAX_MODEL || 'MiniMax-M3';
 const MAX_TOKENS = 4096;
+const MODEL_TIMEOUT_MS = 50_000;
+const MAX_GENERATION_ATTEMPTS = 2;
+const RETRY_START_BUDGET_MS = 40_000;
 
 function normalizeBaseURL(raw: string | undefined): string {
   const base = (raw || DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
@@ -248,6 +251,11 @@ export async function POST(req: NextRequest) {
   const currentYear = getCurrentDateContext().year;
   const analysisFacts = buildAnalysisFacts(prepare.chartJson, currentYear);
   const analysisFactsText = formatAnalysisFactsForPrompt(analysisFacts, body.language);
+  const finalizeReading = (draft: string) => {
+    if (mode !== 'bazi') return draft;
+    const interpretation = stripUnsupportedRelationClaims(stripGeneratedFactRestatements(draft), analysisFacts);
+    return `${formatVerifiedFactsForReport(analysisFacts, body.language)}\n\n${interpretation}`.trim();
+  };
 
   // 海报模式: 直接出 HTML, 不调 LLM
   if (mode === 'zonghe-poster') {
@@ -306,6 +314,15 @@ export async function POST(req: NextRequest) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
+      const statusMessages = body.language === 'en'
+        ? { generating: 'Generating the reading...', validating: 'Checking chart facts...', retrying: 'Calibrating the reading...' }
+        : body.language === 'zh-TW'
+          ? { generating: '正在生成解讀…', validating: '正在核對命盤事實…', retrying: '正在校準解讀…' }
+          : { generating: '正在生成解读…', validating: '正在核对命盘事实…', retrying: '正在校准解读…' };
+      const sendStatus = (message: string) => controller.enqueue(encoder.encode(
+        `event: status\ndata: ${JSON.stringify({ message })}\n\n`
+      ));
+
       controller.enqueue(encoder.encode(
         `event: meta\ndata: ${JSON.stringify({
           mode,
@@ -326,6 +343,7 @@ export async function POST(req: NextRequest) {
         })}\n\n`
       ));
 
+      sendStatus(statusMessages.generating);
       if (!client) {
         // Mock: 流式输出 dzcmemory 算法层产出的硬编码解读
         await mockStream(controller, encoder, mode, prepare);
@@ -337,39 +355,38 @@ export async function POST(req: NextRequest) {
       try {
         const requestReading = async (retryInstruction?: string): Promise<{ full: string; thinkingChars: number; thinkingPreview: string }> => {
           const sanitizer = createAiOutputStreamSanitizer();
-          const completion = await client.chat.completions.create({
-            model: MODEL,
-            messages: [
-              {
-                role: 'system',
-                content: retryInstruction
-                  ? `${systemPrompt}\n\n${buildRetryInstruction(body.language)}\n${retryInstruction}`
-                  : systemPrompt,
-              },
-              { role: 'user', content: userPrompt },
-            ],
-            stream: true,
-            max_tokens: MAX_TOKENS,
-            temperature: 0.5,
-            // 关闭 thinking: 之前 commit c4c53b8 切到 'adaptive' 让 M3 流式输出无 content
-            // (M3 thinking=adaptive 模式下, 所有 token 进 reasoning 字段, content 始终空)
-            // 切回 'disabled' 让 LLM 直接生成 content
-            thinking: { type: 'disabled' },
-          } as any) as unknown as AsyncIterable<{
-            choices?: Array<{ delta?: { content?: string | null; reasoning?: string | null } }>;
-            reasoning?: string | null;
-          }>;
-          for await (const chunk of completion) {
-            // 收集 thinking 到单独缓冲区 (仅用于 server 端统计/可观测, 不发给前端)
-            const reasoningDelta = chunk.choices?.[0]?.delta?.reasoning
-              ?? (chunk as any).reasoning
-              ?? null;
-            if (reasoningDelta) {
-              sanitizer.pushThinking(reasoningDelta);
+          const abortController = new AbortController();
+          const timeout = setTimeout(() => abortController.abort(), MODEL_TIMEOUT_MS);
+          try {
+            const completion = await client.chat.completions.create({
+              model: MODEL,
+              messages: [
+                {
+                  role: 'system',
+                  content: retryInstruction
+                    ? `${systemPrompt}\n\n${buildRetryInstruction(body.language)}\n${retryInstruction}`
+                    : systemPrompt,
+                },
+                { role: 'user', content: userPrompt },
+              ],
+              stream: true,
+              max_tokens: MAX_TOKENS,
+              temperature: 0.5,
+              thinking: { type: 'disabled' },
+            } as any, { signal: abortController.signal, timeout: MODEL_TIMEOUT_MS }) as unknown as AsyncIterable<{
+              choices?: Array<{ delta?: { content?: string | null; reasoning?: string | null } }>;
+              reasoning?: string | null;
+            }>;
+            for await (const chunk of completion) {
+              const reasoningDelta = chunk.choices?.[0]?.delta?.reasoning
+                ?? (chunk as any).reasoning
+                ?? null;
+              if (reasoningDelta) sanitizer.pushThinking(reasoningDelta);
+              const delta = chunk.choices?.[0]?.delta?.content;
+              if (delta) sanitizer.push(delta);
             }
-            // content 正常喂给 sanitizer
-            const delta = chunk.choices?.[0]?.delta?.content;
-            if (delta) sanitizer.push(delta);
+          } finally {
+            clearTimeout(timeout);
           }
           const result = sanitizer.finish();
           return {
@@ -379,8 +396,9 @@ export async function POST(req: NextRequest) {
           };
         };
 
+        const generationStartedAt = Date.now();
         let reading = await requestReading();
-        let full = reading.full;
+        let full = finalizeReading(reading.full);
         const collectValidationErrors = (draft: string) => !draft
           ? ['模型没有返回正文']
           : [
@@ -388,17 +406,22 @@ export async function POST(req: NextRequest) {
             ...(mode === 'bazi' ? validateCriticalFacts(draft, analysisFacts) : []),
             ...(mode === 'ziwei' ? validateZiweiCriticalFacts(draft, analysisFacts) : []),
           ];
+        sendStatus(statusMessages.validating);
         let validationErrors = collectValidationErrors(full);
-        for (let attempt = 1; attempt < 3 && validationErrors.length > 0; attempt += 1) {
-          console.warn(`[ziwei-skill] attempt ${attempt} rejected:`, validationErrors);
-          reading = await requestReading(`上一次草稿存在以下问题：${validationErrors.join('；')}。必须以机械排盘事实和术理表达边界为准逐项修正；无法确认的关系直接删除，不得自行补算。`);
-          full = reading.full;
+        let blockingErrors = validationErrors.filter((message) => !message.startsWith('未明确写出'));
+        for (let attempt = 1; attempt < MAX_GENERATION_ATTEMPTS && blockingErrors.length > 0 && Date.now() - generationStartedAt < RETRY_START_BUDGET_MS; attempt += 1) {
+          console.warn(`[ziwei-skill] attempt ${attempt} rejected:`, blockingErrors);
+          sendStatus(statusMessages.retrying);
+          reading = await requestReading(`上一次草稿存在以下问题：${blockingErrors.join('；')}。必须以机械排盘事实和术理表达边界为准逐项修正；无法确认的关系直接删除，不得自行补算。`);
+          full = finalizeReading(reading.full);
           validationErrors = collectValidationErrors(full);
+          blockingErrors = validationErrors.filter((message) => !message.startsWith('未明确写出'));
         }
-        if (validationErrors.length > 0) {
-          console.warn('[ziwei-skill] LLM output rejected:', validationErrors);
+        if (blockingErrors.length > 0) {
+          console.warn('[ziwei-skill] LLM output rejected:', blockingErrors);
           throw new Error('AI 解读未通过命盘事实或语言校验，请重试');
         }
+        if (validationErrors.length > 0) console.info('[ziwei-skill] non-blocking coverage gaps:', validationErrors);
 
         // [DEBUG] thinking 启用后记录长度/前 200 字符, 排查 sanitizer 完整性
         console.log(`[ziwei-skill] thinking chars=${reading.thinkingChars}, preview=${JSON.stringify(reading.thinkingPreview)}`);
@@ -428,9 +451,12 @@ export async function POST(req: NextRequest) {
         ));
         controller.close();
       } catch (e) {
-        await creditReservation?.refund('ai_stream_error', { message: e instanceof Error ? e.message : String(e) });
+        const rawMessage = e instanceof Error ? e.message : String(e);
+        const timedOut = e instanceof Error && (e.name === 'AbortError' || /timed?\s*out|aborted/i.test(e.message));
+        const message = timedOut ? 'AI 生成超时，请重试' : rawMessage;
+        await creditReservation?.refund('ai_stream_error', { message });
         controller.enqueue(encoder.encode(
-          `event: error\ndata: ${JSON.stringify({ message: e instanceof Error ? e.message : String(e) })}\n\n`
+          `event: error\ndata: ${JSON.stringify({ message })}\n\n`
         ));
         controller.close();
       }

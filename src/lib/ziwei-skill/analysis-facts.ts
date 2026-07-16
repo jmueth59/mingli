@@ -299,3 +299,58 @@ export function formatAnalysisFactsForPrompt(facts: AnalysisFacts, language?: st
   lines.push(...formatAuthorityLines(facts, language));
   return lines.join('\n');
 }
+
+export function formatVerifiedFactsForReport(facts: AnalysisFacts, language?: string): string {
+  if (language === 'en') {
+    return [
+      '# Verified chart baseline',
+      `- Four pillars: Year ${facts.pillars.year}; Month ${facts.pillars.month}; Day ${facts.pillars.day}; Hour ${facts.pillars.hour}`,
+      facts.currentDayun ? `- Current luck cycle: ${facts.currentDayun.startYear}-${facts.currentDayun.endYear} ${facts.currentDayun.ganZhi}` : null,
+      facts.currentLiuNian ? `- Current annual cycle: ${facts.currentLiuNian.year} ${facts.currentLiuNian.ganZhi}` : null,
+      facts.primaryGeJu ? `- Pattern: ${facts.primaryGeJu}` : null,
+      facts.wangShuai ? `- Strength: ${facts.wangShuai}` : null,
+      facts.tiaoHouYongShen.length ? `- Seasonal adjustment gods: ${facts.tiaoHouYongShen.join(', ')}` : null,
+      facts.strongestWuXing.length ? `- Strongest elements: ${facts.strongestWuXing.join(', ')}` : null,
+    ].filter(Boolean).join('\n');
+  }
+
+  if (language === 'zh-TW') {
+    return [
+      '# 排盤基準（演算法固定）',
+      `- 四柱：年柱${facts.pillars.year}，月柱${facts.pillars.month}，日柱${facts.pillars.day}，時柱${facts.pillars.hour}`,
+      facts.currentDayun ? `- 當前大運：${facts.currentDayun.startYear}-${facts.currentDayun.endYear} ${facts.currentDayun.ganZhi}` : null,
+      facts.currentLiuNian ? `- 當前流年：${facts.currentLiuNian.year} ${facts.currentLiuNian.ganZhi}` : null,
+      facts.primaryGeJu ? `- 格局：${toTraditionalFactTerm(facts.primaryGeJu)}` : null,
+      facts.wangShuai ? `- 旺衰：${facts.wangShuai}` : null,
+      facts.tiaoHouYongShen.length ? `- 調候用神：${facts.tiaoHouYongShen.join('、')}` : null,
+      facts.strongestWuXing.length ? `- 最旺五行：${facts.strongestWuXing.join('、')}` : null,
+    ].filter(Boolean).join('\n');
+  }
+
+  return [
+    '# 排盘基准（算法固定）',
+    `- 四柱：年柱${facts.pillars.year}，月柱${facts.pillars.month}，日柱${facts.pillars.day}，时柱${facts.pillars.hour}`,
+    facts.currentDayun ? `- 当前大运：${facts.currentDayun.startYear}-${facts.currentDayun.endYear} ${facts.currentDayun.ganZhi}` : null,
+    facts.currentLiuNian ? `- 当前流年：${facts.currentLiuNian.year} ${facts.currentLiuNian.ganZhi}` : null,
+    facts.primaryGeJu ? `- 格局：${facts.primaryGeJu}` : null,
+    facts.wangShuai ? `- 旺衰：${facts.wangShuai}` : null,
+    facts.tiaoHouYongShen.length ? `- 调候用神：${facts.tiaoHouYongShen.join('、')}` : null,
+    facts.strongestWuXing.length ? `- 最旺五行：${facts.strongestWuXing.join('、')}` : null,
+  ].filter(Boolean).join('\n');
+}
+
+export function stripGeneratedFactRestatements(text: string): string {
+  const numbered = /(?:^|\n)(?:#{1,4}\s*)?【?\s*1(?:[.、])?\s*排[盘盤]基[准準][^\n】]*】?\s*\n[\s\S]*?(?=\n(?:#{1,4}\s*)?【?\s*2(?:[.、])?\s*)/m;
+  const markdown = /(?:^|\n)#{1,4}\s*(?:1(?:[.、])?\s*)?排[盘盤]基[准準][^\n]*\n[\s\S]*?(?=\n#{1,4}\s+)/m;
+  const factSentence = /[^。！？!?\n]*(?:四柱|[年月日时時]柱|當前大運|当前大运|當前流年|当前流年|旺衰|調候用神|调候用神|最旺五行|日[主元][^。！？!?\n]{0,12}(?:偏旺|偏弱|極旺|极旺|中和|身旺|身弱)|(?:主格|格局)(?:為|为|是|：|:))[^。！？!?\n]*[。！？!?]?/g;
+  const prohibitedSentence = /[^。！？!?\n]*(?:喜用方向|喜用五行|第一用神|第二用神|(?:印星|正印|偏印)[^。！？!?\n]{0,18}(?:父亲|父親)|(?:父亲|父親)[^。！？!?\n]{0,18}(?:印星|正印|偏印))[^。！？!?\n]*[。！？!?]?/g;
+  const englishFactLine = /^.*(?:Four pillars|Year pillar|Month pillar|Day pillar|Hour pillar|Current luck cycle|Current annual cycle|Strongest elements?|Seasonal adjustment gods?|^Strength:|^Pattern:).*$/gim;
+  return text
+    .replace(numbered, '\n')
+    .replace(markdown, '\n')
+    .replace(factSentence, '')
+    .replace(prohibitedSentence, '')
+    .replace(englishFactLine, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
