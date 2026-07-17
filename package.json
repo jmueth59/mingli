@@ -36,6 +36,7 @@
     "framer-motion": "^12.40.0",
     "html2canvas": "^1.4.1",
     "iztro": "^2.5.8",
+    "jspdf": "^4.2.1",
     "lucide-react": "^1.20.0",
     "lunar-javascript": "^1.7.7",
     "lunar-typescript": "^1.8.6",

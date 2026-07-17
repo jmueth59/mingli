@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BookOpenText, ChevronDown, ChevronRight, CircleDot, Compass, Layers3, Loader2, MessageSquareText, Orbit, Sparkles, ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
+import { BookOpenText, ChevronDown, ChevronRight, CircleDot, Compass, Download, Layers3, Loader2, MessageSquareText, Orbit, Sparkles, ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
 import type { StabilityReport } from "@/lib/interpret/stability";
 import { loadCachedBirthProfile, saveCachedBirthProfile } from "@/lib/birth-profile-cache";
 import { useAuth } from "@/components/auth-context";
+import { MingliSealMark } from "@/components/mingli-seal-mark";
 import {
   BirthLocationFields,
   resolveBirthLocation,
@@ -69,7 +70,7 @@ const ANALYZE_TIMEOUT_MS = 110_000;
 export default function ZiweiDeepClient() {
   const lang = useLang();
   const { user } = useAuth();
-  const [step, setStep] = useState<'mode' | 'birth' | 'bazi-result' | 'ziwei-result' | 'format' | 'zonghe-result'>('mode');
+  const [step, setStep] = useState<'mode' | 'birth' | 'bazi-result' | 'ziwei-result' | 'zonghe-result'>('mode');
   const [birth, setBirth] = useState<BirthState>(initialBirth);
   const [location, setLocation] = useState<BirthLocationValue>(initialLocation);
   const [mode, setMode] = useState<'bazi' | 'ziwei' | 'zonghe' | null>(null);
@@ -316,7 +317,7 @@ export default function ZiweiDeepClient() {
     }
   };
 
-  // 综合印证流程: 先 bazi → 再 ziwei → 选长文/海报
+  // 综合印证流程: 先 bazi → 再 ziwei → 生成综合报告
   const startZonghe = async () => {
     await runSingleAnalysis('bazi');
   };
@@ -538,8 +539,8 @@ export default function ZiweiDeepClient() {
               // 八字完成 → 继续紫微
               await runSingleAnalysis('ziwei');
             } else if (mode === 'zonghe' && step === 'ziwei-result') {
-              // 紫微完成 → 选长文/海报
-              setStep('format');
+              // 紫微完成 → 直接生成综合报告
+              await runZongheLong();
             } else {
               // 单盘完成 → 回首页
               reset();
@@ -547,7 +548,9 @@ export default function ZiweiDeepClient() {
           }}
           continueLabel={
             mode === 'zonghe' && step === 'bazi-result' ? '生成紫微图形分析' :
-            mode === 'zonghe' && step === 'ziwei-result' ? '下一步：选择综合印证格式' :
+            mode === 'zonghe' && step === 'ziwei-result'
+              ? lang === 'en' ? 'Generate Ba Zi × Zi Wei Report' : lang === 'zh-TW' ? '生成八字 × 紫微綜合報告' : '生成八字 × 紫微综合报告'
+              :
             '完成'
           }
           continueTitle={mode === 'zonghe' && step === 'bazi-result' ? '进入紫微十二宫图形工作台' : undefined}
@@ -557,32 +560,16 @@ export default function ZiweiDeepClient() {
         />
       )}
 
-      {/* Step 4: Format selection (only zonghe) */}
-      {step === 'format' && (
-        <div className="grid grid-cols-1 gap-4">
-          <Card className="cursor-pointer hover:border-jade/40" onClick={() => { setStep('zonghe-result'); runZongheLong(); }}>
-            <CardHeader><CardTitle className="text-base">📜 长文深度版</CardTitle></CardHeader>
-            <CardContent><p className="text-sm text-muted-foreground">综合印证的 Markdown 散文版（沉浸阅读）</p></CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Step 5: Zonghe Result */}
+      {/* Step 4: Zonghe Result */}
       {step === 'zonghe-result' && (
-        <ResultView
-          meta={meta}
-          chartText={chartText}
-          chartJson={chartJson}
+        <CombinedReportView
           streamedText={streamedText}
           streamStatus={streamStatus}
           streaming={streaming}
           error={error}
-          showChart={showChart}
-          setShowChart={setShowChart}
-          stability={stability}
-          workbench
-          onContinue={() => reset()}
-          continueLabel="完成"
+          birth={birth}
+          lang={lang}
+          onDone={reset}
         />
       )}
 
@@ -888,6 +875,223 @@ function parseReadingSections(text: string): ReadingSection[] {
   return sections.length ? sections : text.trim() ? [{ id: 'section-0', title: '解读总览', body: cleanReadingText(text) }] : [];
 }
 
+function CombinedReportView({
+  streamedText,
+  streamStatus,
+  streaming,
+  error,
+  birth,
+  lang,
+  onDone,
+}: {
+  streamedText: string;
+  streamStatus: string;
+  streaming: boolean;
+  error: string | null;
+  birth: BirthState;
+  lang: ReturnType<typeof useLang>;
+  onDone: () => void;
+}) {
+  const reportRef = useRef<HTMLDivElement>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+  const sections = useMemo(() => parseReadingSections(streamedText), [streamedText]);
+  const copy = lang === 'en' ? {
+    generating: 'Generating the Ba Zi × Zi Wei report',
+    checking: 'Cross-checking the two chart readings...',
+    back: 'Back',
+    completed: 'Cross-validation complete',
+    title: 'Ba Zi × Zi Wei Integrated Report',
+    ready: 'Formatted as a formal report and ready to download as PDF.',
+    downloading: 'Generating PDF...',
+    download: 'Download PDF Report',
+    pdfError: 'PDF generation failed. Please try again.',
+    brand: 'MINGLI · INTEGRATED CHART READING',
+    subtitle: 'A cross-reading of the Ba Zi structure and Zi Wei palaces, highlighting shared themes, timing signals, and differences.',
+    birthDate: 'Birth date',
+    birthTime: 'Birth time',
+    gender: 'Gender',
+    generated: 'Generated',
+    male: 'Male',
+    female: 'Female',
+    footer: 'mingli.dev · AI Fortune Teller',
+    disclaimer: 'For cultural research and entertainment only',
+    done: 'Done',
+    subject: 'Ba Zi and Zi Wei cross-validated reading',
+  } : lang === 'zh-TW' ? {
+    generating: '正在生成八字 × 紫微綜合報告',
+    checking: '正在交叉核對兩套命盤結論…',
+    back: '返回',
+    completed: '綜合印證已完成',
+    title: '八字 × 紫微綜合報告',
+    ready: '已按正式報告版式整理，可直接下載 PDF。',
+    downloading: '正在生成 PDF…',
+    download: '下載 PDF 報告',
+    pdfError: 'PDF 生成失敗，請稍後重試',
+    brand: 'MINGLI · 命理綜合印證',
+    subtitle: '以八字命局與紫微十二宮交叉核對，歸納共同主軸、階段信號與差異邊界。',
+    birthDate: '出生日期',
+    birthTime: '出生時間',
+    gender: '性別',
+    generated: '生成日期',
+    male: '男',
+    female: '女',
+    footer: 'mingli.dev · 專業 AI 解讀師',
+    disclaimer: '僅供文化研究與娛樂參考',
+    done: '完成',
+    subject: '八字與紫微斗數綜合印證',
+  } : {
+    generating: '正在生成八字 × 紫微综合报告',
+    checking: '正在交叉核对两套命盘结论…',
+    back: '返回',
+    completed: '综合印证已完成',
+    title: '八字 × 紫微综合报告',
+    ready: '已按正式报告版式整理，可直接下载 PDF。',
+    downloading: '正在生成 PDF…',
+    download: '下载 PDF 报告',
+    pdfError: 'PDF 生成失败，请稍后重试',
+    brand: 'MINGLI · 命理综合印证',
+    subtitle: '以八字命局与紫微十二宫交叉核对，归纳共同主轴、阶段信号与差异边界。',
+    birthDate: '出生日期',
+    birthTime: '出生时间',
+    gender: '性别',
+    generated: '生成日期',
+    male: '男',
+    female: '女',
+    footer: 'mingli.dev · 专业 AI 解读师',
+    disclaimer: '仅供文化研究与娱乐参考',
+    done: '完成',
+    subject: '八字与紫微斗数综合印证',
+  };
+  const generatedDate = useMemo(() => new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : lang === 'zh-TW' ? 'zh-TW' : 'zh-CN', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  }).format(new Date()), [lang]);
+
+  const downloadPdf = async () => {
+    if (!reportRef.current || !streamedText || downloading) return;
+    setDownloading(true);
+    setDownloadError('');
+    try {
+      const { jsPDF } = await import('jspdf');
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+      pdf.setProperties({
+        title: `mingli ${copy.title}`,
+        subject: copy.subject,
+        author: 'mingli.dev',
+      });
+      await pdf.html(reportRef.current, {
+        margin: [12, 12, 14, 12],
+        autoPaging: 'text',
+        x: 12,
+        y: 12,
+        width: 186,
+        windowWidth: 820,
+        html2canvas: {
+          backgroundColor: '#f7f4ed',
+          logging: false,
+          scale: 0.9,
+          useCORS: true,
+        },
+      });
+      const filenameDate = new Date().toISOString().slice(0, 10);
+      pdf.save(`mingli-bazi-ziwei-report-${filenameDate}.pdf`);
+    } catch (pdfError) {
+      console.error('PDF generation failed', pdfError);
+      setDownloadError(copy.pdfError);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  if (streaming || (!streamedText && !error)) {
+    return (
+      <div className="border border-jade/30 bg-jade/[0.05] px-6 py-12 text-center">
+        <Loader2 className="mx-auto h-6 w-6 animate-spin text-jade" />
+        <h2 className="mt-5 font-heading text-xl">{copy.generating}</h2>
+        <p className="mt-2 text-sm text-muted-foreground">{streamStatus || copy.checking}</p>
+      </div>
+    );
+  }
+
+  if (error && !streamedText) {
+    return (
+      <div className="border border-red-500/30 bg-red-500/[0.05] px-6 py-10 text-center">
+        <p className="text-sm text-red-500">{error}</p>
+        <Button className="mt-5" variant="outline" onClick={onDone}>{copy.back}</Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col gap-4 border border-jade/30 bg-jade/[0.05] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-xs font-medium text-jade">{copy.completed}</p>
+          <h2 className="mt-1 font-heading text-xl">{copy.title}</h2>
+          <p className="mt-1 text-xs text-muted-foreground">{copy.ready}</p>
+        </div>
+        <Button className="min-h-11 px-5" onClick={downloadPdf} disabled={downloading}>
+          {downloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+          {downloading ? copy.downloading : copy.download}
+        </Button>
+      </div>
+
+      <div className="overflow-x-auto bg-[#171916] p-2 sm:p-5">
+        <article
+          ref={reportRef}
+          className="mx-auto min-h-[1120px] w-full max-w-[820px] bg-[#f7f4ed] px-7 py-10 text-[#24231f] shadow-[0_24px_70px_rgba(0,0,0,.28)] sm:px-12 sm:py-14"
+        >
+          <header className="border-b border-[#b9ad91] pb-8">
+            <div className="flex items-start justify-between gap-8">
+              <div>
+                <p className="text-xs text-[#8a3a32]">{copy.brand}</p>
+                <h1 className="mt-4 font-heading text-3xl text-[#1e1d1a]">{copy.title}</h1>
+                <p className="mt-3 text-sm leading-6 text-[#686158]">{copy.subtitle}</p>
+              </div>
+              <MingliSealMark className="h-12 w-12" />
+            </div>
+            <div className="mt-7 grid grid-cols-2 gap-x-8 gap-y-3 border-t border-[#d8cfbc] pt-5 text-xs text-[#5f594f] sm:grid-cols-4">
+              <div><span className="block text-[#948b7d]">{copy.birthDate}</span><b className="mt-1 block font-medium">{birth.year}.{birth.month}.{birth.day}</b></div>
+              <div><span className="block text-[#948b7d]">{copy.birthTime}</span><b className="mt-1 block font-medium">{String(birth.hour).padStart(2, '0')}:{String(birth.minute).padStart(2, '0')}</b></div>
+              <div><span className="block text-[#948b7d]">{copy.gender}</span><b className="mt-1 block font-medium">{birth.gender === 'male' ? copy.male : copy.female}</b></div>
+              <div><span className="block text-[#948b7d]">{copy.generated}</span><b className="mt-1 block font-medium">{generatedDate}</b></div>
+            </div>
+          </header>
+
+          <main className="py-4">
+            {sections.map((section, index) => (
+              <section key={section.id} className="break-inside-avoid border-b border-[#d8cfbc] py-7 last:border-b-0">
+                <div className="flex items-start gap-4">
+                  <span className="mt-1 text-xs text-[#9f4138]">{String(index + 1).padStart(2, '0')}</span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-heading text-xl text-[#27241f]">{section.title}</h2>
+                    <div className="mt-4 whitespace-pre-wrap text-[14px] leading-7 text-[#4e4941]">{section.body}</div>
+                  </div>
+                </div>
+              </section>
+            ))}
+          </main>
+
+          <footer className="mt-8 border-t border-[#b9ad91] pt-5 text-[10px] leading-5 text-[#81796d]">
+            <div className="flex items-center justify-between gap-4">
+              <span>{copy.footer}</span>
+              <span>{copy.disclaimer}</span>
+            </div>
+          </footer>
+        </article>
+      </div>
+
+      {downloadError && <p className="text-sm text-red-500">{downloadError}</p>}
+      {error && <p className="text-sm text-red-500">{error}</p>}
+      <div className="flex justify-end">
+        <Button variant="outline" onClick={onDone}>{copy.done}</Button>
+      </div>
+    </div>
+  );
+}
+
 function ZiweiWorkbench({
   chart,
   chartText,
@@ -1171,11 +1375,15 @@ function ZiweiWorkbench({
           )}
 
           {error && <p className="mx-5 mb-4 text-sm text-[#d56a5f] lg:mx-8">{error}</p>}
-          <div className="flex items-center justify-between border-t border-[#1d2a26] px-5 py-4 lg:px-8 xl:px-12">
-            <Button variant="outline" onClick={() => setPanel(panel === 'analysis' ? 'reading' : 'analysis')}>
+          <div className="flex flex-col-reverse gap-3 border-t border-[#1d2a26] px-5 py-4 sm:flex-row sm:items-center sm:justify-between lg:px-8 xl:px-12">
+            <Button className="w-full sm:w-auto" variant="outline" onClick={() => setPanel(panel === 'analysis' ? 'reading' : 'analysis')}>
               {panel === 'analysis' ? '查看 AI 解读' : '返回命盘分析'}
             </Button>
-            <Button onClick={onContinue} disabled={streaming || !!error || !streamedText}>{continueLabel} →</Button>
+            <Button className="min-h-11 w-full px-5 text-sm sm:w-auto" onClick={onContinue} disabled={streaming || !!error || !streamedText}>
+              <Sparkles className="mr-1 h-4 w-4" />
+              {continueLabel}
+              <ChevronRight className="ml-1 h-4 w-4" />
+            </Button>
           </div>
         </section>
       </div>
