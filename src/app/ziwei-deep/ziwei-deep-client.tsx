@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import type { StabilityReport } from "@/lib/interpret/stability";
 import { loadCachedBirthProfile, saveCachedBirthProfile } from "@/lib/birth-profile-cache";
 import { useAuth } from "@/components/auth-context";
 import { MingliSealMark } from "@/components/mingli-seal-mark";
+import { downloadCombinedReportPdf } from "@/lib/combined-report-pdf";
 import {
   BirthLocationFields,
   resolveBirthLocation,
@@ -892,7 +893,6 @@ function CombinedReportView({
   lang: ReturnType<typeof useLang>;
   onDone: () => void;
 }) {
-  const reportRef = useRef<HTMLDivElement>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
   const sections = useMemo(() => parseReadingSections(streamedText), [streamedText]);
@@ -970,33 +970,29 @@ function CombinedReportView({
   }).format(new Date()), [lang]);
 
   const downloadPdf = async () => {
-    if (!reportRef.current || !streamedText || downloading) return;
+    if (!streamedText || downloading) return;
     setDownloading(true);
     setDownloadError('');
     try {
-      const { jsPDF } = await import('jspdf');
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
-      pdf.setProperties({
-        title: `mingli ${copy.title}`,
-        subject: copy.subject,
-        author: 'mingli.dev',
-      });
-      await pdf.html(reportRef.current, {
-        margin: [12, 12, 14, 12],
-        autoPaging: 'text',
-        x: 12,
-        y: 12,
-        width: 186,
-        windowWidth: 820,
-        html2canvas: {
-          backgroundColor: '#f7f4ed',
-          logging: false,
-          scale: 0.9,
-          useCORS: true,
-        },
-      });
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       const filenameDate = new Date().toISOString().slice(0, 10);
-      pdf.save(`mingli-bazi-ziwei-report-${filenameDate}.pdf`);
+      await downloadCombinedReportPdf({
+        lang,
+        title: copy.title,
+        subtitle: copy.subtitle,
+        brand: copy.brand,
+        subject: copy.subject,
+        footer: copy.footer,
+        disclaimer: copy.disclaimer,
+        filename: `mingli-bazi-ziwei-report-${filenameDate}.pdf`,
+        details: [
+          { label: copy.birthDate, value: `${birth.year}.${birth.month}.${birth.day}` },
+          { label: copy.birthTime, value: `${String(birth.hour).padStart(2, '0')}:${String(birth.minute).padStart(2, '0')}` },
+          { label: copy.gender, value: birth.gender === 'male' ? copy.male : copy.female },
+          { label: copy.generated, value: generatedDate },
+        ],
+        sections,
+      });
     } catch (pdfError) {
       console.error('PDF generation failed', pdfError);
       setDownloadError(copy.pdfError);
@@ -1040,7 +1036,6 @@ function CombinedReportView({
 
       <div className="overflow-x-auto bg-[#171916] p-2 sm:p-5">
         <article
-          ref={reportRef}
           className="mx-auto min-h-[1120px] w-full max-w-[820px] bg-[#f7f4ed] px-7 py-10 text-[#24231f] shadow-[0_24px_70px_rgba(0,0,0,.28)] sm:px-12 sm:py-14"
         >
           <header className="border-b border-[#b9ad91] pb-8">
