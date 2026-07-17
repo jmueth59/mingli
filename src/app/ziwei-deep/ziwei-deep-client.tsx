@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookOpenText, ChevronDown, ChevronRight, CircleDot, Compass, Layers3, Loader2, MessageSquareText, Orbit, Sparkles, ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
 import type { StabilityReport } from "@/lib/interpret/stability";
+import { loadCachedBirthProfile, saveCachedBirthProfile } from "@/lib/birth-profile-cache";
+import { useAuth } from "@/components/auth-context";
 import {
   BirthLocationFields,
   resolveBirthLocation,
@@ -66,6 +68,7 @@ const ANALYZE_TIMEOUT_MS = 110_000;
 
 export default function ZiweiDeepClient() {
   const lang = useLang();
+  const { user } = useAuth();
   const [step, setStep] = useState<'mode' | 'birth' | 'bazi-result' | 'ziwei-result' | 'format' | 'zonghe-result'>('mode');
   const [birth, setBirth] = useState<BirthState>(initialBirth);
   const [location, setLocation] = useState<BirthLocationValue>(initialLocation);
@@ -81,6 +84,22 @@ export default function ZiweiDeepClient() {
   const [error, setError] = useState<string | null>(null);
   const [showChart, setShowChart] = useState(false);
   const [stability, setStability] = useState<StabilityReport | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    const cached = loadCachedBirthProfile(user.id);
+    if (!cached) return;
+
+    setBirth({
+      year: String(cached.year),
+      month: String(cached.month),
+      day: String(cached.day),
+      hour: String(cached.hour),
+      minute: String(cached.minute),
+      gender: cached.gender,
+    });
+    setLocation(cached.location);
+  }, [user]);
 
   const reset = () => {
     setStep('mode');
@@ -240,6 +259,17 @@ export default function ZiweiDeepClient() {
     if (!validBirth()) {
       setError('请输入有效的出生日期（年 1900-2100，月 1-12，日 1-31）');
       return;
+    }
+    if (user) {
+      saveCachedBirthProfile(user.id, {
+        year: Number(birth.year),
+        month: Number(birth.month),
+        day: Number(birth.day),
+        hour: Number(birth.hour),
+        minute: Number(birth.minute),
+        gender: birth.gender,
+        location,
+      });
     }
     setError(null);
     setMeta(null);

@@ -15,6 +15,8 @@ import {
   type BirthLocationValue,
 } from "@/components/birth-location-fields";
 import type { SolarTimeAdjustment } from "@/lib/solar-time";
+import { saveCachedBirthProfile } from "@/lib/birth-profile-cache";
+import { useAuth } from "@/components/auth-context";
 
 const STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
 const BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
@@ -99,6 +101,7 @@ interface ChartResult {
 
 export default function ZiweiClient() {
   const lang = useLang();
+  const { user } = useAuth();
   const [yearStr, setYearStr] = useState("1990");
   const [monthStr, setMonthStr] = useState("6");
   const [dayStr, setDayStr] = useState("15");
@@ -166,6 +169,9 @@ export default function ZiweiClient() {
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "排盘失败");
+      if (user) {
+        saveCachedBirthProfile(user.id, { year, month, day, hour, minute, gender, location });
+      }
       setChart(data);
     } catch (e) {
       setError(String(e));
