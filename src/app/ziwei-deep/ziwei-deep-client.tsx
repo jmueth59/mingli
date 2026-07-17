@@ -516,10 +516,14 @@ export default function ZiweiDeepClient() {
             }
           }}
           continueLabel={
-            mode === 'zonghe' && step === 'bazi-result' ? '继续紫微分析' :
+            mode === 'zonghe' && step === 'bazi-result' ? '生成紫微图形分析' :
             mode === 'zonghe' && step === 'ziwei-result' ? '下一步：选择综合印证格式' :
             '完成'
           }
+          continueTitle={mode === 'zonghe' && step === 'bazi-result' ? '进入紫微十二宫图形工作台' : undefined}
+          continueDescription={mode === 'zonghe' && step === 'bazi-result'
+            ? '下一步将生成十二宫命盘、主题模块、六维雷达图与大限时间线，并与本次八字结论交叉印证。'
+            : undefined}
         />
       )}
 
@@ -587,7 +591,7 @@ interface DeepChartData {
 }
 
 function ResultView({
-  meta, chartText, chartJson, streamedText, streamStatus, streaming, error, showChart, setShowChart, stability, workbench, onContinue, continueLabel,
+  meta, chartText, chartJson, streamedText, streamStatus, streaming, error, showChart, setShowChart, stability, workbench, onContinue, continueLabel, continueTitle, continueDescription,
 }: {
   meta: StreamMeta | null;
   chartText: string;
@@ -602,6 +606,8 @@ function ResultView({
   workbench: boolean;
   onContinue: () => void;
   continueLabel: string;
+  continueTitle?: string;
+  continueDescription?: string;
 }) {
   if (workbench && chartJson?.ziwei?.gongs?.length) {
     return (
@@ -697,11 +703,35 @@ function ResultView({
 
       {error && <p className="text-sm text-red-500">{error}</p>}
 
-      <div className="flex justify-end">
-        <Button onClick={onContinue} disabled={streaming || !!error || !streamedText}>
-          {continueLabel} →
-        </Button>
-      </div>
+      {continueDescription ? (
+        <div className="border border-jade/40 bg-jade/[0.07] px-5 py-5 shadow-[0_0_36px_rgba(45,212,191,0.08)] sm:flex sm:items-center sm:justify-between sm:gap-8 sm:px-6">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-jade">下一阶段</p>
+            <h3 className="mt-2 font-heading text-xl text-foreground">{continueTitle}</h3>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">{continueDescription}</p>
+            <div className="mt-4 flex flex-wrap gap-2 text-xs text-foreground/80">
+              {['十二宫命盘', '主题模块', '六维雷达', '大限时间线'].map((item) => (
+                <span key={item} className="border border-jade/20 bg-background/40 px-2.5 py-1.5">{item}</span>
+              ))}
+            </div>
+          </div>
+          <Button
+            className="mt-5 min-h-12 w-full shrink-0 px-6 text-base shadow-[0_0_28px_rgba(45,212,191,0.2)] sm:mt-0 sm:w-auto"
+            onClick={onContinue}
+            disabled={streaming || !!error || !streamedText}
+          >
+            <Sparkles className="mr-2 h-4 w-4" />
+            {continueLabel}
+            <ChevronRight className="ml-2 h-4 w-4" />
+          </Button>
+        </div>
+      ) : (
+        <div className="flex justify-end">
+          <Button onClick={onContinue} disabled={streaming || !!error || !streamedText}>
+            {continueLabel} →
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
