@@ -1119,9 +1119,6 @@ function ZiweiWorkbench({
           </div>
         </section>
       </div>
-      <button type="button" onClick={() => setPanel('reading')} className="fixed bottom-8 right-8 z-40 hidden items-center gap-2 rounded-full border border-[#4cb2a2] bg-[#153e36] px-5 py-3 text-sm text-[#e9f1eb] shadow-[0_0_24px_rgba(55,183,162,.18)] transition-colors hover:bg-[#1b4b41] md:flex">
-        <Sparkles className="h-4 w-4 text-[#d5b668]" />问 AI
-      </button>
     </div>
   );
 }
