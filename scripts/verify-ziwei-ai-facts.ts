@@ -1,7 +1,8 @@
 import { createChart } from '../src/lib/ziwei-skill/calculator/yiqi-core';
 import { enrichBazi } from '../src/lib/ziwei-skill/calculator/bazi-enrich/enrich';
 import { buildAnalysisFacts, formatAnalysisFactsForPrompt, formatVerifiedFactsForReport, stripGeneratedFactRestatements } from '../src/lib/ziwei-skill/analysis-facts';
-import { extractStableFacts, stripUnsupportedRelationClaims, validateCriticalFacts, validateStability, validateZiweiCriticalFacts } from '../src/lib/interpret/stability';
+import { extractStableFacts, stripUnsupportedInterpretiveClaims, stripUnsupportedRelationClaims, validateCriticalFacts, validateStability, validateZiweiCriticalFacts } from '../src/lib/interpret/stability';
+import { sanitizeRequestedLanguage } from '../src/lib/interpret/sanitize';
 import { detectZhiRelations } from '../src/lib/ziwei-skill/calculator/bazi-enrich/zhi-relations';
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -159,6 +160,13 @@ const carefulInterpretationReport = `${goodReport}
 土偏旺只提示相关象意可能失衡，不代表脾胃功能更强。
 六亲判断需综合宫位与十神，不用印星直接定义父亲。`;
 assertEqual('careful interpretive report errors', validateCriticalFacts(carefulInterpretationReport, facts).length, 0);
+const strippedInterpretiveClaims = stripUnsupportedInterpretiveClaims(badInterpretationReport, facts);
+assert(!strippedInterpretiveClaims.includes('伤官配印格局'), 'invalid secondary structure claim must be removed');
+assert(!strippedInterpretiveClaims.includes('恃势之刑'), 'wrong punishment name must be removed');
+assert(!strippedInterpretiveClaims.includes('脾胃功能较强'), 'unsupported organ-strength claim must be removed');
+assertEqual('stripped interpretive claims errors', validateCriticalFacts(strippedInterpretiveClaims, facts).length, 0);
+const sanitizedChinese = sanitizeRequestedLanguage('事业规划可按 Q1 推进，但不宜 All In；AI 分析保持中文。', 'zh-CN');
+assertEqual('Chinese language sanitizer', sanitizedChinese, '事业规划可按 第一季度 推进，但不宜 全部投入；AI 分析保持中文。');
 const traditionalReport = '排盤基準：年柱庚申，月柱丙戌，日柱己巳，時柱甲子。當前大運為2026-2035 辛卯。當前流年為2026 丙午。原局可見巳申六合。';
 assertEqual('traditional report critical errors', validateCriticalFacts(traditionalReport, facts).length, 0);
 const englishReport = 'Chart baseline: Year pillar 庚申; Month pillar 丙戌; Day pillar 己巳; Hour pillar 甲子. Current luck cycle: 2026-2035 辛卯. Current annual cycle: 2026 丙午.';

@@ -28,8 +28,8 @@ import { formatCitationsForPrompt } from '@/lib/corpus/format';
 import { findCorpusCitations } from '@/lib/corpus/search';
 import type { CorpusCitation } from '@/lib/corpus/types';
 import { buildCurrentDatePrompt, getCurrentDateContext } from '@/lib/current-time';
-import { createAiOutputStreamSanitizer } from '@/lib/interpret/sanitize';
-import { extractStableFacts, stripUnsupportedRelationClaims, validateCriticalFacts, validateStability, validateZiweiCriticalFacts, formatStabilityReport } from '@/lib/interpret/stability';
+import { createAiOutputStreamSanitizer, sanitizeRequestedLanguage } from '@/lib/interpret/sanitize';
+import { extractStableFacts, stripUnsupportedInterpretiveClaims, stripUnsupportedRelationClaims, validateCriticalFacts, validateStability, validateZiweiCriticalFacts, formatStabilityReport } from '@/lib/interpret/stability';
 import { buildAnalysisFacts, formatAnalysisFactsForPrompt, formatVerifiedFactsForReport, stripGeneratedFactRestatements } from '@/lib/ziwei-skill/analysis-facts';
 import { DEFAULT_BIRTH_LONGITUDE, DEFAULT_BIRTH_TIME_ZONE } from '@/lib/ziwei/time-policy';
 
@@ -252,9 +252,15 @@ export async function POST(req: NextRequest) {
   const analysisFacts = buildAnalysisFacts(prepare.chartJson, currentYear);
   const analysisFactsText = formatAnalysisFactsForPrompt(analysisFacts, body.language);
   const finalizeReading = (draft: string) => {
-    if (mode !== 'bazi') return draft;
-    const interpretation = stripUnsupportedRelationClaims(stripGeneratedFactRestatements(draft), analysisFacts);
-    return `${formatVerifiedFactsForReport(analysisFacts, body.language)}\n\n${interpretation}`.trim();
+    if (mode !== 'bazi') return sanitizeRequestedLanguage(draft, body.language);
+    const interpretation = stripUnsupportedInterpretiveClaims(
+      stripUnsupportedRelationClaims(stripGeneratedFactRestatements(draft), analysisFacts),
+      analysisFacts
+    );
+    return sanitizeRequestedLanguage(
+      `${formatVerifiedFactsForReport(analysisFacts, body.language)}\n\n${interpretation}`.trim(),
+      body.language
+    );
   };
 
   // 海报模式: 直接出 HTML, 不调 LLM

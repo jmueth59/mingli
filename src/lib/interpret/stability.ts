@@ -431,6 +431,18 @@ export function stripUnsupportedRelationClaims(text: string, facts: AnalysisFact
     .trim();
 }
 
+/**
+ * 删除违反已验证术理边界的整句，避免单个错误断言导致整份报告无法交付。
+ */
+export function stripUnsupportedInterpretiveClaims(text: string, facts: AnalysisFacts): string {
+  const segments = text.match(/[^。！？!?\n]+[。！？!?]?|\n/g) ?? [text];
+  return segments
+    .filter((segment) => validateInterpretiveClaims(segment, facts).length === 0)
+    .join('')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 function validateInterpretiveClaims(text: string, facts: AnalysisFacts): string[] {
   const errors: string[] = [];
   const sentences = text.split(/[。！？!?；;\n]+/).map((sentence) => sentence.trim()).filter(Boolean);

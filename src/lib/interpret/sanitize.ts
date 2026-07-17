@@ -170,6 +170,32 @@ export function sanitizeAiOutput(input: string): string {
   return text;
 }
 
+export function sanitizeRequestedLanguage(input: string, language?: string): string {
+  if (language === 'en') return input;
+
+  const quarterNames: Record<string, string> = { '1': '一', '2': '二', '3': '三', '4': '四' };
+  const replacements = language === 'zh-TW'
+    ? { allIn: '全部投入', quarter: (value: string) => `第${quarterNames[value]}季` }
+    : { allIn: '全部投入', quarter: (value: string) => `第${quarterNames[value]}季度` };
+  const protectedTerms: string[] = [];
+  let text = input.replace(/\b(?:AI|mingli(?:\.dev)?)\b/gi, (term) => {
+    protectedTerms.push(term);
+    return `\uE000${protectedTerms.length - 1}\uE001`;
+  });
+
+  text = text
+    .replace(/\bAll\s+In\b/gi, replacements.allIn)
+    .replace(/\bQ([1-4])\b/gi, (_match, quarter: string) => replacements.quarter(quarter))
+    .replace(/\b[A-Za-z][A-Za-z0-9+.#/-]*(?:[ \t]+[A-Za-z][A-Za-z0-9+.#/-]*)*\b/g, '')
+    .replace(/[（(]\s*[）)]/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+([，。；：！？])/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  return text.replace(/\uE000(\d+)\uE001/g, (_match, index: string) => protectedTerms[Number(index)] || '');
+}
+
 export function createAiOutputStreamSanitizer() {
   let raw = '';
   let thinkingRaw = '';
