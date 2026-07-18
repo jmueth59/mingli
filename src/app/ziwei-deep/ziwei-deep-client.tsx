@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookOpenText, ChevronDown, ChevronRight, CircleDot, Compass, Download, Layers3, Loader2, MessageSquareText, Orbit, Sparkles, ShieldCheck, ShieldAlert, ShieldQuestion } from "lucide-react";
@@ -11,7 +11,10 @@ import type { StabilityReport } from "@/lib/interpret/stability";
 import { loadCachedBirthProfile, saveCachedBirthProfile } from "@/lib/birth-profile-cache";
 import { useAuth } from "@/components/auth-context";
 import { MingliSealMark } from "@/components/mingli-seal-mark";
-import { downloadCombinedReportPdf } from "@/lib/combined-report-pdf";
+import {
+  createCombinedReportPdfBlob,
+  type CombinedReportPdfInput,
+} from "@/lib/combined-report-pdf";
 import {
   BirthLocationFields,
   resolveBirthLocation,
@@ -893,10 +896,12 @@ function CombinedReportView({
   lang: ReturnType<typeof useLang>;
   onDone: () => void;
 }) {
-  const [downloading, setDownloading] = useState(false);
+  const [pdfUrl, setPdfUrl] = useState('');
+  const [pdfPreparing, setPdfPreparing] = useState(false);
   const [downloadError, setDownloadError] = useState('');
+  const [pdfRetry, setPdfRetry] = useState(0);
   const sections = useMemo(() => parseReadingSections(streamedText), [streamedText]);
-  const copy = lang === 'en' ? {
+  const copy = useMemo(() => lang === 'en' ? {
     generating: 'Generating the Ba Zi × Zi Wei report',
     checking: 'Cross-checking the two chart readings...',
     back: 'Back',
@@ -905,6 +910,7 @@ function CombinedReportView({
     ready: 'Formatted as a formal report and ready to download as PDF.',
     downloading: 'Generating PDF...',
     download: 'Download PDF Report',
+    retry: 'Generate PDF Again',
     pdfError: 'PDF generation failed. Please try again.',
     brand: 'MINGLI · INTEGRATED CHART READING',
     subtitle: 'A cross-reading of the Ba Zi structure and Zi Wei palaces, highlighting shared themes, timing signals, and differences.',
@@ -927,6 +933,7 @@ function CombinedReportView({
     ready: '已按正式報告版式整理，可直接下載 PDF。',
     downloading: '正在生成 PDF…',
     download: '下載 PDF 報告',
+    retry: '重新生成 PDF',
     pdfError: 'PDF 生成失敗，請稍後重試',
     brand: 'MINGLI · 命理綜合印證',
     subtitle: '以八字命局與紫微十二宮交叉核對，歸納共同主軸、階段信號與差異邊界。',
@@ -949,6 +956,7 @@ function CombinedReportView({
     ready: '已按正式报告版式整理，可直接下载 PDF。',
     downloading: '正在生成 PDF…',
     download: '下载 PDF 报告',
+    retry: '重新生成 PDF',
     pdfError: 'PDF 生成失败，请稍后重试',
     brand: 'MINGLI · 命理综合印证',
     subtitle: '以八字命局与紫微十二宫交叉核对，归纳共同主轴、阶段信号与差异边界。',
@@ -962,44 +970,62 @@ function CombinedReportView({
     disclaimer: '仅供文化研究与娱乐参考',
     done: '完成',
     subject: '八字与紫微斗数综合印证',
-  };
+  }, [lang]);
   const generatedDate = useMemo(() => new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : lang === 'zh-TW' ? 'zh-TW' : 'zh-CN', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   }).format(new Date()), [lang]);
+  const pdfFilename = useMemo(
+    () => `mingli-bazi-ziwei-report-${new Date().toISOString().slice(0, 10)}.pdf`,
+    [],
+  );
+  const pdfInput = useMemo<CombinedReportPdfInput>(() => ({
+    lang,
+    title: copy.title,
+    subtitle: copy.subtitle,
+    brand: copy.brand,
+    subject: copy.subject,
+    footer: copy.footer,
+    disclaimer: copy.disclaimer,
+    filename: pdfFilename,
+    details: [
+      { label: copy.birthDate, value: `${birth.year}.${birth.month}.${birth.day}` },
+      { label: copy.birthTime, value: `${String(birth.hour).padStart(2, '0')}:${String(birth.minute).padStart(2, '0')}` },
+      { label: copy.gender, value: birth.gender === 'male' ? copy.male : copy.female },
+      { label: copy.generated, value: generatedDate },
+    ],
+    sections,
+  }), [birth, copy, generatedDate, lang, pdfFilename, sections]);
 
-  const downloadPdf = async () => {
-    if (!streamedText || downloading) return;
-    setDownloading(true);
+  useEffect(() => {
+    if (streaming || !streamedText.trim()) return;
+
+    let active = true;
+    let objectUrl = '';
+    setPdfPreparing(true);
     setDownloadError('');
-    try {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      const filenameDate = new Date().toISOString().slice(0, 10);
-      await downloadCombinedReportPdf({
-        lang,
-        title: copy.title,
-        subtitle: copy.subtitle,
-        brand: copy.brand,
-        subject: copy.subject,
-        footer: copy.footer,
-        disclaimer: copy.disclaimer,
-        filename: `mingli-bazi-ziwei-report-${filenameDate}.pdf`,
-        details: [
-          { label: copy.birthDate, value: `${birth.year}.${birth.month}.${birth.day}` },
-          { label: copy.birthTime, value: `${String(birth.hour).padStart(2, '0')}:${String(birth.minute).padStart(2, '0')}` },
-          { label: copy.gender, value: birth.gender === 'male' ? copy.male : copy.female },
-          { label: copy.generated, value: generatedDate },
-        ],
-        sections,
+    setPdfUrl('');
+
+    createCombinedReportPdfBlob(pdfInput)
+      .then((blob) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPdfUrl(objectUrl);
+      })
+      .catch((pdfError) => {
+        console.error('PDF generation failed', pdfError);
+        if (active) setDownloadError(copy.pdfError);
+      })
+      .finally(() => {
+        if (active) setPdfPreparing(false);
       });
-    } catch (pdfError) {
-      console.error('PDF generation failed', pdfError);
-      setDownloadError(copy.pdfError);
-    } finally {
-      setDownloading(false);
-    }
-  };
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [copy.pdfError, pdfInput, pdfRetry, streamedText, streaming]);
 
   if (streaming || (!streamedText && !error)) {
     return (
@@ -1026,12 +1052,27 @@ function CombinedReportView({
         <div>
           <p className="text-xs font-medium text-jade">{copy.completed}</p>
           <h2 className="mt-1 font-heading text-xl">{copy.title}</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{copy.ready}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{pdfPreparing ? copy.downloading : copy.ready}</p>
         </div>
-        <Button className="min-h-11 px-5" onClick={downloadPdf} disabled={downloading}>
-          {downloading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-          {downloading ? copy.downloading : copy.download}
-        </Button>
+        {pdfUrl ? (
+          <a
+            className={buttonVariants({ className: 'min-h-11 px-5' })}
+            href={pdfUrl}
+            download={pdfFilename}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {copy.download}
+          </a>
+        ) : (
+          <Button
+            className="min-h-11 px-5"
+            onClick={() => setPdfRetry((value) => value + 1)}
+            disabled={pdfPreparing || !downloadError}
+          >
+            {pdfPreparing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {pdfPreparing ? copy.downloading : downloadError ? copy.retry : copy.download}
+          </Button>
+        )}
       </div>
 
       <div className="overflow-x-auto bg-[#171916] p-2 sm:p-5">
