@@ -1,3 +1,5 @@
+import { jsPDF } from 'jspdf';
+
 export interface CombinedReportPdfSection {
   title: string;
   body: string;
@@ -250,7 +252,6 @@ function triggerBlobDownload(blob: Blob, filename: string) {
 }
 
 export async function createCombinedReportPdfBlob(input: CombinedReportPdfInput) {
-  const { jsPDF } = await import('jspdf');
   await document.fonts?.ready;
 
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
@@ -351,9 +352,11 @@ export async function createCombinedReportPdfBlob(input: CombinedReportPdfInput)
   });
 
   writePage(page.canvas);
-  const blob = pdf.output('blob');
-  if (!(blob instanceof Blob)) throw new Error('PDF Blob output is unavailable');
-  return blob;
+  const buffer = pdf.output('arraybuffer');
+  if (!(buffer instanceof ArrayBuffer) || buffer.byteLength === 0) {
+    throw new Error('PDF ArrayBuffer output is unavailable');
+  }
+  return new Blob([buffer], { type: 'application/pdf' });
 }
 
 export async function downloadCombinedReportPdf(input: CombinedReportPdfInput) {
