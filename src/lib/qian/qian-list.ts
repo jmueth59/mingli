@@ -1,16 +1,18 @@
-// 50 签库 — 灵签
+// mingli 50 支文化签诗库 — 灵签
 // 类别: 上上 / 上 / 中上 / 中 / 中下 / 下 / 下下
-// 来源: 经典寺庙签诗 (简化,只取名 + 类别 + 签诗 + 解读方向)
+// 本库为文化创作内容，不对应特定寺庙、古籍或传统签谱。
+
+export const QIAN_LIBRARY_VERSION = 'mingli-cultural-50-v1';
 
 export type QianCategory = '上上' | '上' | '中上' | '中' | '中下' | '下' | '下下';
 
 export interface Qian {
-  id: number;                    // 1-100
+  id: number;                    // 1-50
   number: string;                // 签号 (中文)
   category: QianCategory;
   title: string;                 // 签题
   poem: string;                  // 签诗 (4 句或 2 句)
-  interpretation: string;        // 传统解读 (3-5 句)
+  interpretation: string;        // 旧版编辑签意 (当前生产 UI 不直接作为事实展示)
   /** 现代场景关键词,用于 AI 解签上下文 */
   scenarios: string[];
   element: '金' | '木' | '水' | '火' | '土'; // 五行归属
@@ -430,8 +432,11 @@ export function getRandomQian(seed?: number): Qian {
   // 权重视觉: 上上 1, 上 3, 中上 5, 中 8, 中下 5, 下 3, 下下 1 → 总 26
   // 不加权,均匀抽
   const all = QIAN_LIST;
+  if (seed !== undefined && !Number.isFinite(seed)) {
+    throw new Error('seed 必须是有限数字');
+  }
   const idx = seed !== undefined
-    ? Math.abs(seed) % all.length
+    ? Math.abs(Math.trunc(seed)) % all.length
     : Math.floor(Math.random() * all.length);
   return all[idx];
 }
@@ -444,6 +449,19 @@ export const QIAN_CATEGORY_COUNT = QIAN_LIST.reduce((acc, q) => {
 
 /** 根据日期取一签 (同一天固定) — 用日期字符串 hash */
 export function getQianByDate(dateStr: string): Qian {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  if (!match) throw new Error('日期必须是 YYYY-MM-DD');
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
+    throw new Error('日期无效');
+  }
   // 简单 hash: charCode 累加 mod length
   let hash = 0;
   for (let i = 0; i < dateStr.length; i++) {

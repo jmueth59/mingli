@@ -1,54 +1,54 @@
 // POST /api/qian/interpret
-// 输入: { question, qian, readingId }
+// 输入: { readingId, language }
 // 输出: SSE 流式 4 段式解签
+// 服务端从用户自己的抽签存档重建签文，浏览器不得提交签号、签诗或类别。
 
 import { NextRequest } from 'next/server';
 import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
-import { parseInterpretSections, getPreviewProgress } from '@/lib/interpret/format';
-import { saveReading, getReading } from '@/lib/readings';
+import { getPreviewProgress, parseInterpretSections } from '@/lib/interpret/format';
+import { getReading } from '@/lib/readings';
 import type { QianContext } from '@/lib/interpret/prompts';
-import { requireApiUser } from '@/lib/server/security';
 import { reserveAiEntitlement } from '@/lib/payment/entitlements';
+import { restoreQianReadingSnapshot } from '@/lib/qian/reading';
+import { requireApiUser } from '@/lib/server/security';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-interface QianData {
-  id: number;
-  number: string;
-  category: string;
-  title: string;
-  poem: string;
-  element: string;
-  scenarios: string[];
-}
-
 interface RequestBody {
-  question: string;
-  qian: QianData;
-  readingId?: string;
-  language?: string;
+  readingId?: unknown;
+  language?: unknown;
 }
 
-function jsonError(error: string, status: number) {
-  return Response.json({ error }, { status });
+type SupportedLanguage = 'zh-CN' | 'zh-TW' | 'en';
+
+function normalizeLanguage(language: unknown): SupportedLanguage {
+  return language === 'en' || language === 'zh-TW' ? language : 'zh-CN';
 }
 
-function isValidQian(qian: any): qian is QianData {
-  return (
-    qian &&
-    Number.isFinite(qian.id) &&
-    typeof qian.number === 'string' &&
-    typeof qian.category === 'string' &&
-    typeof qian.title === 'string' &&
-    typeof qian.poem === 'string' &&
-    typeof qian.element === 'string' &&
-    Array.isArray(qian.scenarios) &&
-    qian.number.length > 0 &&
-    qian.category.length > 0 &&
-    qian.title.length > 0 &&
-    qian.poem.length > 0
-  );
+function message(language: SupportedLanguage, type: 'missing' | 'notFound' | 'invalid' | 'empty' | 'aborted' | 'failed') {
+  if (language === 'en') {
+    if (type === 'missing') return 'The saved fortune-stick reading is missing.';
+    if (type === 'notFound') return 'The reading does not exist or you do not have access.';
+    if (type === 'invalid') return 'The saved reading could not be verified. Please draw again.';
+    if (type === 'empty') return 'The AI returned no displayable content. Please try again.';
+    if (type === 'aborted') return 'The AI interpretation was cancelled. Please try again.';
+    return 'The AI interpretation failed. Please try again later.';
+  }
+  if (language === 'zh-TW') {
+    if (type === 'missing') return '缺少抽籤記錄。';
+    if (type === 'notFound') return '抽籤記錄不存在或無權存取。';
+    if (type === 'invalid') return '抽籤記錄校驗失敗，請重新抽籤。';
+    if (type === 'empty') return 'AI 未返回可顯示內容，請重試。';
+    if (type === 'aborted') return 'AI 解籤已取消，請重試。';
+    return 'AI 解籤失敗，請稍後重試。';
+  }
+  if (type === 'missing') return '缺少抽签记录。';
+  if (type === 'notFound') return '抽签记录不存在或无权访问。';
+  if (type === 'invalid') return '抽签记录校验失败，请重新抽签。';
+  if (type === 'empty') return 'AI 未返回可显示内容，请重试。';
+  if (type === 'aborted') return 'AI 解签已取消，请重试。';
+  return 'AI 解签失败，请稍后重试。';
 }
 
 export async function POST(req: NextRequest) {
@@ -56,27 +56,35 @@ export async function POST(req: NextRequest) {
   try {
     body = await req.json();
   } catch {
-    return jsonError('Invalid JSON', 400);
+    return Response.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
-  const question = String(body.question ?? '').trim().slice(0, 500);
-  if (!question || !isValidQian(body.qian)) {
-    return jsonError('缺少问题或签', 400);
+  const language = normalizeLanguage(body.language);
+  const readingId = typeof body.readingId === 'string' ? body.readingId.trim() : '';
+  if (!readingId) {
+    return Response.json({ error: message(language, 'missing') }, { status: 400 });
   }
 
   const auth = await requireApiUser();
   if (auth.response) return auth.response;
+  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+  const userId = auth.user.id;
 
-  // 验权 reading
-  let readingId = body.readingId;
-  if (readingId) {
-    const row = await getReading(readingId, auth.user?.id || null);
-    if (!row) readingId = undefined;
+  const row = await getReading(readingId, userId);
+  if (!row || row.kind !== 'qian') {
+    return Response.json({ error: message(language, 'notFound') }, { status: 404 });
   }
 
-  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+  let reading;
+  try {
+    reading = restoreQianReadingSnapshot(row.payload, row.question);
+  } catch (error) {
+    console.error('Invalid stored qian reading:', error);
+    return Response.json({ error: message(language, 'invalid') }, { status: 422 });
+  }
+
   const entitlement = await reserveAiEntitlement({
-    userId: auth.user.id,
+    userId,
     feature: 'qian',
     readingId,
     charge: isAIEnabled(),
@@ -86,94 +94,88 @@ export async function POST(req: NextRequest) {
 
   const ctx: QianContext = {
     mode: 'qian',
-    question,
-    qianNumber: body.qian.number,
-    qianCategory: body.qian.category,
-    qianTitle: body.qian.title,
-    qianPoem: body.qian.poem,
-    qianElement: body.qian.element,
-    scenarios: body.qian.scenarios || [],
+    question: reading.question,
+    qianNumber: reading.qian.number,
+    qianCategory: reading.qian.category,
+    qianTitle: reading.qian.title,
+    qianPoem: reading.qian.poem,
+    qianElement: reading.qian.element,
+    scenarios: reading.qian.scenarios,
   };
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
-      controller.enqueue(
-        encoder.encode(
-          `event: meta\ndata: ${JSON.stringify({
-            mode: isAIEnabled() ? 'minimax' : 'mock',
-            kind: 'qian',
-          })}\n\n`
-        )
-      );
+      let closed = false;
+      const send = (event: string, data: Record<string, unknown>) => {
+        if (closed) return false;
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+          return true;
+        } catch {
+          closed = true;
+          return false;
+        }
+      };
+      const close = () => {
+        if (closed) return;
+        closed = true;
+        try {
+          controller.close();
+        } catch {
+          // The browser may already have cancelled the response stream.
+        }
+      };
+
+      send('meta', {
+        mode: isAIEnabled() ? 'minimax' : 'mock',
+        kind: 'qian',
+        qianId: reading.qian.id,
+      });
 
       let acc = '';
       await callAIStream(ctx, {
         onChunk: (chunk) => {
           acc += chunk;
-          const progress = getPreviewProgress(acc, 'qian');
-          controller.enqueue(
-            encoder.encode(
-              `event: chunk\ndata: ${JSON.stringify({ chunk, progress, length: acc.length })}\n\n`
-            )
-          );
+          const progress = getPreviewProgress(acc, 'qian', language);
+          send('chunk', { chunk, progress, length: acc.length });
         },
         onDone: async (fullText) => {
-          const parsed = parseInterpretSections(fullText, 'qian');
-          try {
-            if (readingId) {
-              const { db } = await import('@/db');
-              const { readings: t } = await import('@/db/schema');
-              const { eq } = await import('drizzle-orm');
-              await db.update(t)
-                .set({ interpretation: fullText, interpretationMode: isAIEnabled() ? 'minimax' : 'mock' })
-                .where(eq(t.id, readingId));
-            } else {
-              const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null;
-              const saved = await saveReading({
-                userId: auth.user?.id || null,
-                kind: 'qian',
-                question,
-                payload: {
-                  qianNumber: ctx.qianNumber,
-                  qianCategory: ctx.qianCategory,
-                  qianTitle: ctx.qianTitle,
-                  qianPoem: ctx.qianPoem,
-                  element: ctx.qianElement,
-                  scenarios: ctx.scenarios,
-                },
-                interpretation: fullText,
-                interpretationMode: isAIEnabled() ? 'minimax' : 'mock',
-                ip,
-                userAgent: req.headers.get('user-agent'),
-              });
-              readingId = saved.id;
-            }
-          } catch (e) {
-            console.error('Save qian interpretation failed:', e);
+          if (!fullText.trim()) {
+            await creditReservation.refund('ai_empty_output');
+            send('error', { message: message(language, 'empty') });
+            close();
+            return;
           }
-          controller.enqueue(
-            encoder.encode(
-              `event: done\ndata: ${JSON.stringify({
-                full: fullText,
-                sections: parsed.sections,
-                preview: parsed.preview,
-                readingId,
-              })}\n\n`
-            )
-          );
-          controller.close();
+
+          const parsed = parseInterpretSections(fullText, 'qian', language);
+          try {
+            const { db } = await import('@/db');
+            const { readings: table } = await import('@/db/schema');
+            const { and, eq } = await import('drizzle-orm');
+            await db.update(table)
+              .set({ interpretation: fullText, interpretationMode: isAIEnabled() ? 'minimax' : 'mock' })
+              .where(and(eq(table.id, readingId), eq(table.userId, userId)));
+          } catch (error) {
+            console.error('Save qian interpretation failed:', error);
+          }
+
+          send('done', {
+            full: fullText,
+            sections: parsed.sections,
+            preview: parsed.preview,
+            readingId,
+          });
+          close();
         },
-        onError: async (e) => {
-          await creditReservation.refund('ai_stream_error', { message: e.message });
-          controller.enqueue(
-            encoder.encode(
-              `event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`
-            )
-          );
-          controller.close();
+        onError: async (error) => {
+          await creditReservation.refund('ai_stream_error', { message: error.message });
+          send('error', {
+            message: message(language, error.name === 'AbortError' ? 'aborted' : 'failed'),
+          });
+          close();
         },
-      }, body.language);
+      }, language, req.signal);
     },
   });
 
@@ -181,7 +183,7 @@ export async function POST(req: NextRequest) {
     headers: {
       'content-type': 'text/event-stream',
       'cache-control': 'no-cache, no-transform',
-      'connection': 'keep-alive',
+      connection: 'keep-alive',
     },
   });
 }

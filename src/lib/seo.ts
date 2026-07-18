@@ -39,9 +39,9 @@ const PAGES: Record<string, PageSEO> = {
     path: "/hexagram",
   },
   qian: {
-    title: "灵签 · 50 经典签诗 + AI 智能解签",
-    description: "心诚则灵 · 摇动签筒求得一签。50 经典签诗分上上/上/中/中下/下/下下六类,覆盖事业/姻缘/财运/健康/出行等场景,AI 流式解签 1000-2000 字。",
-    keywords: ["灵签", "抽签", "签诗", "解签", "心诚则灵", "寺庙签", "求签", "AI 解签", "问签"],
+    title: "灵签 · 50 支文化签诗 + AI 辅助解签",
+    description: "随机抽取一支 mingli 文化签诗,按上上/上/中上/中/中下/下/下下七类呈现签意,由 AI 结合用户问题提供审慎的行动参考。",
+    keywords: ["灵签", "抽签", "文化签诗", "解签", "求签", "AI 解签", "问签"],
     path: "/qian",
   },
   ziwei: {
@@ -81,8 +81,8 @@ const PAGES: Record<string, PageSEO> = {
     path: "/huangli",
   },
   daily: {
-    title: "今日一签 · 每日运势",
-    description: "每天一签,问卦 mingli 给你今日的运势。50 经典签诗 + 每日解读,免费查看。",
+    title: "今日一签 · 每日文化签诗",
+    description: "每天从 50 支 mingli 文化签诗中固定抽取一支,提供免费的今日思考与文化娱乐参考。",
     keywords: ["今日一签", "每日运势", "每日抽签", "今日运势", "每日一签", "今日抽签", "free daily fortune", "today's fortune"],
     path: "/daily",
   },

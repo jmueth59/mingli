@@ -75,52 +75,73 @@ ${ctx.movingLines?.length
 }
 
 // 灵签 mock
-export async function* mockQianStream(ctx: QianContext): AsyncGenerator<string, void, void> {
-  const catEmoji: Record<string, string> = {
-    '上上': '🌟', '上': '✨', '中上': '🌸', '中': '🌿', '中下': '☁️', '下': '🌧️', '下下': '⛈️',
-  };
-  const emoji = catEmoji[ctx.qianCategory] || '🌿';
+export async function* mockQianStream(ctx: QianContext, language?: string): AsyncGenerator<string, void, void> {
+  const categoryDirection = ctx.qianCategory.startsWith('上')
+    ? '可以把签意理解为偏向推进，但仍需核对现实条件'
+    : ctx.qianCategory.startsWith('中')
+      ? '可以把签意理解为提醒观察与校准，不宜只凭情绪推进'
+      : '可以把签意理解为提醒收缩风险、补足信息，而不是断言结果不利';
+  const categoryDirectionTraditional = ctx.qianCategory.startsWith('上')
+    ? '可把籤意理解為偏向推進，但仍需核對現實條件'
+    : ctx.qianCategory.startsWith('中')
+      ? '可把籤意理解為提醒觀察與校準，不宜只憑情緒推進'
+      : '可把籤意理解為提醒收縮風險、補足資訊，而不是斷言結果不利';
+  const categoryEnglish = ctx.qianCategory.startsWith('上')
+    ? 'favorable'
+    : ctx.qianCategory.startsWith('中') ? 'neutral' : 'cautious';
 
-  const overview = `【签诗直读】${emoji} ${ctx.qianNumber} ${ctx.qianCategory} · ${ctx.qianTitle}
+  if (language === 'en') {
+    const full = `【Verse Overview】
+Editorial category: ${categoryEnglish}
 
-签诗原文:
+This is an original cultural verse from the mingli library, not a historical temple oracle. Its imagery is paraphrased here in English as a prompt for reflection rather than reproduced as Chinese source text or treated as proof of a future event.
+
+【Meaning and Limits】
+The verse's central image and the category label can be used to frame a decision. The category and element are editorial labels used to organize the library; they are not independently verified facts about fate, timing, or outcome.
+
+【Question Analysis】
+Apply the verse to the question you entered by comparing its theme with the facts already known, the assumptions still untested, and the downside of acting too early or waiting too long. The reading can frame the decision, but it cannot determine the result.
+
+【Practical Guidance】
+Write down one reason to act and one reason to wait, then test the stronger view with a small and reversible step. For medical, financial, legal, or major relationship decisions, rely on verified evidence and qualified professional advice rather than this verse alone.`;
+    yield* streamChunks(full);
+    return;
+  }
+
+  if (language === 'zh-TW') {
+    const full = `【籤詩直讀】
+編輯分類：${ctx.qianCategory}
+
+此籤來自 mingli 文化創作籤詩庫，不對應特定寺廟或歷史籤譜。本段以繁體中文轉述籤詩意象，可用來整理思路，不能作為未來事件的證明。
+
+【籤意解讀】
+籤詩的核心意象可用來整理決策。分類與五行是本站整理籤庫時使用的編輯標籤，不是對命運、時點或結果的獨立事實判定。${categoryDirectionTraditional}。
+
+【針對你的問題】
+可把籤詩主題與你所問事項中的已知事實、尚未驗證的假設，以及過早行動或拖延的成本放在一起比較。籤意只提供思考角度，不替你決定結果。
+
+【行動參考】
+分別寫下一項支持行動與支持等待的現實證據，再用一個可撤回的小步驟驗證判斷。涉及醫療、投資、法律或重大關係決定時，應以可核驗資料與專業意見為準。`;
+    yield* streamChunks(full);
+    return;
+  }
+
+  const full = `【签诗直读】
+${ctx.qianNumber} · 编辑分类：${ctx.qianCategory} · ${ctx.qianTitle}
+
+签诗原文：
 ${ctx.qianPoem}
 
-五行归属: ${ctx.qianElement}。常见应用场景: ${ctx.scenarios.join('、')}。
+此签来自 mingli 文化创作签诗库，不对应特定寺庙或历史签谱。签诗意象可用来整理思路，不能作为未来事件的证明。
 
-签诗的"机"在第一句和最后一句,中间两句是铺陈。第一句定调,最后一句收口,中间是讲过程。
+【签意解读】
+本签的主题集中在“${ctx.qianTitle}”。分类与五行是本站整理签库时使用的编辑标签，不是对命运、时点或结果的独立事实判定。${categoryDirection}。
 
-`;
+【针对你的问题】
+你的问题是“${ctx.question}”。可以把签诗主题与已知事实、尚未验证的假设，以及过早行动或拖延的成本放在一起比较。签意只提供思考角度，不替你决定结果。
 
-  const master = `【签意解读】
-"${ctx.qianPoem.split('\n')[0]}"——这一句的核心字是"${extractQianKeyword(ctx.qianPoem)}"。
-
-${interpretQianCat(ctx.qianCategory, ctx.qianElement)}
-
-签诗讲究"言此意彼"——字面是讲一件事,实际是讲你问的那件事。把签诗里的关键词,翻译到你的问题上:${interpretToScenario(ctx)}。
-
-`;
-
-  const targeted = `【针对你的问题】
-你的问题:"${ctx.question}"。
-
-放到这根签(${ctx.qianNumber} ${ctx.qianCategory})上看,签讲的是"${qianTargetedHint(ctx.qianCategory, ctx.question)}"。
-
-${ctx.qianCategory.startsWith('上') ? '签意偏吉,但吉签往往提示"要趁势",不要拖' : ctx.qianCategory.startsWith('中') ? '签意偏平,平签往往提示"等"——等一个明确信号再动' : '签意偏忧,忧签往往提示"避开",不一定是"不做",而是"换个时间做"'}。
-
-`;
-
-  const action = `【行动建议】
-${ctx.qianCategory.startsWith('上') ? '顺势而动' : ctx.qianCategory.startsWith('中') ? '稳中求进' : '守为上策'}。
-
-接下来 7 天:
-- 宜:${qianYI(ctx.qianElement)}
-- 忌:${qianJI(ctx.qianCategory)}
-- 关键节点:周三、周六,留意身边的小信号(人/话/机会)。
-
-签不是命,是时。${ctx.qianCategory}签落到你身上,关键不在"签说什么",而在"签指向哪个方向"——那个方向,才是你该去的。`;
-
-  const full = overview + master + targeted + action;
+【行动参考】
+分别写下一项支持行动与支持等待的现实证据，再用一个可撤回的小步骤验证判断。涉及医疗、投资、法律或重大关系决定时，应以可核验资料与专业意见为准。`;
   yield* streamChunks(full);
 }
 
@@ -356,53 +377,6 @@ ${cat === '吉'
 
   const full = overview + master + targeted + action;
   yield* streamChunks(full);
-}
-
-function extractQianKeyword(poem: string): string {
-  if (/吉|兴|成|达|升|进/.test(poem)) return '吉/动';
-  if (/凶|失|空|阻|难|退/.test(poem)) return '守/慎';
-  if (/待|时|机|等|守/.test(poem)) return '时';
-  if (/春|生|新|光|明/.test(poem)) return '新生';
-  return '时/势';
-}
-
-function interpretQianCat(cat: string, el: string): string {
-  if (cat === '上上') return `${cat}签,五行属${el},气势到顶,通常配合大动作(创业、告白、投资、搬迁)。签里讲"成",但讲"成"的背面是"风险也到了顶"——要顺势,但要控风险。`;
-  if (cat === '上') return `${cat}签,五行属${el},势头正旺,适合推进。签讲"动"——动什么? 看具体场景。`;
-  if (cat.startsWith('中上')) return `${cat}签,五行属${el},吉中带稳。签讲"稳"——不是不吉,是"要用对方法才吉"。`;
-  if (cat === '中') return `${cat}签,五行属${el},中平,关键看求问者本人的状态。中签最讲究"人之动"——事在人为。`;
-  if (cat.startsWith('中下')) return `${cat}签,五行属${el},平中带阻。签讲"缓"——不是不能做,是要调整节奏。`;
-  if (cat === '下') return `${cat}签,五行属${el},有阻。签讲"避"——避开当前时间/方向。`;
-  return `${cat}签,五行属${el},大阻。签讲"退"——退一步海阔天空。`;
-}
-
-function interpretToScenario(ctx: QianContext): string {
-  return `把签诗里的"机"字、"时"字,对应到"${ctx.scenarios[0] || '求问的事'}"上`;
-}
-
-function qianTargetedHint(cat: string, q: string): string {
-  if (/换|辞|离/.test(q)) return cat.startsWith('上') ? '时利在动,但要在对的方向' : cat.startsWith('中') ? '等一个更明确的信号' : '此时不宜动';
-  if (/投|资|钱|买/.test(q)) return cat.startsWith('上') ? '小试可行,大投入需三思' : cat.startsWith('中') ? '观察为主,小注怡情' : '回避为上';
-  if (/婚|恋|对/.test(q)) return cat.startsWith('上') ? '主动方可成' : cat.startsWith('中') ? '缘分自有定数,莫强求' : '此时无心插柳,不宜强求';
-  if (/病|健|医/.test(q)) return cat.startsWith('上') ? '身体有自愈力,但需作息配合' : cat.startsWith('中') ? '注意生活习惯,问题不大' : '需重视,建议就医';
-  return cat.startsWith('上') ? '吉,可成' : cat.startsWith('中') ? '平常,以平常心待之' : '不利,需慎';
-}
-
-function qianYI(el: string): string {
-  const map: Record<string, string> = {
-    '金': '决断、签字、谈钱、佩金属饰物',
-    '木': '生长、学习、户外、与年轻人交往',
-    '水': '思考、独处、亲水、穿深色衣',
-    '火': '社交、表达、晒太阳、佩红色物',
-    '土': '稳定、收纳、整理住处、吃热食',
-  };
-  return map[el] || '静心、读书、见老友';
-}
-
-function qianJI(cat: string): string {
-  if (cat.startsWith('上')) return '过于自信、赌气做大决定';
-  if (cat.startsWith('中')) return '情绪化催促、听不进他人意见';
-  return '冲动决策、与人口角、夜间出门';
 }
 
 export async function mockInterpretFull(ctx: InterpretContext, language?: string): Promise<string> {

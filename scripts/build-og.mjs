@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const PAGES = [
   { slug: 'hexagram', title: '周易六爻', subtitle: 'AI 智能解读 · 倪海厦注解', emoji: '☰', color: '#fbbf24', bgFrom: '#0a0a0a', bgTo: '#1a0808' },
-  { slug: 'qian',     title: '灵签',     subtitle: '50 经典签诗 · 心诚则灵',     emoji: '🥢', color: '#f43f5e', bgFrom: '#0a0a0a', bgTo: '#1a0508' },
+  { slug: 'qian',     title: '灵签',     subtitle: '50 支文化签诗 · AI 辅助解签', emoji: '🥢', color: '#f43f5e', bgFrom: '#0a0a0a', bgTo: '#1a0508' },
   { slug: 'ziwei',    title: '紫微斗数', subtitle: '12 宫命盘 · 14 主星',         emoji: '✨', color: '#a855f7', bgFrom: '#0a0a0a', bgTo: '#150818' },
   { slug: 'bazi',     title: '八字命盘', subtitle: '四柱推命 · 大运流年',         emoji: '☯', color: '#10b981', bgFrom: '#0a0a0a', bgTo: '#051a0e' },
   { slug: 'naming',   title: '智能起名', subtitle: '喜用神 · 三才五格',           emoji: '名', color: '#ec4899', bgFrom: '#0a0a0a', bgTo: '#1a0510' },
@@ -39,7 +39,7 @@ function buildSvg(p) {
 
   <text x="600" y="450" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="22" fill="#fef3c7" opacity="0.7">问卦 mingli · AI 命理解读师</text>
 
-  <text x="600" y="570" font-family="Georgia, monospace" font-size="20" fill="${p.color}" opacity="0.8">wengua.ai</text>
+  <text x="600" y="570" font-family="Georgia, monospace" font-size="20" fill="${p.color}" opacity="0.8">mingli.dev</text>
 </svg>`;
 }
 

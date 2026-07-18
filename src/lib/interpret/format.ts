@@ -29,7 +29,21 @@ export const QIAN_SECTIONS = [
   { key: 'overview', title: '【签诗直读】', label: '签诗直读' },
   { key: 'master', title: '【签意解读】', label: '签意解读' },
   { key: 'targeted', title: '【针对你的问题】', label: '针对你的问题' },
-  { key: 'action', title: '【行动建议】', label: '行动建议' },
+  { key: 'action', title: '【行动参考】', label: '行动参考' },
+] as const;
+
+const QIAN_SECTIONS_TRADITIONAL = [
+  { key: 'overview', title: '【籤詩直讀】', label: '籤詩直讀' },
+  { key: 'master', title: '【籤意解讀】', label: '籤意解讀' },
+  { key: 'targeted', title: '【針對你的問題】', label: '針對你的問題' },
+  { key: 'action', title: '【行動參考】', label: '行動參考' },
+] as const;
+
+const QIAN_SECTIONS_ENGLISH = [
+  { key: 'overview', title: '【Verse Overview】', label: 'Verse Overview' },
+  { key: 'master', title: '【Meaning and Limits】', label: 'Meaning and Limits' },
+  { key: 'targeted', title: '【Question Analysis】', label: 'Question Analysis' },
+  { key: 'action', title: '【Practical Guidance】', label: 'Practical Guidance' },
 ] as const;
 
 export const BAZI_SECTIONS = [
@@ -76,8 +90,14 @@ export function getHexagramSections(language?: string): readonly SectionDef[] {
   return SECTIONS;
 }
 
+export function getQianSections(language?: string): readonly SectionDef[] {
+  if (language === 'en') return QIAN_SECTIONS_ENGLISH;
+  if (language === 'zh-TW') return QIAN_SECTIONS_TRADITIONAL;
+  return QIAN_SECTIONS;
+}
+
 export function getSectionsForMode(mode: Mode, language?: string): readonly SectionDef[] {
-  if (mode === 'qian') return QIAN_SECTIONS;
+  if (mode === 'qian') return getQianSections(language);
   if (mode === 'bazi') return BAZI_SECTIONS;
   if (mode === 'naming') return NAMING_SECTIONS;
   if (mode === 'dream') return DREAM_SECTIONS;

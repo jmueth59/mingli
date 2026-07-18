@@ -14,7 +14,7 @@ interface Props {
 export function DailyPageClient({ qian, dateStr }: Props) {
   const lang = useLang();
   const [year, month, day] = dateStr.split("-").map(Number);
-  const displayDate = new Date(year, month - 1, day).toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", {
+  const displayDate = new Date(year, month - 1, day).toLocaleDateString(lang === "en" ? "en-US" : lang === "zh-TW" ? "zh-TW" : "zh-CN", {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -27,10 +27,10 @@ export function DailyPageClient({ qian, dateStr }: Props) {
           {displayDate}
         </div>
         <h1 className="font-heading text-3xl md:text-4xl font-semibold mb-2">
-          {lang === "en" ? "Today's Fortune" : "今日一签"}
+          {lang === "en" ? "Today's Reflection" : lang === "zh-TW" ? "今日一籤" : "今日一签"}
         </h1>
         <p className="text-muted-foreground text-sm">
-          {lang === "en" ? "Your daily luck reading from the Mingli oracle" : "问卦 mingli 每日运势"}
+          {lang === "en" ? "A daily cultural verse for reflection" : lang === "zh-TW" ? "問卦 mingli 每日文化籤詩" : "问卦 mingli 每日文化签诗"}
         </p>
       </div>
 
@@ -39,12 +39,12 @@ export function DailyPageClient({ qian, dateStr }: Props) {
       <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
         <Link href="/qian">
           <Button size="lg" className="w-full sm:w-auto bg-brand text-brand-foreground hover:bg-brand/90">
-            {lang === "en" ? "🎋 Draw your own fortune stick" : "🎋 自己摇一签"}
+            {lang === "en" ? "Draw your own cultural verse" : lang === "zh-TW" ? "自己抽一籤" : "自己抽一签"}
           </Button>
         </Link>
         <Link href="/hexagram">
           <Button size="lg" variant="outline" className="w-full sm:w-auto">
-            {lang === "en" ? "☰ Cast a hexagram" : "☰ 起一卦"}
+            {lang === "en" ? "Cast an I Ching coin reading" : lang === "zh-TW" ? "起一個周易金錢卦" : "起一个周易金钱卦"}
           </Button>
         </Link>
       </div>
