@@ -94,7 +94,11 @@ async function main() {
   const { findCorpusCitations, findCorpusCitationsInSkill } = await import('../src/lib/corpus/search');
   const { formatCitationsForPrompt } = await import('../src/lib/corpus/format');
   const { getCorpusSkillsForModule, loadCorpusRegistry, resetCorpusRegistryCacheForTests } = await import('../src/lib/corpus/registry');
-  const { isCorpusSkillAllowedForModule, isCorpusSkillGloballyBlocked } = await import('../src/lib/corpus/policy');
+  const {
+    getCorpusEvidenceMetadata,
+    isCorpusSkillAllowedForModule,
+    isCorpusSkillGloballyBlocked,
+  } = await import('../src/lib/corpus/policy');
 
   await verifyDisabledAndStaticPaths();
 
@@ -165,9 +169,43 @@ async function main() {
     maxResults: 5,
   });
   assert(hexagramCitations.length > 0, 'hexagram module should return corpus citations');
+  assert(
+    hexagramCitations.every((citation) => citation.sourceId && citation.evidenceGrade && citation.allowedUse),
+    'all production corpus citations must carry registered evidence metadata'
+  );
+  assert(
+    hexagramCitations.every((citation) => !citation.sourceId?.includes('-SRC-')),
+    'production corpus citations must use singular source IDs'
+  );
   const promptBlock = formatCitationsForPrompt(hexagramCitations);
   assert(promptBlock.includes('【可核验资料短引】'), 'formatted prompt block should include title');
+  assert(!promptBlock.includes('未登记来源'), 'formatted prompt block must not expose unregistered sources');
   assert(promptBlock.length < 2400, 'formatted prompt block should stay short');
+
+  const registeredLiuyao = getCorpusEvidenceMetadata('liuyao-quanshu-corpus', 'references/黄金策.txt');
+  assert(
+    registeredLiuyao?.sourceId === 'SRC-003'
+      && registeredLiuyao.evidenceGrade === 'S1'
+      && registeredLiuyao.allowedUse === 'short_quote_only',
+    'registered Liuyao volumes must retain their file-level S1 metadata'
+  );
+  const registeredYunqi = getCorpusEvidenceMetadata('yunqi-qiqian-daozang-corpus', 'references/云笈七签 4.txt');
+  assert(
+    registeredYunqi?.sourceId === 'SRC-023'
+      && registeredYunqi.evidenceGrade === 'S1'
+      && registeredYunqi.allowedUse === 'short_quote_only',
+    'registered Yunqi volumes must retain their file-level S1 metadata'
+  );
+  assert(
+    getCorpusEvidenceMetadata('fanguo-zonghe-corpus', 'references/周易.txt') === null,
+    'mixed corpora must stay blocked until file-level source registration is complete'
+  );
+
+  const fengshuiCitations = await findCorpusCitations({ module: 'fengshui', queries: ['阴阳'], maxResults: 5 });
+  assert(
+    fengshuiCitations.every((citation) => citation.sourceId && citation.evidenceGrade && citation.allowedUse),
+    'fengshui production citations must also obey the registered-source gate'
+  );
 
   const baziCitations = await findCorpusCitations({ module: 'bazi', queries: ['调候'], maxResults: 5 });
   assert(baziCitations.length > 0, 'bazi module should return approved corpus citations');
@@ -188,6 +226,25 @@ async function main() {
   assert(
     ziweiCitations.every((citation) => citation.sourceId && citation.evidenceGrade && citation.allowedUse),
     'ziwei citations must carry registered source evidence metadata'
+  );
+  assert(
+    ziweiCitations.every((citation) => ['SRC-080', 'SRC-081'].includes(citation.sourceId || '')),
+    'ziwei citations must use a singular registered source ID'
+  );
+  const registeredZiweiVolume = getCorpusEvidenceMetadata(
+    'ziwei-doushu-corpus',
+    '【飛星策天紫微斗數全集】一簑古523.5-J562b-v.1-6 陳博(宋) 著 羊城[同治9年(1870)]明經閣 木版本（3）.txt'
+  );
+  assert(
+    registeredZiweiVolume?.sourceId === 'SRC-081' && registeredZiweiVolume.evidenceGrade === 'S1',
+    'the independently registered Ziwei volume must retain SRC-081 / S1 metadata'
+  );
+  assert(
+    getCorpusEvidenceMetadata(
+      'ziwei-doushu-corpus',
+      '【飛星策天紫微斗數全集】一簑古523.5-J562b-v.1-6 陳博(宋) 著 羊城[同治9年(1870)]明經閣 木版本（4）.txt'
+    ) === null,
+    'grouped Ziwei volumes must stay blocked until each source ID is registered separately'
   );
   const evidencePrompt = formatCitationsForPrompt([...baziCitations, ...ziweiCitations]);
   assert(evidencePrompt.includes('SRC-030 · S2 · cross_verification_only'), 'formatted citations must expose source grade and allowed use');

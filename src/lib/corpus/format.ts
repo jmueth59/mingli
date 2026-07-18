@@ -1,14 +1,14 @@
 import type { CorpusCitation } from './types';
 
 export function formatCitationsForPrompt(citations: CorpusCitation[], maxItems = 5) {
-  const items = citations.slice(0, maxItems);
+  const items = citations
+    .filter((citation) => citation.sourceId && citation.evidenceGrade && citation.allowedUse)
+    .slice(0, maxItems);
   if (!items.length) return '';
 
   const lines = items.map((citation, index) => {
     const source = `${citation.sourceName} · ${citation.volume}`;
-    const evidence = citation.sourceId
-      ? `[${citation.sourceId} · ${citation.evidenceGrade} · ${citation.allowedUse}] `
-      : '[未登记来源 · 仅供线索] ';
+    const evidence = `[${citation.sourceId} · ${citation.evidenceGrade} · ${citation.allowedUse}] `;
     return `${index + 1}. ${evidence}《${source}》第 ${citation.line} 行（关键词: ${citation.query}）: ${citation.snippet}`;
   });
 

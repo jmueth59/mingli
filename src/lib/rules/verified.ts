@@ -57,10 +57,18 @@ export type VerifiedRuleDefinition = {
   school: string;
   status: 'runtime_allowed';
   version: string;
-  evidenceGrade: 'S0' | 'S1';
+  evidenceGrade: 'S0' | 'S1' | 'S2';
   sourceIds: readonly string[];
   conflictIds: readonly string[];
-  implementation: string;
+  conditions: {
+    inputFields: readonly string[];
+    domain: 'tiangan' | 'dizhi';
+    arity: readonly number[];
+  };
+  output: {
+    kind: 'lookup';
+    implementation: string;
+  };
   test: string;
 };
 
@@ -72,9 +80,10 @@ export const VERIFIED_RULE_REGISTRY: readonly VerifiedRuleDefinition[] = [
     status: 'runtime_allowed',
     version: '1.0.0',
     evidenceGrade: 'S0',
-    sourceIds: ['SRC-S0-002', 'SRC-030'],
+    sourceIds: ['SRC-S0-001', 'SRC-S0-002', 'SRC-030'],
     conflictIds: [],
-    implementation: 'VERIFIED_SHISHEN',
+    conditions: { inputFields: ['dayMaster', 'target'], domain: 'tiangan', arity: [2] },
+    output: { kind: 'lookup', implementation: 'VERIFIED_SHISHEN' },
     test: 'verify:rules/shi-shen-100',
   },
   {
@@ -83,10 +92,11 @@ export const VERIFIED_RULE_REGISTRY: readonly VerifiedRuleDefinition[] = [
     school: '子平主流顺序',
     status: 'runtime_allowed',
     version: '1.0.0',
-    evidenceGrade: 'S0',
-    sourceIds: ['SRC-S0-001', 'SRC-030'],
+    evidenceGrade: 'S2',
+    sourceIds: ['SRC-030'],
     conflictIds: [],
-    implementation: 'VERIFIED_CANG_GAN',
+    conditions: { inputFields: ['branch'], domain: 'dizhi', arity: [1] },
+    output: { kind: 'lookup', implementation: 'VERIFIED_CANG_GAN' },
     test: 'verify:rules/cang-gan-12',
   },
   {
@@ -95,10 +105,11 @@ export const VERIFIED_RULE_REGISTRY: readonly VerifiedRuleDefinition[] = [
     school: '子平基础关系',
     status: 'runtime_allowed',
     version: '1.0.0',
-    evidenceGrade: 'S0',
-    sourceIds: ['SRC-S0-001', 'SRC-030'],
+    evidenceGrade: 'S2',
+    sourceIds: ['SRC-030'],
     conflictIds: [],
-    implementation: 'VERIFIED_ZHI_RELATIONS',
+    conditions: { inputFields: ['branches'], domain: 'dizhi', arity: [2, 3] },
+    output: { kind: 'lookup', implementation: 'VERIFIED_ZHI_RELATIONS' },
     test: 'verify:rules/zhi-relations',
   },
   {
@@ -110,7 +121,8 @@ export const VERIFIED_RULE_REGISTRY: readonly VerifiedRuleDefinition[] = [
     evidenceGrade: 'S1',
     sourceIds: ['SRC-081'],
     conflictIds: ['CONFLICT-010'],
-    implementation: 'VERIFIED_SIHUA_MAINSTREAM_V1',
+    conditions: { inputFields: ['yearStem'], domain: 'tiangan', arity: [1] },
+    output: { kind: 'lookup', implementation: 'VERIFIED_SIHUA_MAINSTREAM_V1' },
     test: 'verify:rules/sihua-mainstream-v1',
   },
 ] as const;

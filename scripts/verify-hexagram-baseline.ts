@@ -70,6 +70,9 @@ const prompt = buildInterpretPrompt({
     line: 12,
     query: '动爻',
     snippet: '动爻为事之机。',
+    sourceId: 'SRC-002',
+    evidenceGrade: 'S1',
+    allowedUse: 'short_quote_only',
   }],
 });
 assert(prompt.user.includes('【动爻】'), 'prompt should include moving lines block');
