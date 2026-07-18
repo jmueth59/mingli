@@ -61,10 +61,24 @@ export const NAMING_SECTIONS = [
 ] as const;
 
 export const DREAM_SECTIONS = [
-  { key: 'overview', title: '【梦境直读】', label: '梦境直读' },
-  { key: 'master', title: '【传统解梦】', label: '传统解梦' },
-  { key: 'targeted', title: '【针对你的疑问】', label: '针对你的疑问' },
-  { key: 'action', title: '【行动建议】', label: '行动建议' },
+  { key: 'overview', title: '【梦境事实】', label: '梦境事实' },
+  { key: 'master', title: '【文化意象】', label: '文化意象' },
+  { key: 'targeted', title: '【回到你的问题】', label: '回到你的问题' },
+  { key: 'action', title: '【现实行动】', label: '现实行动' },
+] as const;
+
+const DREAM_SECTIONS_TRADITIONAL = [
+  { key: 'overview', title: '【夢境事實】', label: '夢境事實' },
+  { key: 'master', title: '【文化意象】', label: '文化意象' },
+  { key: 'targeted', title: '【回到你的問題】', label: '回到你的問題' },
+  { key: 'action', title: '【現實行動】', label: '現實行動' },
+] as const;
+
+const DREAM_SECTIONS_ENGLISH = [
+  { key: 'overview', title: '【Dream Details】', label: 'Dream Details' },
+  { key: 'master', title: '【Cultural Motifs】', label: 'Cultural Motifs' },
+  { key: 'targeted', title: '【Your Question】', label: 'Your Question' },
+  { key: 'action', title: '【Practical Reflection】', label: 'Practical Reflection' },
 ] as const;
 
 export const YINYUAN_RED_SECTIONS = [
@@ -96,11 +110,17 @@ export function getQianSections(language?: string): readonly SectionDef[] {
   return QIAN_SECTIONS;
 }
 
+export function getDreamSections(language?: string): readonly SectionDef[] {
+  if (language === 'en') return DREAM_SECTIONS_ENGLISH;
+  if (language === 'zh-TW') return DREAM_SECTIONS_TRADITIONAL;
+  return DREAM_SECTIONS;
+}
+
 export function getSectionsForMode(mode: Mode, language?: string): readonly SectionDef[] {
   if (mode === 'qian') return getQianSections(language);
   if (mode === 'bazi') return BAZI_SECTIONS;
   if (mode === 'naming') return NAMING_SECTIONS;
-  if (mode === 'dream') return DREAM_SECTIONS;
+  if (mode === 'dream') return getDreamSections(language);
   if (mode === 'yinyuan-red') return YINYUAN_RED_SECTIONS;
   if (mode === 'fengshui-bazhai') return FENGSHUI_BAZHAI_SECTIONS;
   if (mode === 'fengshui-house') return FENGSHUI_HOUSE_SECTIONS;

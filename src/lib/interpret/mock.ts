@@ -324,58 +324,60 @@ ${ctx.candidates.map((c, i) => `${i + 1}. **${ctx.surname}${c.name}** (${c.pinyi
   yield* streamChunks(full);
 }
 
-// 周公解梦 mock
-export async function* mockDreamStream(ctx: DreamContext): AsyncGenerator<string, void, void> {
-  const match = ctx.matchedEntry;
-  const cat = match?.category || '中';
+// 梦境梳理 mock
+export async function* mockDreamStream(ctx: DreamContext, language?: string): AsyncGenerator<string, void, void> {
+  if (language === 'en') {
+    const motifLabels = ctx.matchedEntries.map((entry) => entry.labelEn).join(', ');
+    const full = `【Dream Details】
+The report uses only the scene you described and does not add events, emotions, or motives that were not supplied. ${motifLabels ? `The editorial library matched these motifs: ${motifLabels}.` : 'No motif in the small editorial library matched clearly, so no fixed symbol is imposed.'}
 
-  const overview = `【梦境直读】
-你描述的梦:${ctx.dreamText.slice(0, 200)}。
+【Cultural Motifs】
+The matched motifs are prompts for comparison, not quotations from a historical dream manual, psychological findings, or evidence about the future. Their value depends on details such as who was present, what changed, what you did, and how the scene felt to you.
 
-这个梦的场景可以拆解成几个关键符号:
-- 核心物体/生物:${match?.keywords?.join('、') || '未识别'}
-- 情绪基调:${cat === '吉' ? '积极、光明' : cat === '凶' ? '压抑、不安' : '中性、复杂'}
-- 整体氛围:由你的描述决定
+【Your Question】
+Return to the question you entered and separate three things: facts already known in waking life, assumptions that remain untested, and the emotion or tradeoff that made the dream memorable. The dream cannot determine a career, relationship, financial, medical, or other real-world outcome.
 
-梦境不是字面意义的预测,而是潜意识的"压缩文件"——把醒着时的不安、期待、压抑都打包成一个画面。所以解梦的关键不是"梦到什么=发生什么",而是"这个梦反映了你的什么情绪"。
+【Practical Reflection】
+Write down the scene in chronological order, add the feeling you remember beside each step, and choose one real-world assumption to verify this week. If the dream is recurring or distressing enough to disrupt sleep or daily life, consider discussing that impact with a qualified professional rather than treating the imagery as a diagnosis or omen.`;
+    yield* streamChunks(full);
+    return;
+  }
 
-`;
+  if (language === 'zh-TW') {
+    const matchSummary = ctx.matchedEntries.length
+      ? `本站編輯庫辨識到 ${ctx.matchedEntries.length} 個文化意象線索。`
+      : '本站小型編輯庫沒有辨識到明確意象，因此不套用固定符號。';
+    const full = `【夢境事實】
+本報告只整理你實際描述的場景，不補寫未提供的事件、情緒或動機。${matchSummary}
 
-  const master = `【传统解梦】
-${match
-  ? `根据周公解梦传统,"${match.keywords.join('、')}"的典型解读: ${match.meaning}
+【文化意象】
+這些意象只供比較與提問，不是歷史解夢典籍的原文、心理學結論或未來事件證據。需要合看出現的人物、動作、變化，以及你自己記得的感受。
 
-现代心理学视角: ${match.modern}`
-  : `这个梦的关键符号在周公解梦中没有直接对应,我们需要推断。
+【回到你的問題】
+把你輸入的問題拆成三部分：現實中已確定的事實、尚未驗證的假設，以及讓這個夢特別難忘的感受或取捨。夢境不能決定事業、關係、財務、醫療或其他現實結果。
 
-古人解梦讲究"取象比类"——看见什么,想到什么,对应生活中的什么。看见水,对应情感;看见火,对应焦虑;看见蛇,对应欲望或恐惧。`}
+【現實行動】
+按時間順序寫下夢境畫面，在每一步旁邊補記你真正記得的感受，再選一項現實假設於本週核對。若夢境反覆出現並已影響睡眠或日常生活，可就實際影響諮詢合格專業人士，不把意象當成診斷或預兆。`;
+    yield* streamChunks(full);
+    return;
+  }
 
-传统解梦不是迷信,是古人把生活经验编码成符号,方便后人对照。今天我们用现代心理学重新读它,但传统的智慧仍然有效——因为人性几千年没变。
+  const motifText = ctx.matchedEntries.length
+    ? ctx.matchedEntries.map((entry) => `- ${entry.label}：${entry.culturalNote}\n  可核对：${entry.reflectionPrompts.join('；')}`).join('\n')
+    : '本站小型编辑库没有识别到明确意象，因此不套用固定符号。';
+  const full = `【梦境事实】
+本报告只整理你实际描述的场景，不补写未提供的事件、情绪或动机。
 
-`;
+【文化意象】
+${motifText}
 
-  const targeted = `【针对你的疑问】
-你的问题:"${ctx.question || `这个梦什么意思?`}"。
+这些内容是 mingli 的编辑性文化联想，不是古籍原文、心理学结论或未来事件证据。
 
-${cat === '吉'
-  ? '你的梦整体偏舒展,通常反映你内心有积极期待。问事业/财运/感情时,更像是你正在等待一个"动一动"的契机。'
-  : cat === '凶'
-  ? '你的梦整体偏"忧",但"忧"在心理学上常是一种自我保护机制——潜意识把压力演成画面,提醒你整理边界和节奏。它不是预言,更不是灾祸判断。'
-  : '你的梦偏中性,反映你内心比较平衡。但既然你问,说明某件事在你心里没放下。'}
+【回到你的问题】
+把你输入的问题拆成三部分：现实中已经确定的事实、尚未验证的假设，以及让这个梦特别难忘的感受或取舍。梦境不能决定事业、关系、财务、医疗或其他现实结果。
 
-把梦境和你的问题放在一起看,梦境在提示你"这件事你比嘴上说的更在意"。这种在意,值得你认真对待。
-
-`;
-
-  const action = `【行动建议】
-- 本周内:花 15 分钟把梦境写下来(用纸笔,不要打字),写出你"看见"了什么、"感觉到"了什么
-- 把你的问题"具体化"——不是"我要不要换工作",而是"换工作这件事,我具体在怕什么 / 期待什么"
-- 连续 3 天早起记梦——刚醒那 30 秒记得最清
-- 不要"验证"——不要看了周公解梦就去跟现实对照,让梦自己消化
-
-解梦不是占卜,是给自己的潜意识一个表达空间。`;
-
-  const full = overview + master + targeted + action;
+【现实行动】
+按时间顺序写下梦境画面，在每一步旁边补记你真正记得的感受，再选一项现实假设在本周核对。如果梦境反复出现并已影响睡眠或日常生活，可以就实际影响咨询合格专业人士，不把意象当成诊断或预兆。`;
   yield* streamChunks(full);
 }
 

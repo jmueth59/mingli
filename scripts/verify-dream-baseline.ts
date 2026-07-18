@@ -1,7 +1,8 @@
-import { DREAM_LIST, findDreamEntry } from '../src/lib/dream/dream-list';
-import { parseInterpretSections } from '../src/lib/interpret/format';
+import { DREAM_LIBRARY_VERSION, DREAM_LIST, matchDreamEntries } from '../src/lib/dream/dream-list';
+import { restoreDreamReadingSnapshot } from '../src/lib/dream/reading';
+import { getDreamSections, parseInterpretSections } from '../src/lib/interpret/format';
 import { mockDreamStream } from '../src/lib/interpret/mock';
-import { buildInterpretPrompt } from '../src/lib/interpret/prompts';
+import { buildInterpretPrompt, type DreamContext } from '../src/lib/interpret/prompts';
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -19,81 +20,102 @@ async function collect(stream: AsyncGenerator<string, void, void>): Promise<stri
   return output;
 }
 
+function toContext(dreamText: string, question: string): DreamContext {
+  return {
+    mode: 'dream',
+    dreamText,
+    question,
+    matchedEntries: matchDreamEntries(dreamText).map(({ entry, matchedKeywords }) => ({
+      id: entry.id,
+      label: entry.label,
+      labelEn: entry.labelEn,
+      matchedKeywords,
+      culturalNote: entry.culturalNote,
+      reflectionPrompts: entry.reflectionPrompts,
+    })),
+  };
+}
+
 async function main() {
-  assert(DREAM_LIST.length >= 20, 'dream keyword library should have enough baseline entries');
-  assert(DREAM_LIST.every((entry) => entry.keywords.length > 0), 'every dream entry should have keywords');
-  assert(DREAM_LIST.every((entry) => ['吉', '凶', '中'].includes(entry.category)), 'every dream entry should have valid category');
+  assertEqual('dream library version', DREAM_LIBRARY_VERSION, 'mingli-cultural-dream-v1');
+  assert(DREAM_LIST.length >= 24, 'dream motif library should have enough baseline entries');
+  assert(DREAM_LIST.every((entry) => entry.id && entry.label && entry.labelEn), 'every motif should have stable localized identity');
+  assert(DREAM_LIST.every((entry) => entry.keywords.length > 0), 'every motif should have keywords');
+  assert(DREAM_LIST.every((entry) => entry.reflectionPrompts.length >= 2), 'every motif should include reflection prompts');
+  assertEqual('dream IDs should be unique', new Set(DREAM_LIST.map((entry) => entry.id)).size, DREAM_LIST.length);
+  const allKeywords = DREAM_LIST.flatMap((entry) => entry.keywords);
+  assertEqual('dream keywords should be unique', new Set(allKeywords).size, allKeywords.length);
 
-  const snake = findDreamEntry('我梦见家里有一条青蛇, 没有咬我。');
-  assertEqual('general snake should match snake entry', snake?.category, '吉');
-  assert(snake?.keywords.includes('蛇'), 'general snake should include snake keyword');
+  const snakeBite = matchDreamEntries('昨晚梦见自己被蛇咬，后来遇到洪水。');
+  assert(snakeBite.some((match) => match.entry.id === 'snake-bite'), 'specific snake-bite motif should match');
+  assert(snakeBite.some((match) => match.entry.id === 'water'), 'distinct water motif should also match');
+  assert(!snakeBite.some((match) => match.entry.id === 'snake'), 'specific snake-bite motif should suppress generic snake');
 
-  const snakeBite = findDreamEntry('昨晚梦见自己被蛇咬, 醒来很紧张。');
-  assertEqual('specific snake bite should override general snake', snakeBite?.category, '凶');
-  assert(snakeBite?.keywords.includes('被蛇咬'), 'specific snake bite should match longest keyword entry');
+  const houseFire = matchDreamEntries('梦到家中失火，我跑到楼下。');
+  assertEqual('specific home-fire motif count', houseFire.length, 1);
+  assertEqual('specific home-fire motif ID', houseFire[0]?.entry.id, 'house-fire');
 
-  const houseFire = findDreamEntry('梦到家中失火, 楼起火, 很慌。');
-  assertEqual('specific fire should override general fire', houseFire?.category, '凶');
-  assert(houseFire?.keywords.includes('家中失火'), 'specific fire should match longest keyword entry');
+  const unknown = matchDreamEntries('梦到一串没有意义的符号在墙上移动。');
+  assertEqual('unknown dream should return no motifs', unknown.length, 0);
 
-  const unknown = findDreamEntry('梦到一串没有意义的符号在墙上移动。');
-  assertEqual('unknown dream should return null', unknown, null);
+  const ctx = toContext('梦见自己被蛇咬，但后来从洪水里游出来。', '这个梦和最近的事业选择有什么可核对的线索？');
+  const simplifiedPrompt = buildInterpretPrompt(ctx, 'zh');
+  const traditionalPrompt = buildInterpretPrompt(ctx, 'zh-TW');
+  const englishPrompt = buildInterpretPrompt(ctx, 'en');
+  assert(simplifiedPrompt.user.includes('被蛇咬'), 'prompt should include the submitted dream');
+  assert(simplifiedPrompt.user.includes('编辑性文化注释'), 'prompt should disclose editorial motif provenance');
+  assert(simplifiedPrompt.system.includes('不是古籍原文、心理学诊断或未来事实'), 'system should define evidence limits');
+  assert(simplifiedPrompt.system.includes('把梦境解释成疾病、灾祸、生死'), 'system should reject high-risk prophecy');
+  assert(!simplifiedPrompt.system.includes('基于传统周公解梦'), 'system should not claim Zhou Gong provenance');
+  assert(traditionalPrompt.user.includes('【夢境事實】'), 'traditional prompt should require traditional section headings');
+  assert(englishPrompt.user.includes('【Dream Details】'), 'English prompt should require English section headings');
+  assert(!simplifiedPrompt.user.includes('[object Object]'), 'prompt must not serialize objects incorrectly');
+  assert(!simplifiedPrompt.user.includes('undefined'), 'prompt must not leak undefined');
 
-  const prompt = buildInterpretPrompt({
-    mode: 'dream',
-    dreamText: '梦见自己被蛇咬, 但后来从水里游出来。',
-    question: '这个梦跟最近的事业选择有关吗?',
-    matchedEntry: snakeBite
-      ? {
-          keywords: snakeBite.keywords,
-          category: snakeBite.category,
-          meaning: snakeBite.meaning,
-          modern: snakeBite.modern,
-        }
-      : null,
-  });
-  assert(prompt.user.includes('被蛇咬'), 'dream prompt should include current dream text');
-  assert(prompt.user.includes('这个梦跟最近的事业选择有关吗?'), 'dream prompt should include user question');
-  assert(prompt.user.includes(snakeBite?.meaning || ''), 'dream prompt should include matched traditional meaning');
-  assert(prompt.system.includes('不要把梦境写成确定预言'), 'dream system should avoid deterministic prophecy');
-  assert(prompt.system.includes('不作健康预言') || prompt.system.includes('疾病'), 'dream system should guard health/disaster claims');
-  assert(!prompt.user.includes('[object Object]'), 'dream prompt must not serialize objects');
-  assert(!prompt.user.includes('undefined'), 'dream prompt must not leak undefined');
+  const restored = restoreDreamReadingSnapshot(JSON.stringify({
+    libraryVersion: DREAM_LIBRARY_VERSION,
+    dreamText: '服务端保存的梦：被蛇咬后遇到洪水。',
+    motifIds: ['tampered-id'],
+  }), '服务端保存的问题');
+  assertEqual('stored dream text should restore', restored.dreamText, '服务端保存的梦：被蛇咬后遇到洪水。');
+  assert(restored.matches.some((match) => match.entry.id === 'snake-bite'), 'stored snapshot should rebuild motifs from server library');
+  assert(!restored.matches.some((match) => match.entry.id === 'tampered-id'), 'stored motif IDs should not override canonical matching');
 
-  const mockText = await collect(mockDreamStream({
-    mode: 'dream',
-    dreamText: '梦见自己被蛇咬, 但后来从水里游出来。',
-    question: '这个梦跟最近的事业选择有关吗?',
-    matchedEntry: snakeBite
-      ? {
-          keywords: snakeBite.keywords,
-          category: snakeBite.category,
-          meaning: snakeBite.meaning,
-          modern: snakeBite.modern,
-        }
-      : null,
-  }));
-  assert(mockText.includes('它不是预言'), 'dream mock should explicitly avoid prophecy');
-  assert(!mockText.includes('大概率'), 'dream mock should avoid overconfident probability wording');
-  assert(!mockText.includes('马上有好事'), 'dream mock should avoid deterministic lucky claims');
-  const parsed = parseInterpretSections(mockText, 'dream');
-  assert(parsed.sections.overview.length > 0, 'mock should parse overview section');
-  assert(parsed.sections.master.length > 0, 'mock should parse master section');
-  assert(parsed.sections.targeted.length > 0, 'mock should parse targeted section');
-  assert(parsed.sections.action.length > 0, 'mock should parse action section');
+  const outputs = {
+    'zh-CN': await collect(mockDreamStream(ctx, 'zh-CN')),
+    'zh-TW': await collect(mockDreamStream(ctx, 'zh-TW')),
+    en: await collect(mockDreamStream(ctx, 'en')),
+  };
+  for (const [language, output] of Object.entries(outputs)) {
+    const parsed = parseInterpretSections(output, 'dream', language);
+    assert(parsed.sections.overview.length > 0, `${language} mock should parse overview`);
+    assert(parsed.sections.master.length > 0, `${language} mock should parse motif section`);
+    assert(parsed.sections.targeted.length > 0, `${language} mock should parse question section`);
+    assert(parsed.sections.action.length > 0, `${language} mock should parse action section`);
+    for (const section of getDreamSections(language)) {
+      assert(output.includes(section.title), `${language} mock should include ${section.title}`);
+    }
+  }
+  assert(!/[\u3400-\u9fff]/u.test(outputs.en), 'English mock should not contain Chinese characters');
+  assert(!/[这实据为后发从请梦]/u.test(outputs['zh-TW']), 'traditional mock should avoid common simplified characters');
+  for (const output of Object.values(outputs)) {
+    assert(!output.includes('周公解梦'), 'mock should not claim Zhou Gong provenance');
+    assert(!output.includes('现代心理学'), 'mock should not claim modern psychology provenance');
+    assert(!/进财|贵人相助|马上有好事|主有喜事|飞黄腾达/u.test(output), 'mock should avoid deterministic fortune claims');
+  }
 
   console.log(JSON.stringify({
     ok: true,
     checks: {
       libraryCount: DREAM_LIST.length,
-      longestKeywordPriority: {
-        snake: snake?.category,
-        snakeBite: snakeBite?.category,
-        houseFire: houseFire?.category,
-      },
-      unknownReturnsNull: unknown === null,
-      promptReadable: true,
-      mockSectionsParse: true,
+      stableUniqueIds: true,
+      uniqueKeywords: true,
+      specificMatchSuppression: true,
+      multipleDistinctMotifs: true,
+      canonicalStoredRestore: true,
+      honestProvenance: true,
+      languageSections: Object.keys(outputs),
+      languagePurity: true,
       antiDeterministicClaims: true,
     },
   }, null, 2));

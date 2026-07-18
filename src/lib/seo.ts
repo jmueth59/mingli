@@ -69,9 +69,9 @@ const PAGES: Record<string, PageSEO> = {
     path: "/my",
   },
   dream: {
-    title: "周公解梦 · AI 梦境解读",
-    description: "传统周公解梦 + 现代心理学 AI 解读。输入你做的梦,获取 800-1200 字深度解读:梦境直读 / 传统解梦 / 针对你的疑问 / 行动建议。",
-    keywords: ["解梦", "周公解梦", "梦境解读", "AI 解梦", "梦的解析", "dream interpretation", "dream analysis", "梦境"],
+    title: "梦境梳理 · 文化意象与自我反思",
+    description: "输入你记得的梦境，从场景、文化意象、现实问题和可核对行动四个部分进行梳理。不作预言、心理诊断或确定性吉凶判断。",
+    keywords: ["解梦", "梦境梳理", "梦境解读", "梦境反思", "文化意象", "dream reflection", "dream interpretation", "梦境"],
     path: "/dream",
   },
   huangli: {
