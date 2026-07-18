@@ -233,7 +233,23 @@ function normalizeBodyLine(line: string) {
     .trimEnd();
 }
 
-export async function downloadCombinedReportPdf(input: CombinedReportPdfInput) {
+function triggerBlobDownload(blob: Blob, filename: string) {
+  if (!blob.size) throw new Error('Generated PDF is empty');
+
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.rel = 'noopener';
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}
+
+export async function createCombinedReportPdfBlob(input: CombinedReportPdfInput) {
   const { jsPDF } = await import('jspdf');
   await document.fonts?.ready;
 
@@ -242,7 +258,10 @@ export async function downloadCombinedReportPdf(input: CombinedReportPdfInput) {
   let writtenPages = 0;
   const writePage = (canvas: HTMLCanvasElement) => {
     if (writtenPages > 0) pdf.addPage();
-    pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+    const imageData = canvas.toDataURL('image/jpeg', 0.9);
+    pdf.addImage(imageData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+    canvas.width = 1;
+    canvas.height = 1;
     writtenPages += 1;
   };
 
@@ -332,5 +351,12 @@ export async function downloadCombinedReportPdf(input: CombinedReportPdfInput) {
   });
 
   writePage(page.canvas);
-  pdf.save(input.filename);
+  const blob = pdf.output('blob');
+  if (!(blob instanceof Blob)) throw new Error('PDF Blob output is unavailable');
+  return blob;
+}
+
+export async function downloadCombinedReportPdf(input: CombinedReportPdfInput) {
+  const blob = await createCombinedReportPdfBlob(input);
+  triggerBlobDownload(blob, input.filename);
 }
