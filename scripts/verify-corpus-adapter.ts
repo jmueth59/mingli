@@ -103,6 +103,19 @@ async function main() {
   await verifyDisabledAndStaticPaths();
 
   const corpusRoot = process.env.MINGLI_CORPUS_ROOT || DEFAULT_CORPUS_ROOT;
+  const registryPath = path.join(corpusRoot, 'corpus-registry.json');
+  if (!fs.existsSync(registryPath)) {
+    assert(
+      !process.env.MINGLI_CORPUS_ROOT,
+      `configured corpus registry does not exist: ${registryPath}`
+    );
+    console.log(JSON.stringify({
+      ok: true,
+      mode: 'static-only',
+      reason: 'external corpus registry is not installed in this environment',
+    }, null, 2));
+    return;
+  }
   withCorpusEnv(corpusRoot, resetCorpusRegistryCacheForTests);
 
   const registry = loadCorpusRegistry();

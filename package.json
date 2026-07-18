@@ -7,6 +7,7 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "verify:ziwei": "tsx scripts/verify-ziwei-baseline.ts",
     "verify:ziwei-engines": "tsx scripts/verify-ziwei-engine-parity.ts",
     "verify:ziwei-ai": "tsx scripts/verify-ziwei-ai-facts.ts",
@@ -22,9 +23,11 @@
     "verify:daily": "tsx scripts/verify-daily-huangli-baseline.ts",
     "verify:corpus": "tsx scripts/verify-corpus-adapter.ts",
     "verify:corpus-governance": "tsx scripts/verify-corpus-governance.ts",
+    "verify:golden": "tsx scripts/verify-golden-promotion-gate.ts",
     "verify:rules": "tsx scripts/verify-verified-rules.ts",
     "generate:corpus-static": "tsx scripts/generate-corpus-static-index.ts",
-    "verify:all": "npm run verify:bazi && npm run verify:rules && npm run verify:ziwei && npm run verify:ziwei-engines && npm run verify:ziwei-ai && npm run verify:credits && npm run verify:naming && npm run verify:account && npm run verify:hexagram && npm run verify:qian && npm run verify:yinyuan && npm run verify:fengshui && npm run verify:dream && npm run verify:daily"
+    "verify:all": "npm run verify:bazi && npm run verify:rules && npm run verify:ziwei && npm run verify:ziwei-engines && npm run verify:ziwei-ai && npm run verify:credits && npm run verify:naming && npm run verify:account && npm run verify:hexagram && npm run verify:qian && npm run verify:yinyuan && npm run verify:fengshui && npm run verify:dream && npm run verify:daily",
+    "verify:release": "npm run typecheck && npm run lint && npm run verify:golden && npm run verify:corpus && npm run verify:all && npm run build"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
