@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLang, t } from "@/lib/i18n";
 import { HexagramSVG, HexagramShareButton } from "@/components/hexagram-svg";
+import { getHexagramSections, parseInterpretSections } from "@/lib/interpret/format";
 
 interface HexagramResult {
   id: number;
@@ -27,6 +28,7 @@ interface HexagramResult {
     lowerName: string;
     guaci?: string | null;
   } | null;
+  question: string;
   readingId?: string;  // Day 9d: cast API 返回, 用于触发支付
 }
 
@@ -42,13 +44,7 @@ interface AIState {
 
 const TRIGRAM_NAMES = ["坤", "震", "坎", "艮", "巽", "离", "兑", "乾"];
 const TRIGRAM_NAMES_EN = ["Earth", "Thunder", "Water", "Mountain", "Wind", "Fire", "Lake", "Heaven"];
-
-const SECTION_LABELS: { key: string; title: string }[] = [
-  { key: 'overview', title: '卦象直读' },
-  { key: 'master', title: '倪师注解' },
-  { key: 'targeted', title: '针对你的问题' },
-  { key: 'action', title: '行动建议' },
-];
+const AI_TIMEOUT_MS = 120_000;
 
 export default function HexagramClient() {
   const lang = useLang();
@@ -64,10 +60,11 @@ export default function HexagramClient() {
     mode: null,
     unlocked: false,
   });
+  const aiBusy = ai.status === 'loading' || ai.status === 'streaming';
 
   async function cast() {
     if (!question.trim()) {
-      setError(lang === "en" ? "Please write the question first" : "请先写下一个要问的问题");
+      setError(lang === "en" ? "Please write the question first" : lang === 'zh-TW' ? '請先寫下一個要問的問題' : "请先写下一个要问的问题");
       return;
     }
     setError(null);
@@ -84,29 +81,33 @@ export default function HexagramClient() {
       if (!r.ok) throw new Error(data.error || (lang === "en" ? "Failed to cast" : "起卦失败"));
       setResult(data);
       // 自动开始 AI 解读
-      startAI(data);
+      void startAI(data);
     } catch (e) {
-      setError(String(e));
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
     }
   }
 
   async function startAI(hex: HexagramResult) {
+    if (!hex.readingId) {
+      setAI((s) => ({
+        ...s,
+        status: 'error',
+        error: lang === 'en' ? 'The saved reading ID is missing. Please cast again.' : lang === 'zh-TW' ? '缺少起卦記錄，請重新起卦。' : '缺少起卦记录，请重新起卦。',
+      }));
+      return;
+    }
     setAI((s) => ({ ...s, status: 'loading' }));
+    const abortController = new AbortController();
+    const timeout = window.setTimeout(() => abortController.abort(), AI_TIMEOUT_MS);
     try {
       const r = await fetch("/api/interpret", {
         method: "POST",
         headers: { "content-type": "application/json" },
+        signal: abortController.signal,
         body: JSON.stringify({
           language: lang,
-          question,
-          hexagramName: hex.name,
-          guaci: hex.guaci,
-          xiang: hex.xiang,
-          yaoci: hex.yaoci,
-          movingLines: hex.movingLines,
-          changedHexagramName: hex.changedHexagram?.name || null,
           readingId: hex.readingId,
         }),
       });
@@ -114,13 +115,17 @@ export default function HexagramClient() {
         window.location.href = "/pricing";
         return;
       }
-      if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+      if (!r.ok || !r.body) {
+        const payload = await r.json().catch(() => null) as { error?: string } | null;
+        throw new Error(payload?.error || `HTTP ${r.status}`);
+      }
       setAI((s) => ({ ...s, status: 'streaming' }));
 
       const reader = r.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
       let acc = '';
+      let terminalEventReceived = false;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -142,6 +147,7 @@ export default function HexagramClient() {
             acc += data.chunk;
             setAI((s) => ({ ...s, text: acc }));
           } else if (eventType === 'done') {
+            terminalEventReceived = true;
             setAI((s) => ({
               ...s,
               status: 'done',
@@ -150,12 +156,21 @@ export default function HexagramClient() {
               preview: data.preview,
             }));
           } else if (eventType === 'error') {
+            terminalEventReceived = true;
             setAI((s) => ({ ...s, status: 'error', error: data.message }));
           }
         }
       }
+      if (!terminalEventReceived) {
+        throw new Error(lang === 'en' ? 'The reading stream ended early. Please try again.' : lang === 'zh-TW' ? '解讀連線提前中斷，請重試。' : '解读连接提前中断，请重试。');
+      }
     } catch (e) {
-      setAI((s) => ({ ...s, status: 'error', error: String(e) }));
+      const message = e instanceof Error && e.name === 'AbortError'
+        ? (lang === 'en' ? 'The reading timed out. Please try again.' : lang === 'zh-TW' ? '解讀超時，請重試。' : '解读超时，请重试。')
+        : e instanceof Error ? e.message : String(e);
+      setAI((s) => ({ ...s, status: 'error', error: message }));
+    } finally {
+      window.clearTimeout(timeout);
     }
   }
 
@@ -170,31 +185,37 @@ export default function HexagramClient() {
       </div>
 
       <Card className="mingli-aurora-panel p-6 md:p-8 mb-6">
-        <label className="block text-sm font-medium mb-2">{t(lang, "form.question")}</label>
+        <label className="block text-sm font-medium mb-2">{t(lang, "page.hexagram.questionLabel")}</label>
         <textarea
           className="flex min-h-[92px] w-full rounded-md border border-brand/25 bg-background/70 px-3 py-2 text-sm placeholder:text-muted-foreground shadow-[inset_0_0_24px_rgba(0,0,0,0.22)] focus-visible:border-jade/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-jade/25 disabled:cursor-not-allowed disabled:opacity-50"
           placeholder={t(lang, "page.hexagram.qPlaceholder")}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           maxLength={500}
+          disabled={loading || aiBusy}
         />
         <div className="text-xs text-muted-foreground mt-1 text-right">{question.length}/500</div>
         <Button
           onClick={cast}
-          disabled={loading}
+          disabled={loading || aiBusy}
           className="w-full mt-4 font-heading text-base"
           size="lg"
         >
-          {loading ? (lang === "en" ? "Casting coins..." : "投掷铜钱...") : t(lang, "page.hexagram.castBtn")}
+          {loading
+            ? (lang === "en" ? "Casting coins..." : lang === 'zh-TW' ? '投擲銅錢...' : "投掷铜钱...")
+            : aiBusy
+              ? (lang === 'en' ? 'Reading in progress...' : lang === 'zh-TW' ? '解讀進行中...' : '解读进行中...')
+              : t(lang, "page.hexagram.castBtn")}
         </Button>
         {error && <div className="mt-3 text-sm text-destructive">{error}</div>}
       </Card>
 
       {result && (
         <div className="space-y-6">
-          <HexagramDisplay hex={result} question={question} lang={lang} />
+          <HexagramDisplay hex={result} lang={lang} />
           <AIInterpretationDisplay
             ai={ai}
+            lang={lang}
           />
         </div>
       )}
@@ -202,7 +223,7 @@ export default function HexagramClient() {
   );
 }
 
-function HexagramDisplay({ hex, question, lang }: { hex: HexagramResult; question: string; lang: ReturnType<typeof useLang> }) {
+function HexagramDisplay({ hex, lang }: { hex: HexagramResult; lang: ReturnType<typeof useLang> }) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   return (
     <Card className="p-6 md:p-8">
@@ -229,7 +250,7 @@ function HexagramDisplay({ hex, question, lang }: { hex: HexagramResult; questio
 
       <div className="mt-6 pt-6 border-t border-border/40">
         <div className="text-xs text-muted-foreground mb-1">{lang === "en" ? "Question" : "所问"}</div>
-        <div className="text-sm italic">「{question}」</div>
+        <div className="text-sm italic">「{hex.question}」</div>
       </div>
 
       {hex.guaci && (
@@ -246,7 +267,7 @@ function HexagramDisplay({ hex, question, lang }: { hex: HexagramResult; questio
             {hex.movingLines.map((line) => (
               <div key={line.position}>
                 <span className="text-brand">
-                  {line.position === 0 ? "初爻" : line.position === 5 ? "上爻" : `${["二", "三", "四", "五"][line.position - 1]}爻`}
+                  {lineLabel(line.position, lang)}
                 </span>
                 <span className="text-muted-foreground"> · {line.value}</span>
               </div>
@@ -263,13 +284,13 @@ function HexagramDisplay({ hex, question, lang }: { hex: HexagramResult; questio
       {hex.yaoci && hex.yaoci.length > 0 && (
         <details className="mt-4">
           <summary className="text-xs text-muted-foreground cursor-pointer hover:text-foreground">
-            展开六爻爻辞 ({hex.yaoci.length})
+            {lang === 'en' ? `Show all line texts (${hex.yaoci.length})` : lang === 'zh-TW' ? `展開六爻爻辭 (${hex.yaoci.length})` : `展开六爻爻辞 (${hex.yaoci.length})`}
           </summary>
           <div className="mt-3 space-y-2">
             {hex.yaoci.map((y) => (
               <div key={y.position} className="flex gap-3 text-xs leading-relaxed">
                 <span className="text-brand font-mono shrink-0 w-10">
-                  {y.position === 0 ? "初爻" : y.position === 5 ? "上爻" : `${["二", "三", "四", "五"][y.position - 1]}爻`}
+                  {lineLabel(y.position, lang)}
                 </span>
                 <span>{y.text.split('\n')[0]}</span>
               </div>
@@ -281,14 +302,14 @@ function HexagramDisplay({ hex, question, lang }: { hex: HexagramResult; questio
   );
 }
 
-function AIInterpretationDisplay({ ai }: { ai: AIState }) {
+function AIInterpretationDisplay({ ai, lang }: { ai: AIState; lang: ReturnType<typeof useLang> }) {
   if (ai.status === 'idle') return null;
 
   return (
     <Card className="p-6 md:p-8 relative overflow-hidden">
       <div className="flex items-center justify-between mb-4">
         <h3 className="font-heading text-lg font-semibold flex items-center gap-2">
-          <span className="text-brand">✦</span> AI 解读
+          <span className="text-brand">✦</span> {lang === 'en' ? 'AI Reading' : lang === 'zh-TW' ? 'AI 解讀' : 'AI 解读'}
         </h3>
         {ai.mode && (
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-border/60 text-muted-foreground">
@@ -298,71 +319,86 @@ function AIInterpretationDisplay({ ai }: { ai: AIState }) {
       </div>
 
       {ai.status === 'loading' && (
-        <div className="text-sm text-muted-foreground animate-pulse">正在排盘起卦…</div>
+        <div className="text-sm text-muted-foreground animate-pulse">
+          {lang === 'en' ? 'Preparing the reading…' : lang === 'zh-TW' ? '正在準備解讀…' : '正在准备解读…'}
+        </div>
       )}
 
       {ai.status === 'streaming' && ai.text && (
-        <StreamingText text={ai.text} />
+        <StreamingText text={ai.text} lang={lang} />
       )}
 
       {ai.status === 'done' && (
-        <DoneView ai={ai} />
+        <DoneView ai={ai} lang={lang} />
       )}
 
       {ai.status === 'error' && (
         <div className="text-sm text-destructive">
-          解读失败:{ai.error || '未知错误'}
+          {lang === 'en' ? 'Reading failed: ' : lang === 'zh-TW' ? '解讀失敗：' : '解读失败：'}{ai.error || (lang === 'en' ? 'Unknown error' : lang === 'zh-TW' ? '未知錯誤' : '未知错误')}
         </div>
       )}
     </Card>
   );
 }
 
-function StreamingText({ text }: { text: string }) {
+function StreamingText({ text, lang }: { text: string; lang: ReturnType<typeof useLang> }) {
   // 新模式: AI 生成前已扣除额度,流式阶段直接展示完整内容
-  const previewEnd = SECTION_LABELS.findIndex((s) => text.indexOf(`【${s.title}】`) < 0);
-  const cutAt = previewEnd === -1 ? SECTION_LABELS.length : previewEnd;
+  const sections = getHexagramSections(lang);
+  const parsed = parseInterpretSections(text, 'hexagram', lang);
 
   return (
     <div className="space-y-4 text-sm leading-loose">
-      {SECTION_LABELS.slice(0, cutAt).map((s) => {
-        const title = `【${s.title}】`;
-        const idx = text.indexOf(title);
-        if (idx < 0) return null;
-        const nextIdx = SECTION_LABELS.slice(0, cutAt).find((s2) => text.indexOf(`【${s2.title}】`) > idx);
-        const endIdx = nextIdx ? text.indexOf(`【${nextIdx.title}】`) : text.length;
-        const content = text.slice(idx + title.length, endIdx).trim();
+      {sections.map((section) => {
+        const content = parsed.sections[section.key];
+        if (!content) return null;
         return (
-          <div key={s.key}>
-            <div className="font-semibold text-brand mb-1">{title}</div>
+          <div key={section.key}>
+            <div className="font-semibold text-brand mb-1">{section.title}</div>
             <div className="whitespace-pre-wrap">{content}</div>
           </div>
         );
       })}
-      <div className="text-muted-foreground/60 animate-pulse text-xs">▍ 正在生成</div>
+      <div className="text-muted-foreground/60 animate-pulse text-xs">
+        ▍ {lang === 'en' ? 'Generating' : lang === 'zh-TW' ? '正在生成' : '正在生成'}
+      </div>
     </div>
   );
 }
 
-function DoneView({ ai }: { ai: AIState }) {
+function DoneView({ ai, lang }: { ai: AIState; lang: ReturnType<typeof useLang> }) {
   const sections = ai.sections;
+  const sectionLabels = getHexagramSections(lang);
 
   return (
     <div className="space-y-4 text-sm leading-loose">
-      {SECTION_LABELS.map((s) => {
-        const fullText = sections[s.key];
+      {sectionLabels.map((section) => {
+        const fullText = sections[section.key];
         if (!fullText) return null;
         return (
-          <div key={s.key} className="relative">
-            <div className="font-semibold text-brand mb-1">【{s.title}】</div>
+          <div key={section.key} className="relative">
+            <div className="font-semibold text-brand mb-1">{section.title}</div>
             <div className="whitespace-pre-wrap">{fullText}</div>
           </div>
         );
       })}
 
       <div className="text-xs text-muted-foreground/60 text-center pt-4 border-t border-border/40">
-        解读由 MiniMax M3 生成 · 基于倪海厦《天纪》体系
+        {lang === 'en'
+          ? 'Generated by MiniMax M3 · For cultural reference only'
+          : lang === 'zh-TW'
+            ? '由 MiniMax M3 生成 · 僅供傳統文化參考'
+            : '由 MiniMax M3 生成 · 仅供传统文化参考'}
       </div>
     </div>
   );
+}
+
+function lineLabel(position: number, lang: ReturnType<typeof useLang>) {
+  if (lang === 'en') {
+    return ['First line', 'Second line', 'Third line', 'Fourth line', 'Fifth line', 'Top line'][position] || `Line ${position + 1}`;
+  }
+  const labels = lang === 'zh-TW'
+    ? ['初爻', '二爻', '三爻', '四爻', '五爻', '上爻']
+    : ['初爻', '二爻', '三爻', '四爻', '五爻', '上爻'];
+  return labels[position] || `${position + 1}爻`;
 }

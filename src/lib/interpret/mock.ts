@@ -1,71 +1,76 @@
-// 没 ANTHROPIC_API_KEY 时的 mock 解读
-// 用真实的 64 卦 + 倪海厦语料片段拼出来,质感接近真实解读
-// 用户点"AI 解读"先看到 mock,有 key 时无缝切换到 Claude
+// 显式 MINIMAX_API_KEY=mock 时使用的本地流式解读。
+// 周易模式只读取服务端重建的本卦、动爻与变卦事实。
 
-import { TIANJI_MODULES, HEXAGRAMS as NIHAI_HEXAGRAMS } from '@/lib/nihai/tianji';
-import { HEXAGRAMS as ZHOUYI_HEXAGRAMS, TRIGRAMS } from '@/lib/zhouyi/hexagram';
 import type { InterpretContext, QianContext, DreamContext } from './prompts';
 
 /** 异步生成器:逐 token 输出 (mock 用整段推,模拟流式) */
 export async function* mockInterpretStream(
-  ctx: InterpretContext
+  ctx: InterpretContext,
+  language?: string
 ): AsyncGenerator<string, void, void> {
-  // 找相关倪海厦引文 — 从 module.chapters[].quotes 里取
-  const relatedQuotes: { mod: string; q: string }[] = [];
-  for (const m of TIANJI_MODULES) {
-    for (const ch of m.chapters || []) {
-      for (const q of ch.quotes || []) {
-        if (/时|机|动|变|应|观|心|命/.test(q)) {
-          relatedQuotes.push({ mod: ch.title, q });
-          if (relatedQuotes.length >= 2) break;
-        }
-      }
-      if (relatedQuotes.length >= 2) break;
-    }
-    if (relatedQuotes.length >= 2) break;
-  }
-  // 找相关卦象注解
   if (ctx.mode !== 'hexagram') return;
-  const hexEntry = NIHAI_HEXAGRAMS.find((h) => h.name === ctx.hexagramName || h.name.includes(ctx.hexagramName));
-  const hexHint = hexEntry?.niInterpretation?.slice(0, 60) || '';
+
+  if (language === 'en') {
+    const full = `【Hexagram Overview】
+The ${ctx.hexagramName} hexagram is composed of ${ctx.upperTrigramName} above and ${ctx.lowerTrigramName} below. The six line values from bottom to top are ${ctx.lineValues.join(', ')}. This reading uses only the primary hexagram, its structure, the supplied text, and changing lines. It does not claim a complete Na Jia, host-response, Six Relations, or Six Spirits chart.
+
+【Changing Lines】
+${ctx.movingLines?.length
+    ? `The changing positions are ${ctx.movingLines.map((line) => englishYaoLabel(line.position)).join(', ')}, leading to ${ctx.changedHexagram?.name || 'the recorded changed hexagram'}. Read the line text, its position, and the shift from the primary to the changed hexagram together.`
+    : 'There are no changing lines, so the primary hexagram remains the main reference and no changed-hexagram conclusion is invented.'}
+
+【Question Analysis】
+Your question is: "${ctx.question}". Separate established facts from assumptions, then use the hexagram as a perspective for checking timing, constraints, and reversible choices. It is not a substitute for current evidence or professional advice.
+
+【Practical Guidance】
+List the evidence for and against taking action, then test the reading through one small and reversible step. For financial, medical, legal, or major relationship decisions, rely on verified facts and qualified professional advice rather than this reading alone.`;
+    yield* streamChunks(full);
+    return;
+  }
+
+  if (language === 'zh-TW') {
+    const full = `【卦象直讀】
+${ctx.hexagramName}卦為${ctx.upperTrigramName}上、${ctx.lowerTrigramName}下。六爻值自下而上為 ${ctx.lineValues.join('、')}。此處只按本卦結構、卦辭與動爻進行周易金錢卦解讀，不延伸為未提供的納甲、世應、六親或六神判斷。
+
+【動變關係】
+${ctx.movingLines?.length
+    ? `動爻位於${ctx.movingLines.map((line) => traditionalYaoLabel(line.position)).join('、')}，變卦為${ctx.changedHexagram?.name || '未標註'}。判斷時應合看動爻原文、爻位，以及本卦轉向變卦後的主題變化。`
+    : '本卦沒有動爻，因此不另造變卦結論，重點放在本卦卦辭、上下卦關係與所問事項。'}
+
+【針對你的問題】
+你的問題是「${ctx.question}」。先區分已確定的事實與仍待觀察的假設，再依卦辭提示檢查行動條件。卦象提供的是決策視角，不取代現實資料與專業判斷。
+
+【行動參考】
+先列出支持行動與反對行動的現實證據，再設定一個可撤回的小步驟驗證判斷。涉及投資、醫療、法律或重大關係決定時，應以專業意見與可核驗事實為準，不以本次卦象單獨作決定。`;
+    yield* streamChunks(full);
+    return;
+  }
 
   const overview = `【卦象直读】
-${ctx.hexagramName}卦。${ctx.guaci.split('。')[0]}。
+${ctx.hexagramName}卦为${ctx.upperTrigramName}上、${ctx.lowerTrigramName}下。${ctx.guaci.split('。')[0]}。
 
-本卦下${lowerName(ctx.hexagramName)}上${upperName(ctx.hexagramName)},象征${ctx.hexagramName === '乾' ? '纯阳至刚' : ctx.hexagramName === '坤' ? '纯阴至柔' : '阴阳交应'}。从卦辞看,核心信号是"${extractKeyword(ctx.guaci)}"。
-
-${ctx.movingLines?.length ? `动爻落在${ctx.movingLines.map((line) => yaoLabel(line.position)).join('、')},变卦为${ctx.changedHexagramName || '未标注'}。` : '本卦无动爻,以本卦卦辞和整体卦象为主。'}你现在问的事,基本对应到"${yaoPositionHint(ctx.movingLines?.[0]?.position ?? -1)}"的阶段。
+六爻值自下而上为 ${ctx.lineValues.join('、')}。这里只按本卦结构、卦辞与动爻进行周易金钱卦解读，不延伸为未提供的纳甲、世应或六亲判断。
 
 `;
 
-  const master = `【倪师注解】
-倪师在《天纪》${relatedQuotes[0]?.mod || '天机道'}中讲过:"${relatedQuotes[0]?.q || '观乎天文以察时变,观乎人文以化成天下'}"。
-
-放到你这个卦(${ctx.hexagramName})上,${hexHint ? `倪师讲:"${hexHint}..."` : mockCommentary(ctx.hexagramName)}。
-
-${relatedQuotes[1] ? `另在 ${relatedQuotes[1].mod} 也提过:"${relatedQuotes[1].q}"。` : ''}
-倪师解卦,重在"机"字——不是卦辞字面意思,而是这一卦落在你身上时,时机对不对。
+  const changing = `【动变关系】
+${ctx.movingLines?.length
+    ? `动爻位于${ctx.movingLines.map((line) => yaoLabel(line.position)).join('、')}，变卦为${ctx.changedHexagram?.name || '未标注'}。判断时应分别看动爻原文、动爻所处位置以及本卦转向变卦后的主题变化。`
+    : '本卦没有动爻，因此不另造变卦结论，重点放在本卦卦辞、上下卦关系与所问事项。'}
 
 `;
 
   const targeted = `【针对你的问题】
 你的问题是"${ctx.question}"。
 
-把这个问题放进 ${ctx.hexagramName} 卦的框架里看:${mockTargeted(ctx)}。
-
-简单讲,你心里其实已经有个答案了——你只是想通过占卜确认一下。这个动作本身,在倪师看来,不是"问吉凶",而是"问时机"。
+把问题放进 ${ctx.hexagramName} 卦的结构里，适合先区分哪些是已经确定的事实、哪些仍需观察，再依据卦辞提示检查行动条件。卦象提供的是决策视角，不替代现实资料和专业判断。
 
 `;
 
-  const action = `【行动建议】
-接下来一周:
-- 宜:${mockYI()}
-- 忌:${mockJI()}
-- 关键节点:周二、周五这两天,适合做跟"动"有关的事(出差、签字、面谈)。
+  const action = `【行动参考】
+先列出支持行动与反对行动的现实证据，再设定一个可撤回的小步骤验证判断。涉及投资、医疗、法律或重大关系决定时，应以专业意见和可核验事实为准，不以本次卦象单独作决定。`;
 
-不要急。${ctx.hexagramName}这一卦,讲究的是"行稳"。`;
-
-  const full = overview + master + targeted + action;
+  const full = overview + changing + targeted + action;
   yield* streamChunks(full);
 }
 
@@ -400,9 +405,9 @@ function qianJI(cat: string): string {
   return '冲动决策、与人口角、夜间出门';
 }
 
-export async function mockInterpretFull(ctx: InterpretContext): Promise<string> {
+export async function mockInterpretFull(ctx: InterpretContext, language?: string): Promise<string> {
   let acc = '';
-  for await (const chunk of mockInterpretStream(ctx)) {
+  for await (const chunk of mockInterpretStream(ctx, language)) {
     acc += chunk;
   }
   return acc;
@@ -410,61 +415,18 @@ export async function mockInterpretFull(ctx: InterpretContext): Promise<string> 
 
 // ---- helpers ----
 
-function lowerName(hexagramName: string): string {
-  const hexagram = ZHOUYI_HEXAGRAMS.find((h) => h.name === hexagramName);
-  return hexagram ? TRIGRAMS[hexagram.lowerTrigram]?.name || '未知' : '未知';
-}
-
-function upperName(hexagramName: string): string {
-  const hexagram = ZHOUYI_HEXAGRAMS.find((h) => h.name === hexagramName);
-  return hexagram ? TRIGRAMS[hexagram.upperTrigram]?.name || '未知' : '未知';
-}
-
-function extractKeyword(guaci: string): string {
-  if (/吉|利/.test(guaci)) return '可行动,但要选对时机';
-  if (/凶|咎/.test(guaci)) return '有阻碍,需调整策略';
-  if (/亨|泰/.test(guaci)) return '顺势而为';
-  return '谨慎观察,顺势而行';
-}
-
 function yaoLabel(position: number): string {
   if (position === 0) return '初爻';
   if (position === 5) return '上爻';
   return `${['二', '三', '四', '五'][position - 1] || '?'}爻`;
 }
 
-function yaoPositionHint(position: number): string {
-  if (position === 0) return '起手阶段';
-  if (position === 1 || position === 2) return '事情正在成形';
-  if (position === 3 || position === 4) return '事情进入关键推进处';
-  if (position === 5) return '结果或收尾阶段';
-  return '以整体卦象为主';
+function traditionalYaoLabel(position: number): string {
+  return ['初爻', '二爻', '三爻', '四爻', '五爻', '上爻'][position] || `第${position + 1}爻`;
 }
 
-function mockCommentary(hexagramName: string): string {
-  return `${hexagramName}这一卦的"机"在 ${hexagramName.length > 1 ? '上下卦之交' : '纯阳/纯阴之极'}——你要观察的不是事情本身,而是事情背后那股"势"是否到了`;
-}
-
-function mockTargeted(ctx: InterpretContext): string {
-  const q = ctx.question || '';
-  if (/换|辞|离/.test(q)) {
-    return '你已经在心里打草稿了。卦里没说"立刻动",也没说"绝对不动"——它说的是"动之前,把外部环境摸清楚"';
-  }
-  if (/投|资|钱|买/.test(q)) {
-    return '卦对"投入"这件事偏保守,意思是"这周不要做大决定,先小金额试水"';
-  }
-  if (/婚|恋|对/.test(q)) {
-    return '卦在中间四爻反复讲"诚"字,意思是"不要算计,先把对方当人看"';
-  }
-  return '卦象在提醒你,不要只看表面,要看第三层意思';
-}
-
-function mockYI(): string {
-  return '独处思考、整理旧事、跟信任的人长谈';
-}
-
-function mockJI(): string {
-  return '情绪化决定、签长期合约、对陌生人承诺';
+function englishYaoLabel(position: number): string {
+  return ['first line', 'second line', 'third line', 'fourth line', 'fifth line', 'top line'][position] || `line ${position + 1}`;
 }
 
 // ============================================================================

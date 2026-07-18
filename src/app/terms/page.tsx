@@ -25,7 +25,7 @@ export default function TermsPage() {
 
       <h2 className="mt-8 font-heading text-xl">2. 产品与服务内容</h2>
       <p className="text-sm leading-7 text-foreground/85">
-        问卦 mingli 是东方玄学与 AI 解读工具，提供周易六爻、灵签、紫微斗数、八字命理、起名、姻缘、风水、黄历、解梦、每日运势等功能。
+        问卦 mingli 是东方玄学与 AI 解读工具，提供周易金钱卦、灵签、紫微斗数、八字命理、起名、姻缘、风水、黄历、解梦、每日运势等功能。
         本服务以文化研究、娱乐参考和个人记录为目的，部分功能可能需要注册、登录、消耗 AI credit 或订阅 Pro 后使用。
       </p>
 

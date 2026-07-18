@@ -95,11 +95,11 @@ const DICT = {
   },
 
   // ----- 6 工具卡 (在主页) -----
-  "tool.hexagram.title": { zh: "周易六爻", en: "I Ching" },
+  "tool.hexagram.title": { zh: "周易金钱卦", en: "I Ching Coin Reading" },
   "tool.hexagram.subtitle": { zh: "问事起卦", en: "Cast for Answers" },
   "tool.hexagram.desc": {
-    zh: "三枚铜钱问吉凶,六爻排盘定乾坤。结合卦辞爻辞与倪海厦注解,看当下进退取舍。",
-    en: "Three coins, six lines, full judgement. Combines hexagram text with Ni Hai-Xia's commentary.",
+    zh: "三枚铜钱自下而上起六爻,结合本卦、动爻、变卦与卦辞爻辞,辅助梳理当下进退取舍。",
+    en: "Cast six lines from the bottom up with three coins, then review the primary hexagram, moving lines, changed hexagram, and classical texts.",
   },
   "tool.qian.title": { zh: "灵签", en: "Fortune Sticks" },
   "tool.qian.subtitle": { zh: "心诚则灵", en: "Sincere Heart" },
@@ -163,11 +163,12 @@ const DICT = {
   },
 
   // ----- 各工具页头部 -----
-  "page.hexagram.title": { zh: "周易六爻", en: "I Ching — Six Lines" },
+  "page.hexagram.title": { zh: "周易金钱卦", en: "I Ching Coin Reading" },
   "page.hexagram.subtitle": {
-    zh: "三枚铜钱起卦 · AI 智能解读 · 倪海厦注解",
-    en: "Three-coin cast · AI reading · Ni Hai-Xia commentary",
+    zh: "三枚铜钱起卦 · 本卦动爻变卦 · AI 辅助解读",
+    en: "Three-coin casting · Primary and changed hexagrams · AI-assisted reading",
   },
+  "page.hexagram.questionLabel": { zh: "想问的事", en: "Your question" },
   "page.hexagram.qPlaceholder": {
     zh: "例: 下周该跳槽吗? / 这段感情要不要继续?",
     en: "e.g. Should I switch jobs? / Continue this relationship?",

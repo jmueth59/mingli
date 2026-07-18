@@ -1,34 +1,41 @@
 // POST /api/interpret
-// 输入: { question, hexagram, yaoci }
+// 输入: { readingId, language }
 // 输出: Server-Sent Events 流式 4 段式解读
-// 没 ANTHROPIC_API_KEY 时自动 fallback mock
+// 服务端从用户自己的起卦存档重建确定性事实，浏览器不得提交派生卦象。
 
 import { NextRequest } from 'next/server';
 import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
 import { parseInterpretSections, getPreviewProgress } from '@/lib/interpret/format';
-import { HEXAGRAMS } from '@/lib/nihai/tianji';
-import { searchClassics } from '@/lib/classics';
 import type { InterpretContext } from '@/lib/interpret/prompts';
 import { buildHexagramCorpusQueries } from '@/lib/corpus';
 import { findCorpusCitations } from '@/lib/corpus/search';
-import { saveReading, getReading } from '@/lib/readings';
+import { getReading } from '@/lib/readings';
 import { requireApiUser } from '@/lib/server/security';
 import { reserveAiEntitlement } from '@/lib/payment/entitlements';
+import { restoreHexagramReadingSnapshot } from '@/lib/zhouyi/reading';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 interface RequestBody {
-  question: string;
-  hexagramName: string;
-  guaci: string;
-  xiang?: string;
-  yaoci: { position: number; text: string }[];
-  movingLines?: { position: number; value?: number; text: string }[];
-  changedHexagramName?: string | null;
-  readingId?: string;
-  mode?: 'minimax' | 'mock';
-  language?: string;
+  readingId?: unknown;
+  language?: unknown;
+}
+
+function streamErrorMessage(language: string, type: 'empty' | 'aborted' | 'failed') {
+  if (language === 'en') {
+    if (type === 'empty') return 'The AI returned no displayable content. Please try again.';
+    if (type === 'aborted') return 'The AI reading was cancelled. Please try again.';
+    return 'The AI reading failed. Please try again later.';
+  }
+  if (language === 'zh-TW') {
+    if (type === 'empty') return 'AI 未返回可顯示內容，請重試。';
+    if (type === 'aborted') return 'AI 解讀已取消，請重試。';
+    return 'AI 解讀失敗，請稍後重試。';
+  }
+  if (type === 'empty') return 'AI 未返回可显示内容，请重试。';
+  if (type === 'aborted') return 'AI 解读已取消，请重试。';
+  return 'AI 解读失败，请稍后重试。';
 }
 
 export async function POST(req: NextRequest) {
@@ -42,54 +49,49 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  if (
-    !body.question?.trim() ||
-    !body.hexagramName ||
-    typeof body.guaci !== 'string' ||
-    !Array.isArray(body.yaoci)
-  ) {
-    return new Response(JSON.stringify({ error: '缺少问题或卦象' }), {
+  const readingId = typeof body.readingId === 'string' ? body.readingId.trim() : '';
+  if (!readingId) {
+    return new Response(JSON.stringify({ error: '缺少起卦记录' }), {
       status: 400,
       headers: { 'content-type': 'application/json' },
     });
   }
+  const language = body.language === 'en' || body.language === 'zh-TW' ? body.language : 'zh-CN';
 
   const auth = await requireApiUser();
   if (auth.response) return auth.response;
+  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+  const userId = auth.user.id;
 
-  // 拉相关倪海厦引文 — 用卦名搜 HEAGRAMS.niInterpretation
-  const hexEntry = HEXAGRAMS.find((h) => h.name === body.hexagramName);
-  const nihaiQuotes: string[] = [];
-  if (hexEntry?.divination) nihaiQuotes.push(hexEntry.divination);
-  if (hexEntry?.niInterpretation) nihaiQuotes.push(hexEntry.niInterpretation);
+  const row = await getReading(readingId, userId);
+  if (!row || row.kind !== 'hexagram') {
+    return Response.json({ error: '起卦记录不存在或无权访问' }, { status: 404 });
+  }
 
-  // 拉相关古籍 — 搜卦名 / 卦辞关键词
-  const classics = searchClassics(body.hexagramName).slice(0, 2);
-  const classicsQuotes = classics.map((c) => c.text);
+  let reading;
+  try {
+    reading = restoreHexagramReadingSnapshot(row.payload, row.question);
+  } catch (error) {
+    console.error('Invalid stored hexagram reading:', error);
+    return Response.json({ error: '起卦记录校验失败，请重新起卦' }, { status: 422 });
+  }
+
   const sourceCitations = await findCorpusCitations({
     module: 'hexagram',
     queries: buildHexagramCorpusQueries({
-      question: body.question,
-      hexagramName: body.hexagramName,
-      guaci: body.guaci,
-      changedHexagramName: body.changedHexagramName || null,
-      movingLines: Array.isArray(body.movingLines) ? body.movingLines : [],
+      question: reading.question,
+      hexagramName: reading.name,
+      guaci: reading.guaci || '',
+      changedHexagramName: reading.changedHexagram?.name || null,
+      movingLines: reading.movingLines,
     }),
     maxResults: 5,
     maxPerSkill: 2,
     snippetChars: 200,
   });
 
-  // 关联到 reading 记录 (如果传了 readingId) — 用 getReading 验权
-  let readingId = body.readingId;
-  if (readingId) {
-    const row = await getReading(readingId, auth.user?.id || null);
-    if (!row) readingId = undefined; // 不允许看,降级到无 ID 模式
-  }
-
-  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
   const entitlement = await reserveAiEntitlement({
-    userId: auth.user.id,
+    userId,
     feature: 'hexagram',
     readingId,
     charge: isAIEnabled(),
@@ -99,105 +101,98 @@ export async function POST(req: NextRequest) {
 
   const ctx: InterpretContext = {
     mode: 'hexagram',
-    question: body.question.trim().slice(0, 500),
-    hexagramName: body.hexagramName,
-    guaci: body.guaci,
-    xiang: body.xiang,
-    yaociList: body.yaoci || [],
-    movingLines: Array.isArray(body.movingLines) ? body.movingLines : [],
-    changedHexagramName: body.changedHexagramName || null,
-    nihaiQuotes,
-    classicsQuotes,
+    question: reading.question,
+    hexagramName: reading.name,
+    upperTrigramName: reading.upperName,
+    lowerTrigramName: reading.lowerName,
+    guaci: reading.guaci || '',
+    xiang: reading.xiang || undefined,
+    lineValues: reading.lines.map((line) => line.value),
+    yaociList: reading.yaoci,
+    movingLines: reading.movingLines,
+    changedHexagram: reading.changedHexagram
+      ? {
+          name: reading.changedHexagram.name,
+          upperTrigramName: reading.changedHexagram.upperName,
+          lowerTrigramName: reading.changedHexagram.lowerName,
+          guaci: reading.changedHexagram.guaci,
+        }
+      : null,
     sourceCitations,
   };
 
-  // 用 ReadableStream 包 Claude 流
+  // 用 ReadableStream 输出 AI 解读流。
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
+      let closed = false;
+      const send = (event: string, data: Record<string, unknown>) => {
+        if (closed) return false;
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+          return true;
+        } catch {
+          closed = true;
+          return false;
+        }
+      };
+      const close = () => {
+        if (closed) return;
+        closed = true;
+        try {
+          controller.close();
+        } catch {
+          // The browser may already have cancelled the response stream.
+        }
+      };
+
       // 1. 先发一个 meta 事件
-      controller.enqueue(
-        encoder.encode(
-          `event: meta\ndata: ${JSON.stringify({
-            mode: isAIEnabled() ? 'minimax' : 'mock',
-            hexEntry: hexEntry
-              ? { name: hexEntry.name, composition: hexEntry.composition, meaning: hexEntry.meaning }
-              : null,
-            corpusCitationCount: sourceCitations.length,
-          })}\n\n`
-        )
-      );
+      send('meta', {
+        mode: isAIEnabled() ? 'minimax' : 'mock',
+        hexagram: { name: reading.name, sequence: reading.sequence },
+        corpusCitationCount: sourceCitations.length,
+      });
 
       let acc = '';
       await callAIStream(ctx, {
         onChunk: (chunk) => {
           acc += chunk;
           // 每次推一个 chunk + 当前试读进度
-          const progress = getPreviewProgress(acc);
-          controller.enqueue(
-            encoder.encode(
-              `event: chunk\ndata: ${JSON.stringify({ chunk, progress, length: acc.length })}\n\n`
-            )
-          );
+          const progress = getPreviewProgress(acc, 'hexagram', language);
+          send('chunk', { chunk, progress, length: acc.length });
         },
         onDone: async (fullText) => {
-          const parsed = parseInterpretSections(fullText);
-          // 落库:有 readingId 就更新,没有就新建
+          if (!fullText.trim()) {
+            await creditReservation.refund('ai_empty_output');
+            send('error', { message: streamErrorMessage(language, 'empty') });
+            close();
+            return;
+          }
+          const parsed = parseInterpretSections(fullText, 'hexagram', language);
           try {
-            if (readingId) {
-              const { db } = await import('@/db');
-              const { readings: t } = await import('@/db/schema');
-              const { eq } = await import('drizzle-orm');
-              await db.update(t)
-                .set({ interpretation: fullText, interpretationMode: isAIEnabled() ? 'minimax' : 'mock' })
-                .where(eq(t.id, readingId));
-            } else {
-              // 没传 readingId 也要存(匿名+ IP 限流)
-              const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null;
-              const saved = await saveReading({
-                userId: auth.user?.id || null,
-                kind: 'hexagram',
-                question: body.question.trim(),
-                payload: {
-                  hexagramName: body.hexagramName,
-                  guaci: body.guaci,
-                  xiang: body.xiang,
-                  yaoci: body.yaoci,
-                  movingLines: body.movingLines || [],
-                  changedHexagramName: body.changedHexagramName || null,
-                },
-                interpretation: fullText,
-                interpretationMode: isAIEnabled() ? 'minimax' : 'mock',
-                ip,
-                userAgent: req.headers.get('user-agent'),
-              });
-              readingId = saved.id;
-            }
+            const { db } = await import('@/db');
+            const { readings: t } = await import('@/db/schema');
+            const { and, eq } = await import('drizzle-orm');
+            await db.update(t)
+              .set({ interpretation: fullText, interpretationMode: isAIEnabled() ? 'minimax' : 'mock' })
+              .where(and(eq(t.id, readingId), eq(t.userId, userId)));
           } catch (e) {
             console.error('Save interpretation failed:', e);
           }
-          controller.enqueue(
-            encoder.encode(
-              `event: done\ndata: ${JSON.stringify({
-                full: fullText,
-                sections: parsed.sections,
-                preview: parsed.preview,
-                readingId,
-              })}\n\n`
-            )
-          );
-          controller.close();
+          send('done', {
+            full: fullText,
+            sections: parsed.sections,
+            preview: parsed.preview,
+            readingId,
+          });
+          close();
         },
         onError: async (e) => {
           await creditReservation.refund('ai_stream_error', { message: e.message });
-          controller.enqueue(
-            encoder.encode(
-              `event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`
-            )
-          );
-          controller.close();
+          send('error', { message: streamErrorMessage(language, e.name === 'AbortError' ? 'aborted' : 'failed') });
+          close();
         },
-      }, body.language);
+      }, language, req.signal);
     },
   });
 

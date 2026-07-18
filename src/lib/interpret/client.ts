@@ -44,9 +44,17 @@ function isExplicitMockMode(): boolean {
   return process.env.MINIMAX_API_KEY === 'mock';
 }
 
-async function runMockStream(ctx: InterpretContext, cb: StreamCallbacks): Promise<void> {
+function throwIfAborted(signal?: AbortSignal) {
+  if (!signal?.aborted) return;
+  const error = new Error('AI request aborted');
+  error.name = 'AbortError';
+  throw error;
+}
+
+async function runMockStream(ctx: InterpretContext, cb: StreamCallbacks, language?: string, signal?: AbortSignal): Promise<void> {
   let acc = '';
   try {
+    throwIfAborted(signal);
     let stream;
     if (ctx.mode === 'qian') stream = mockQianStream(ctx);
     else if (ctx.mode === 'bazi') stream = mockBaziStream(ctx);
@@ -58,11 +66,13 @@ async function runMockStream(ctx: InterpretContext, cb: StreamCallbacks): Promis
     else if (ctx.mode === 'fengshui-date') stream = mockFengshuiDateStream(ctx);
     else if (ctx.mode === 'fengshui-sha') stream = mockFengshuiShaStream(ctx);
     else if (ctx.mode === 'fengshui-bazi') stream = mockFengshuiBaziStream(ctx);
-    else stream = mockInterpretStream(ctx as any);
+    else stream = mockInterpretStream(ctx as any, language);
     for await (const chunk of stream) {
+      throwIfAborted(signal);
       acc += chunk;
       await cb.onChunk(chunk);
     }
+    throwIfAborted(signal);
     await cb.onDone(acc);
   } catch (e) {
     await cb.onError(e instanceof Error ? e : new Error(String(e)));
@@ -77,12 +87,13 @@ async function runMockStream(ctx: InterpretContext, cb: StreamCallbacks): Promis
 export async function callAIStream(
   ctx: InterpretContext,
   cb: StreamCallbacks,
-  language?: string
+  language?: string,
+  signal?: AbortSignal
 ): Promise<void> {
   const c = getClient();
   if (!c) {
     if (isExplicitMockMode()) {
-      await runMockStream(ctx, cb);
+      await runMockStream(ctx, cb, language, signal);
       return;
     }
     await cb.onError(new Error('AI 解读服务暂不可用，请稍后再试'));
@@ -92,6 +103,7 @@ export async function callAIStream(
   const { system, user } = buildInterpretPrompt(ctx, language);
   const sanitizer = createAiOutputStreamSanitizer();
   try {
+    throwIfAborted(signal);
     const stream = await c.chat.completions.create({
       model: MODEL,
       max_tokens: MAX_TOKENS,
@@ -102,12 +114,13 @@ export async function callAIStream(
         { role: 'system', content: system },
         { role: 'user', content: user },
       ],
-    } as any) as unknown as AsyncIterable<{
+    } as any, signal ? { signal } : undefined) as unknown as AsyncIterable<{
       choices?: Array<{ delta?: { content?: string | null; reasoning?: string | null } }>;
       reasoning?: string | null;
     }>;
 
     for await (const chunk of stream) {
+      throwIfAborted(signal);
       // thinking (M3 + reasoning_split=true) 单独缓冲, 不发给前端
       const reasoningDelta = chunk.choices?.[0]?.delta?.reasoning
         ?? (chunk as any).reasoning
@@ -120,6 +133,7 @@ export async function callAIStream(
         if (cleanDelta) await cb.onChunk(cleanDelta);
       }
     }
+    throwIfAborted(signal);
     const final = sanitizer.finish();
     if (final.delta) await cb.onChunk(final.delta);
     await cb.onDone(final.full);

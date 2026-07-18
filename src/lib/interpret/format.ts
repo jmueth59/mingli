@@ -6,9 +6,23 @@ import { FENGSHUI_BAZHAI_SECTIONS, FENGSHUI_HOUSE_SECTIONS, FENGSHUI_DATE_SECTIO
 
 export const SECTIONS = [
   { key: 'overview', title: '【卦象直读】', label: '卦象直读' },
-  { key: 'master', title: '【倪师注解】', label: '倪师注解' },
+  { key: 'master', title: '【动变关系】', label: '动变关系' },
   { key: 'targeted', title: '【针对你的问题】', label: '针对你的问题' },
-  { key: 'action', title: '【行动建议】', label: '行动建议' },
+  { key: 'action', title: '【行动参考】', label: '行动参考' },
+] as const;
+
+const HEXAGRAM_SECTIONS_TRADITIONAL = [
+  { key: 'overview', title: '【卦象直讀】', label: '卦象直讀' },
+  { key: 'master', title: '【動變關係】', label: '動變關係' },
+  { key: 'targeted', title: '【針對你的問題】', label: '針對你的問題' },
+  { key: 'action', title: '【行動參考】', label: '行動參考' },
+] as const;
+
+const HEXAGRAM_SECTIONS_ENGLISH = [
+  { key: 'overview', title: '【Hexagram Overview】', label: 'Hexagram Overview' },
+  { key: 'master', title: '【Changing Lines】', label: 'Changing Lines' },
+  { key: 'targeted', title: '【Question Analysis】', label: 'Question Analysis' },
+  { key: 'action', title: '【Practical Guidance】', label: 'Practical Guidance' },
 ] as const;
 
 export const QIAN_SECTIONS = [
@@ -56,7 +70,13 @@ export interface SectionDef {
   label: string;
 }
 
-export function getSectionsForMode(mode: Mode): readonly SectionDef[] {
+export function getHexagramSections(language?: string): readonly SectionDef[] {
+  if (language === 'en') return HEXAGRAM_SECTIONS_ENGLISH;
+  if (language === 'zh-TW') return HEXAGRAM_SECTIONS_TRADITIONAL;
+  return SECTIONS;
+}
+
+export function getSectionsForMode(mode: Mode, language?: string): readonly SectionDef[] {
   if (mode === 'qian') return QIAN_SECTIONS;
   if (mode === 'bazi') return BAZI_SECTIONS;
   if (mode === 'naming') return NAMING_SECTIONS;
@@ -67,7 +87,7 @@ export function getSectionsForMode(mode: Mode): readonly SectionDef[] {
   if (mode === 'fengshui-date') return FENGSHUI_DATE_SECTIONS;
   if (mode === 'fengshui-sha') return FENGSHUI_SHA_SECTIONS;
   if (mode === 'fengshui-bazi') return FENGSHUI_BAZI_SECTIONS;
-  return SECTIONS;
+  return getHexagramSections(language);
 }
 
 export interface ParsedInterpretation {
@@ -79,21 +99,38 @@ export interface ParsedInterpretation {
 
 const EMPTY: Record<SectionKey, string> = { overview: '', master: '', targeted: '', action: '' };
 
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function findSectionBoundary(text: string, section: SectionDef) {
+  const exactIndex = text.indexOf(section.title);
+  if (exactIndex >= 0) {
+    return { idx: exactIndex, contentStart: exactIndex + section.title.length };
+  }
+
+  const heading = new RegExp(
+    `(?:^|\\n)\\s*(?:#{1,6}\\s*)?(?:\\*\\*)?${escapeRegExp(section.label)}(?:\\*\\*)?\\s*[:：]?\\s*`,
+    'm'
+  );
+  const match = heading.exec(text);
+  if (!match || match.index === undefined) return null;
+  return { idx: match.index, contentStart: match.index + match[0].length };
+}
+
 /**
  * 把流式累计文本切成 4 段
  * 输入: 完整 AI 文本(含 4 个 【..】 标题)
  * 输出: sections = 完整 4 段, preview = 前 1.5 段
  */
-export function parseInterpretSections(text: string, mode: Mode = 'hexagram'): ParsedInterpretation {
+export function parseInterpretSections(text: string, mode: Mode = 'hexagram', language?: string): ParsedInterpretation {
   const sections = { ...EMPTY };
-  const sectionsDef = getSectionsForMode(mode);
-  const titles = sectionsDef.map((s) => s.title);
-
-  const boundaries: { idx: number; key: SectionKey }[] = [];
-  for (let i = 0; i < titles.length; i++) {
-    const idx = text.indexOf(titles[i]);
-    if (idx >= 0) {
-      boundaries.push({ idx, key: sectionsDef[i].key });
+  const sectionsDef = getSectionsForMode(mode, language);
+  const boundaries: { idx: number; contentStart: number; key: SectionKey }[] = [];
+  for (const section of sectionsDef) {
+    const boundary = findSectionBoundary(text, section);
+    if (boundary) {
+      boundaries.push({ ...boundary, key: section.key });
     }
   }
   boundaries.sort((a, b) => a.idx - b.idx);
@@ -101,11 +138,13 @@ export function parseInterpretSections(text: string, mode: Mode = 'hexagram'): P
   for (let i = 0; i < boundaries.length; i++) {
     const cur = boundaries[i];
     const next = boundaries[i + 1];
-    const titleIdx = sectionsDef.findIndex((s) => s.key === cur.key);
-    const start = cur.idx + titles[titleIdx].length;
     const end = next ? next.idx : text.length;
-    const chunk = text.slice(start, end).trim();
+    const chunk = text.slice(cur.contentStart, end).trim();
     sections[cur.key] = chunk;
+  }
+
+  if (boundaries.length === 0 && text.trim()) {
+    sections.overview = text.trim();
   }
 
   // 试读:第 1 段全 + 第 2 段前 120 字
@@ -129,12 +168,11 @@ export function parseInterpretSections(text: string, mode: Mode = 'hexagram'): P
  * 给定已流式累计的文本,判断当前可"试读"到第几段末尾
  * 返回 0-4,数字越大解锁越多
  */
-export function getPreviewProgress(text: string, mode: Mode = 'hexagram'): number {
-  const sectionsDef = getSectionsForMode(mode);
-  const titles = sectionsDef.map((s) => s.title);
+export function getPreviewProgress(text: string, mode: Mode = 'hexagram', language?: string): number {
+  const sectionsDef = getSectionsForMode(mode, language);
   let count = 0;
-  for (const title of titles) {
-    if (text.includes(title)) count++;
+  for (const section of sectionsDef) {
+    if (findSectionBoundary(text, section)) count++;
   }
   return count;
 }
