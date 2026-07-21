@@ -481,24 +481,19 @@ export function buildInterpretPrompt(ctx: InterpretContext, language?: string): 
     return applyLanguageGuard(buildRedPrompt(ctx, language), language);
   }
   if (ctx.mode === 'fengshui-bazhai') {
-    // 八宅命卦 prompt 在独立文件 (lib/fengshui/prompts.ts)
-    return applyLanguageGuard(buildBazhaiPrompt(ctx), language);
+    return applyLanguageGuard(buildBazhaiPrompt(ctx, language), language);
   }
   if (ctx.mode === 'fengshui-house') {
-    // 阳宅分析 prompt 在独立文件 (lib/fengshui/prompts.ts)
-    return applyLanguageGuard(buildHousePrompt(ctx), language);
+    return applyLanguageGuard(buildHousePrompt(ctx, language), language);
   }
   if (ctx.mode === 'fengshui-date') {
-    // 择日 prompt 在独立文件 (lib/fengshui/prompts.ts)
-    return applyLanguageGuard(buildDatePrompt(ctx), language);
+    return applyLanguageGuard(buildDatePrompt(ctx, language), language);
   }
   if (ctx.mode === 'fengshui-sha') {
-    // 煞气识别 prompt 在独立文件 (lib/fengshui/prompts.ts)
-    return applyLanguageGuard(buildShaPrompt(ctx), language);
+    return applyLanguageGuard(buildShaPrompt(ctx, language), language);
   }
   if (ctx.mode === 'fengshui-bazi') {
-    // 八字配合风水 prompt 在独立文件 (lib/fengshui/prompts.ts)
-    return applyLanguageGuard(buildBaziFengshuiPrompt(ctx), language);
+    return applyLanguageGuard(buildBaziFengshuiPrompt(ctx, language), language);
   }
   return applyLanguageGuard({ system: '', user: '' }, language);
 }

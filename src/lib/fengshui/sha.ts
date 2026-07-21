@@ -1,192 +1,154 @@
-// 煞气识别核心引擎 — 外煞 + 内煞
-// 源自 mingli 堪舆子 skill (references: 常见外煞/内煞表)
-//
-// 输入: 用户用自然语言描述的户型/周边环境
-// 输出: 识别到的煞气 + 化解方案 + 严重度评分
-//
-// v1 简化: 关键词匹配 (外煞/内煞都有特征词)
-//   未来可升级到 AI 直接从描述提取 (Day 14 P4 后)
+export const SHA_METHOD_VERSION = 'space-observation-keywords-v1' as const;
 
-export type Severity = 'minor' | 'moderate' | 'severe';
+export type ReviewPriority = 'low' | 'medium' | 'high';
 
 export interface ShaInput {
-  /** 户型/周边描述 (用户自然语言, 200-1000 字) */
   description: string;
-  /** (可选) 主要居住人出生年, 用于本命年检查 */
-  residentBirthYear?: number;
 }
 
 export interface ShaHit {
-  /** 煞名 */
-  name: string;
-  /** 类型: external (外煞/峦头) / internal (内煞/格局) */
-  type: 'external' | 'internal';
-  /** 严重度 */
-  severity: Severity;
-  /** 形态描述 */
-  form: string;
-  /** 化解方案 (按移形易位 > 摆件 优先级) */
-  remedy: string[];
-  /** 命中的关键词 (在用户描述里找到的) */
+  traditionalLabel: string;
+  category: 'external' | 'internal';
+  reviewPriority: ReviewPriority;
+  observation: string;
   matchedKeywords: string[];
+  verificationQuestions: string[];
+  practicalChecks: string[];
 }
 
-/** 外煞表 (8 大常见) */
-const EXTERNAL_SHA: { name: string; keywords: string[]; form: string; remedy: string[]; severity: Severity }[] = [
+interface ObservationRule extends Omit<ShaHit, 'matchedKeywords'> {
+  keywords: string[];
+}
+
+const OBSERVATION_RULES: ObservationRule[] = [
   {
-    name: '路冲煞 (弓箭煞)',
-    keywords: ['路冲', '直路', '正对路', '笔直', '大门对着路', '路正对', '马路直冲'],
-    form: '道路笔直正冲你家大门 (路相当于水, 直来直去为冲)',
-    remedy: ['门前立泰山石敢当', '门上挂凸镜', '在门内 1 米处设屏风/玄关'],
-    severity: 'severe',
+    traditionalLabel: '路冲', category: 'external', reviewPriority: 'high',
+    keywords: ['路冲', '直路', '正对路', '大门对着路', '路正对', '马路直冲'],
+    observation: '描述中可能存在道路轴线直对出入口或窗户的情况。',
+    verificationQuestions: ['道路与门窗是否真的处于同一轴线？', '车速、车流、夜间灯光和出入口距离是多少？'],
+    practicalChecks: ['现场核对交通安全、噪声、灯光与隐私', '必要时咨询物业或交通/建筑专业人员'],
   },
   {
-    name: '天斩煞',
+    traditionalLabel: '楼间窄缝', category: 'external', reviewPriority: 'medium',
     keywords: ['天斩', '两楼', '缝隙', '楼缝', '两栋楼', '楼之间'],
-    form: '两栋高楼之间的狭窄缝隙正对你家窗户',
-    remedy: ['窗台放铜貔貅 (头朝外)', '挂铜葫芦', '加厚窗帘挡煞气'],
-    severity: 'severe',
+    observation: '描述中可能存在两栋建筑之间窄缝正对门窗的情况。',
+    verificationQuestions: ['窄缝是否正对主要门窗？', '强风、噪声、眩光或采光变化是否可测？'],
+    practicalChecks: ['在不同时段记录风、光和噪声', '以窗帘、玻璃和通风方案解决可观察问题'],
   },
   {
-    name: '壁刀煞',
-    keywords: ['壁刀', '墙角', '邻楼', '隔壁', '对面楼角'],
-    form: '邻楼墙角像刀一样切向你家',
-    remedy: ['朝外凸镜化解', '挂山海镇'],
-    severity: 'moderate',
+    traditionalLabel: '建筑尖角', category: 'external', reviewPriority: 'low',
+    keywords: ['壁刀', '墙角', '对面楼角', '尖角', '烟囱', '尖塔', '建筑尖角'],
+    observation: '描述中可能有建筑边角或突出物进入主要视线。',
+    verificationQuestions: ['是否影响采光、视线、隐私或形成眩光？'],
+    practicalChecks: ['只按实际采光、视线和隐私影响评估', '不要用文化标签代替建筑安全结论'],
   },
   {
-    name: '反弓煞',
-    keywords: ['反弓', '弯道', '弧形', '高架', '弯过来', '弯的'],
-    form: '弯道或高架的弓背对着你家, 气场被弹走',
-    remedy: ['如能搬最好', '高墙/密植树木遮挡', '凸镜'],
-    severity: 'severe',
+    traditionalLabel: '弯道或高架外侧', category: 'external', reviewPriority: 'high',
+    keywords: ['反弓', '弯道', '高架', '弯过来'],
+    observation: '描述中可能靠近弯道或高架外侧。',
+    verificationQuestions: ['是否存在车辆冲出风险、噪声、振动、尾气或强光？'],
+    practicalChecks: ['核对防撞设施、退界距离与夜间噪声', '重大安全问题咨询物业、道路或建筑专业人员'],
   },
   {
-    name: '开口煞',
+    traditionalLabel: '车库出入口', category: 'external', reviewPriority: 'high',
     keywords: ['开口', '停车场', '车库', '地下车库'],
-    form: '停车场/车库出入口正对你家',
-    remedy: ['屏风', '假山/灌木丛遮挡'],
-    severity: 'moderate',
+    observation: '描述中可能有车库或停车场出入口正对居住空间。',
+    verificationQuestions: ['车辆灯光、噪声、尾气和行人动线是否影响使用？'],
+    practicalChecks: ['分早晚高峰记录噪声与灯光', '核对通风和行人安全设施'],
   },
   {
-    name: '枯树烂木',
+    traditionalLabel: '枯树', category: 'external', reviewPriority: 'high',
     keywords: ['枯树', '死树', '烂木', '枯木', '树死了'],
-    form: '门前或窗前有枯死的树木',
-    remedy: ['直接移除', '在原位种新树覆盖'],
-    severity: 'minor',
+    observation: '描述中可能有枯死或结构不稳定的树木。',
+    verificationQuestions: ['树干、根系或枝条是否有倒伏风险？'],
+    practicalChecks: ['由物业或合格树艺师现场评估', '不要自行处理大型树木'],
   },
   {
-    name: '尖角煞',
-    keywords: ['尖角', '烟囱', '塔', '尖塔', '建筑尖角'],
-    form: '邻建筑/烟囱尖角冲射你家',
-    remedy: ['凸镜', '挂化煞符'],
-    severity: 'moderate',
-  },
-];
-
-/** 内煞表 (6 大常见) */
-const INTERNAL_SHA: { name: string; keywords: string[]; form: string; remedy: string[]; severity: Severity }[] = [
-  {
-    name: '穿堂风',
+    traditionalLabel: '门窗直通', category: 'internal', reviewPriority: 'medium',
     keywords: ['穿堂', '大门对后门', '大门对窗', '前后通透'],
-    form: '大门正对后门或窗户, 气场直来直去不留财',
-    remedy: ['设玄关', '屏风阻隔', '半高柜', '珠帘'],
-    severity: 'moderate',
+    observation: '描述中可能存在入口与门窗直接贯通。',
+    verificationQuestions: ['是否产生明显穿堂风、隐私暴露或空调能耗问题？'],
+    practicalChecks: ['实测风感、隐私与温度', '按需要使用普通隔断、窗帘或家具组织动线'],
   },
   {
-    name: '厕所冲财位',
-    keywords: ['厕所在财位', '厕所对大门', '厕所门对门'],
-    form: '财位 (向星旺位) 上是厕所, 秽气压财',
-    remedy: ['保持厕所洁净', '常关厕所门', '加强通风', '放铜葫芦吸秽'],
-    severity: 'severe',
+    traditionalLabel: '卫生间邻近主要空间', category: 'internal', reviewPriority: 'medium',
+    keywords: ['厕所在财位', '厕所对大门', '厕所门对门', '床头靠墙后是厕所', '卧室墙后是厕', '床头贴厕所'],
+    observation: '描述中可能存在卫生间邻近入口、卧室或主要活动区。',
+    verificationQuestions: ['是否有潮气、异味、排水噪声或渗漏迹象？'],
+    practicalChecks: ['检查防水、排风、地漏与管道噪声', '渗漏或霉变交由维修专业人员处理'],
   },
   {
-    name: '厨厕相邻',
+    traditionalLabel: '厨卫相邻', category: 'internal', reviewPriority: 'medium',
     keywords: ['厨房挨厕所', '厨厕相邻', '厨厕门对'],
-    form: '厨房与厕所门相对/相邻, 水火交冲',
-    remedy: ['错开门向', '常关其一', '用储物柜阻隔'],
-    severity: 'moderate',
+    observation: '描述中厨房与卫生间可能相邻或门口相对。',
+    verificationQuestions: ['防水、排风、异味和清洁动线是否相互影响？'],
+    practicalChecks: ['核对独立排风和防水状况', '按食品卫生和维修标准处理，不作吉凶判断'],
   },
   {
-    name: '床头靠厕',
-    keywords: ['床头靠墙后是厕所', '卧室墙后是厕', '床头贴厕所'],
-    form: '卧室床头那面墙另一边是厕所, 秽气入脑',
-    remedy: ['换床头方向', '此卧室不宜长住', '床头挂葫芦'],
-    severity: 'severe',
-  },
-  {
-    name: '横梁压床',
+    traditionalLabel: '梁位邻近睡眠区', category: 'internal', reviewPriority: 'medium',
     keywords: ['横梁', '梁压', '梁在床'],
-    form: '横梁正压床头或睡眠区, 压力大',
-    remedy: ['换床位', '做假天花遮盖', '床头挂葫芦'],
-    severity: 'moderate',
+    observation: '描述中梁位可能邻近床或主要活动区。',
+    verificationQuestions: ['净高、碰撞风险和视觉压迫是否影响实际使用？'],
+    practicalChecks: ['优先调整家具以保证净高和动线', '任何结构改动先咨询建筑专业人员'],
   },
   {
-    name: '镜对床',
+    traditionalLabel: '镜面正对睡眠区', category: 'internal', reviewPriority: 'low',
     keywords: ['镜子对床', '镜对床', '穿衣镜对床'],
-    form: '卧室镜子正对睡床, 影响睡眠',
-    remedy: ['移开', '夜间用布遮盖', '镜子靠墙不要对床'],
-    severity: 'minor',
+    observation: '描述中镜面可能直接反射床或夜间光源。',
+    verificationQuestions: ['夜间反光、眩光或隐私感是否实际影响使用？'],
+    practicalChecks: ['按实际反光情况调整角度或遮挡', '不把睡眠问题归因于单一文化标签'],
   },
 ];
-
-/** 煞气识别主入口 */
-export function identifySha(input: ShaInput): { hits: ShaHit[]; description: string } {
-  const desc = input.description;
-  const hits: ShaHit[] = [];
-
-  for (const ext of EXTERNAL_SHA) {
-    const matched = ext.keywords.filter((k) => desc.includes(k));
-    if (matched.length > 0) {
-      hits.push({
-        name: ext.name,
-        type: 'external',
-        severity: ext.severity,
-        form: ext.form,
-        remedy: ext.remedy,
-        matchedKeywords: matched,
-      });
-    }
-  }
-
-  for (const int of INTERNAL_SHA) {
-    const matched = int.keywords.filter((k) => desc.includes(k));
-    if (matched.length > 0) {
-      hits.push({
-        name: int.name,
-        type: 'internal',
-        severity: int.severity,
-        form: int.form,
-        remedy: int.remedy,
-        matchedKeywords: matched,
-      });
-    }
-  }
-
-  return { hits, description: desc };
-}
 
 export interface ShaResult {
-  /** 命中数量 */
+  method: {
+    id: typeof SHA_METHOD_VERSION;
+    evidenceGrade: 'keyword-match-only';
+    visualConfirmation: false;
+    outcomeClaims: false;
+  };
   hitCount: number;
-  /** 命中的煞 (按严重度排序) */
   hits: ShaHit[];
-  /** 用户原始描述 */
   description: string;
-  /** 整体严重度 (按命中最高) */
-  overallSeverity: Severity;
+  overallReviewPriority: ReviewPriority | 'none';
+  limitations: string[];
 }
 
-/** 包装识别结果, 输出 sha 报告 */
+export function identifySha(input: ShaInput): { hits: ShaHit[]; description: string } {
+  const hits = OBSERVATION_RULES.flatMap<ShaHit>((rule) => {
+    const matchedKeywords = rule.keywords.filter((keyword) => input.description.includes(keyword));
+    return matchedKeywords.length ? [{
+      traditionalLabel: rule.traditionalLabel,
+      category: rule.category,
+      reviewPriority: rule.reviewPriority,
+      observation: rule.observation,
+      matchedKeywords,
+      verificationQuestions: [...rule.verificationQuestions],
+      practicalChecks: [...rule.practicalChecks],
+    }] : [];
+  });
+  return { hits, description: input.description };
+}
+
 export function calcSha(input: ShaInput): ShaResult {
   const { hits, description } = identifySha(input);
-  const order: Severity[] = ['severe', 'moderate', 'minor'];
-  const sorted = [...hits].sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
-  const overallSeverity = sorted[0]?.severity || 'minor';
+  const priorityOrder: ReviewPriority[] = ['high', 'medium', 'low'];
+  const sorted = [...hits].sort((a, b) => priorityOrder.indexOf(a.reviewPriority) - priorityOrder.indexOf(b.reviewPriority));
   return {
-    hitCount: hits.length,
+    method: {
+      id: SHA_METHOD_VERSION,
+      evidenceGrade: 'keyword-match-only',
+      visualConfirmation: false,
+      outcomeClaims: false,
+    },
+    hitCount: sorted.length,
     hits: sorted,
     description,
-    overallSeverity,
+    overallReviewPriority: sorted[0]?.reviewPriority || 'none',
+    limitations: [
+      'keyword-match-is-not-site-diagnosis',
+      'traditional-labels-do-not-prove-causation-or-outcomes',
+      'safety-structural-moisture-and-traffic-issues-require-qualified-inspection',
+    ],
   };
 }

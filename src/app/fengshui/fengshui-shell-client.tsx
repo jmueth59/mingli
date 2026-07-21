@@ -1,103 +1,69 @@
 "use client";
 
-// 风水板块入口 — Client Shell (5 tab 切换)
-// 由 page.tsx (Server Component) 渲染
-// 复用 fengshui-client.tsx (八宅) + house-client.tsx (阳宅) + date-client.tsx (择日)
-//     + sha-client.tsx (煞气) + bazi-client.tsx (八字配合风水)
-
 import { useState } from "react";
-import { FengshuiClient } from "./fengshui-client";
-import { HouseClient } from "./house-client";
-import { DateClient } from "./date-client";
-import { ShaClient } from "./sha-client";
-import { BaziFengshuiClient } from "./bazi-client";
 import { useLang } from "@/lib/i18n";
+import { BaziFengshuiClient } from "./bazi-client";
+import { DateClient } from "./date-client";
+import { FengshuiClient } from "./fengshui-client";
+import { localText } from "./fengshui-stream";
+import { HouseClient } from "./house-client";
+import { ShaClient } from "./sha-client";
 
 type Mode = "bazhai" | "house" | "date" | "sha" | "bazi";
 
 export function FengshuiShellClient() {
   const lang = useLang();
   const [mode, setMode] = useState<Mode>("bazhai");
+  const tabs: Array<{ key: Mode; label: string }> = [
+    { key: "bazhai", label: localText(lang, "命卦参考", "命卦參考", "Life Gua") },
+    { key: "house", label: localText(lang, "阳宅核对", "陽宅核對", "Residence Check") },
+    { key: "date", label: localText(lang, "日期结构", "日期結構", "Calendar Structure") },
+    { key: "sha", label: localText(lang, "空间观察", "空間觀察", "Space Observation") },
+    { key: "bazi", label: localText(lang, "五行主题", "五行主題", "Element Theme") },
+  ];
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-8">
-      {/* Hero */}
-      <div className="text-center mb-6">
-        <h1 className="font-heading text-3xl md:text-4xl font-semibold mb-2">
-          {lang === "en" ? "Feng Shui" : "家居风水"}
+    <main className="container mx-auto max-w-4xl px-4 py-8">
+      <header className="mb-6 text-center">
+        <h1 className="font-heading text-3xl font-semibold md:text-4xl">
+          {localText(lang, "家居风水", "家居風水", "Feng Shui")}
         </h1>
-        <p className="text-muted-foreground text-sm">
-          {lang === "en"
-            ? "Bazhai · Flying Star · Date Selection · Sha Qi · Bazi+Fengshui. 5 modes, based on Bazhai Mirror + Flying Star + Date Selection + form theory + Bazi use-god mapping."
-            : "八宅命卦 + 玄空飞星 + 择日 + 煞气识别 + 八字配合风水。5 模式, 基于《八宅明镜》+《沈氏玄空学》+《协纪辨方书》+ 峦头形势 + 用神五行映射 + AI 堪舆解读。"}
+        <p className="mt-2 text-sm text-muted-foreground">
+          {localText(lang, "传统分类与现实空间核对", "傳統分類與現實空間核對", "Traditional references with real-world space checks")}
         </p>
-        <p className="text-xs text-brand mt-2">
-          {lang === "en" ? "Current: Period 9 (2024-2043) · prosperous star: 9 Fire" : "当前: 九运 (2024-2043) · 当旺 9(离火)"}
-        </p>
+      </header>
+
+      <div className="mb-6 flex overflow-x-auto border-b border-border/50" role="tablist">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={mode === tab.key}
+            onClick={() => setMode(tab.key)}
+            className={`min-h-11 whitespace-nowrap border-b-2 px-4 text-sm transition-colors ${
+              mode === tab.key ? "border-brand text-brand" : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {/* Tab 切换 */}
-      <div className="flex gap-1 mb-6 border-b border-border/40 overflow-x-auto">
-        <button
-          onClick={() => setMode("bazhai")}
-          className={`px-3 py-2 text-xs sm:text-sm font-medium transition-colors border-b-2 whitespace-nowrap ${
-            mode === "bazhai"
-              ? "border-brand text-brand"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {lang === "en" ? "① Bazhai" : "① 八宅命卦"}
-        </button>
-        <button
-          onClick={() => setMode("house")}
-          className={`px-3 py-2 text-xs sm:text-sm font-medium transition-colors border-b-2 whitespace-nowrap ${
-            mode === "house"
-              ? "border-brand text-brand"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {lang === "en" ? "② Flying Star" : "② 阳宅飞星"}
-        </button>
-        <button
-          onClick={() => setMode("date")}
-          className={`px-3 py-2 text-xs sm:text-sm font-medium transition-colors border-b-2 whitespace-nowrap ${
-            mode === "date"
-              ? "border-brand text-brand"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {lang === "en" ? "③ Date" : "③ 择日"}
-        </button>
-        <button
-          onClick={() => setMode("sha")}
-          className={`px-3 py-2 text-xs sm:text-sm font-medium transition-colors border-b-2 whitespace-nowrap ${
-            mode === "sha"
-              ? "border-brand text-brand"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {lang === "en" ? "④ Sha Qi" : "④ 煞气识别"}
-        </button>
-        <button
-          onClick={() => setMode("bazi")}
-          className={`px-3 py-2 text-xs sm:text-sm font-medium transition-colors border-b-2 whitespace-nowrap ${
-            mode === "bazi"
-              ? "border-brand text-brand"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          {lang === "en" ? "⑤ Bazi + Fengshui" : "⑤ 八字配合风水"}
-        </button>
-      </div>
+      {mode === "bazhai" && <FengshuiClient />}
+      {mode === "house" && <HouseClient />}
+      {mode === "date" && <DateClient />}
+      {mode === "sha" && <ShaClient />}
+      {mode === "bazi" && <BaziFengshuiClient />}
 
-      {/* Tab 内容 */}
-      {mode === "bazhai" ? <FengshuiClient /> : mode === "house" ? <HouseClient /> : mode === "date" ? <DateClient /> : mode === "sha" ? <ShaClient /> : <BaziFengshuiClient />}
-
-      <div className="text-center text-xs text-muted-foreground/60 py-6">
-        {lang === "en"
-          ? "Feng shui is supportive; human action comes first. For cultural reference only, not professional advice."
-          : "风水为辅, 人为为主。仅供文化参考, 不作专业决策依据。"}
-      </div>
-    </div>
+      <p className="py-7 text-center text-xs text-muted-foreground">
+        {localText(
+          lang,
+          "仅作传统文化与空间观察参考，不替代建筑、安全、医疗、财务或其他专业意见。",
+          "僅作傳統文化與空間觀察參考，不替代建築、安全、醫療、財務或其他專業意見。",
+          "For cultural and spatial-reference use only; not a substitute for professional advice."
+        )}
+      </p>
+    </main>
   );
 }

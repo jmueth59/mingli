@@ -1,156 +1,116 @@
-// 八字配合风水 API — SSE 流式输出
-// POST /api/fengshui/bazi
-// body: { gender, year, month, day, hour, question? }
-
-import { saveReading } from '@/lib/readings';
 import { calcBaziFengshui } from '@/lib/fengshui/bazi';
-import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
-import { requireApiUser } from '@/lib/server/security';
+import {
+  createFengshuiStreamResponse,
+  fengshuiMessage,
+  normalizeFengshuiLanguage,
+  questionFrom,
+} from '@/lib/fengshui/stream-response';
+import type { Gender } from '@/lib/fengshui/types';
+import { isAIEnabled } from '@/lib/interpret/client';
 import { reserveAiEntitlement } from '@/lib/payment/entitlements';
+import { requireApiUser } from '@/lib/server/security';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function isInputError(e: unknown): boolean {
-  const message = e instanceof Error ? e.message : String(e);
-  return /year|month|day|hour|minute|日期|出生时间/.test(message);
+const DEFAULT_LONGITUDE = 121.47;
+const DEFAULT_TIME_ZONE = 8;
+
+function optionalNumber(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === '') return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
-function jsonError(error: string, status = 400) {
-  return Response.json({ error }, { status });
-}
-
-function toFiniteInteger(value: unknown): number | null {
-  const number = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
-  return Number.isFinite(number) && Number.isInteger(number) ? number : null;
+function validGregorianDate(year: number, month: number, day: number) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 export async function POST(req: Request) {
-  let body: {
-    gender?: 'male' | 'female';
-    year?: unknown;
-    month?: unknown;
-    day?: unknown;
-    hour?: unknown;
-    question?: string;
-    language?: string;
-  };
+  let body: Record<string, unknown>;
   try {
-    body = (await req.json()) as typeof body;
+    body = await req.json();
   } catch {
-    return jsonError('Invalid JSON body');
+    return Response.json({ error: 'Invalid JSON' }, { status: 400 });
   }
+  const language = normalizeFengshuiLanguage(body.language);
+  const gender = body.gender as Gender;
+  const year = Number(body.year);
+  const month = Number(body.month);
+  const day = Number(body.day);
+  const hour = Number(body.hour);
+  const minute = body.minute === undefined ? 0 : Number(body.minute);
+  const trueSolarTime = body.trueSolarTime !== false && body.trueSolarTime !== 'false' && body.trueSolarTime !== 0;
+  const suppliedLongitude = optionalNumber(body.longitude);
+  const suppliedTimeZone = optionalNumber(body.timeZone);
+  const suppliedStandardMeridian = optionalNumber(body.standardMeridian);
+  const question = questionFrom(body.question);
 
-  const year = toFiniteInteger(body.year);
-  const month = toFiniteInteger(body.month);
-  const day = toFiniteInteger(body.day);
-  const hour = toFiniteInteger(body.hour);
-  const question = typeof body.question === 'string' ? body.question.trim().slice(0, 500) : undefined;
-
-  if (year === null || month === null || day === null || hour === null || !body.gender) {
-    return jsonError('缺少必填字段 (year/month/day/hour/gender)');
+  const birthValid = [year, month, day, hour, minute].every(Number.isInteger)
+    && year >= 1900 && year <= 2100
+    && month >= 1 && month <= 12
+    && day >= 1 && day <= 31
+    && hour >= 0 && hour <= 23
+    && minute >= 0 && minute <= 59
+    && (gender === 'male' || gender === 'female')
+    && validGregorianDate(year, month, day);
+  const locationValid = (suppliedLongitude === undefined || (suppliedLongitude >= -180 && suppliedLongitude <= 180))
+    && (suppliedTimeZone === undefined || (suppliedTimeZone >= -12 && suppliedTimeZone <= 14))
+    && (suppliedStandardMeridian === undefined || (suppliedStandardMeridian >= -180 && suppliedStandardMeridian <= 210));
+  if (!birthValid || !locationValid) {
+    return Response.json({ error: fengshuiMessage(language, 'invalid') }, { status: 400 });
   }
-  if (body.gender !== 'male' && body.gender !== 'female') {
-    return jsonError('gender 必须是 male 或 female');
-  }
-  if (hour < 0 || hour > 11) {
-    return jsonError('hour 必须是 0-11 的时辰支');
-  }
-  if (year < 1900 || year > 2100) {
-    return jsonError('year 必须在 1900-2100 之间');
+  if (question.length > 200) {
+    return Response.json({ error: fengshuiMessage(language, 'questionTooLong') }, { status: 400 });
   }
 
   const auth = await requireApiUser();
-  if (auth.response) return auth.response;
-  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+  if (auth.response) {
+    return auth.response.status === 401
+      ? Response.json({ error: fengshuiMessage(language, 'login') }, { status: 401 })
+      : auth.response;
+  }
+  if (!auth.user) return Response.json({ error: fengshuiMessage(language, 'login') }, { status: 401 });
 
+  const timeZone = suppliedTimeZone ?? DEFAULT_TIME_ZONE;
+  const input = {
+    gender,
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    trueSolarTime,
+    longitude: trueSolarTime ? (suppliedLongitude ?? DEFAULT_LONGITUDE) : undefined,
+    standardMeridian: suppliedStandardMeridian ?? timeZone * 15,
+    question: question || undefined,
+  };
   let result;
   try {
-    result = calcBaziFengshui({
-      gender: body.gender,
-      year,
-      month,
-      day,
-      hour,
-    });
-  } catch (e) {
-    return jsonError('八字配合风水计算失败: ' + String(e instanceof Error ? e.message : e), isInputError(e) ? 400 : 500);
+    result = calcBaziFengshui(input);
+  } catch {
+    return Response.json({ error: fengshuiMessage(language, 'invalid') }, { status: 400 });
   }
-
   const entitlement = await reserveAiEntitlement({
     userId: auth.user.id,
     feature: 'fengshui-bazi',
     charge: isAIEnabled(),
   });
   if (!entitlement.ok) return entitlement.response;
-  const creditReservation = entitlement.reservation;
 
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    async start(controller) {
-      const metaPayload = JSON.stringify({ result, aiEnabled: isAIEnabled() });
-      controller.enqueue(encoder.encode(`event: meta\ndata: ${metaPayload}\n\n`));
-
-      try {
-        await callAIStream(
-          {
-            mode: 'fengshui-bazi',
-            input: {
-              gender: body.gender!,
-              year,
-              month,
-              day,
-              hour,
-              question,
-            },
-            result,
-            question,
-          },
-          {
-            onChunk: (chunk) => {
-              controller.enqueue(encoder.encode(`event: chunk\ndata: ${JSON.stringify({ chunk })}\n\n`));
-            },
-            onDone: async (text) => {
-              try {
-                await saveReading({
-                  userId: auth.user?.id || null,
-                  kind: 'fengshui',
-                  question: question || `八字配合风水 · ${body.gender === 'male' ? '男' : '女'} · ${year}-${month}-${day}`,
-                  payload: {
-                    mode: 'bazi',
-                    input: { gender: body.gender, year, month, day, hour, question },
-                    result,
-                  },
-                  interpretation: text,
-                  interpretationMode: isAIEnabled() ? 'minimax' : 'mock',
-                });
-              } catch (e) {
-                console.error('[fengshui/bazi] save reading failed:', e);
-              }
-              controller.enqueue(encoder.encode(`event: done\ndata: ${JSON.stringify({ full: text })}\n\n`));
-              controller.close();
-            },
-            onError: async (e) => {
-              await creditReservation.refund('ai_stream_error', { message: e.message });
-              controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`));
-              controller.close();
-            },
-          },
-          body.language
-        );
-      } catch (e) {
-        await creditReservation.refund('ai_stream_exception', { message: String(e) });
-        controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: String(e) })}\n\n`));
-        controller.close();
-      }
-    },
-  });
-
-  return new Response(stream, {
-    headers: {
-      'content-type': 'text/event-stream; charset=utf-8',
-      'cache-control': 'no-cache, no-transform',
-      'x-accel-buffering': 'no',
-    },
+  return createFengshuiStreamResponse({
+    request: req,
+    language,
+    userId: auth.user.id,
+    feature: 'fengshui-bazi',
+    mode: 'fengshui-bazi',
+    readingMode: 'bazi',
+    context: { mode: 'fengshui-bazi', input, result, question: question || undefined },
+    requestInput: input,
+    result,
+    question,
+    fallbackQuestion: `${year}-${month}-${day} · 五行空间主题`,
+    reservation: entitlement.reservation,
   });
 }

@@ -1,45 +1,29 @@
 "use client";
 
-// 八宅命卦 — 客户端
-// 输入: 性别 + 出生年份 + (可选) 房屋朝向 + (可选) 问题
-// 输出: 命卦 + 4 吉位 + 4 凶位 + AI 流式 4 段解读
-
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { BazhaiResult, CardinalDirection } from "@/lib/fengshui/types";
 import { useLang } from "@/lib/i18n";
-import type { BazhaiResult } from "@/lib/fengshui/types";
+import { localText, postFengshuiStream } from "./fengshui-stream";
+
+const DIRECTIONS: CardinalDirection[] = ["北", "南", "东", "西", "东南", "西南", "东北", "西北"];
+const EN_DIRECTION: Record<CardinalDirection, string> = {
+  北: "North", 南: "South", 东: "East", 西: "West",
+  东南: "Southeast", 西南: "Southwest", 东北: "Northeast", 西北: "Northwest",
+};
 
 interface FormState {
   gender: "male" | "female";
   year: string;
-  houseFacing: "" | "北" | "南" | "东" | "西" | "东南" | "西南" | "东北" | "西北";
+  sittingMountain: CardinalDirection | "";
   question: string;
 }
 
-const EMPTY: FormState = {
-  gender: "female",
-  year: "",
-  houseFacing: "",
-  question: "",
-};
-
-const JI_DESCRIPTIONS: Record<string, string> = {
-  生气: "旺财 · 宜主卧/书房/财位",
-  延年: "旺婚姻 · 宜夫妻卧室",
-  天医: "利健康 · 宜老人房/病人静养",
-  伏位: "平稳 · 宜储物/次卧",
-};
-
-const XIONG_DESCRIPTIONS: Record<string, string> = {
-  祸害: "主小人/破财 · 忌财位/书房",
-  六煞: "主烂桃花 · 忌卧室",
-  五鬼: "主火灾口舌 · 忌厨房/电器",
-  绝命: "最凶 · 忌主卧/门口 · 宜厕所储物",
-};
+const EMPTY: FormState = { gender: "female", year: "", sittingMountain: "", question: "" };
 
 export function FengshuiClient() {
   const lang = useLang();
@@ -49,227 +33,160 @@ export function FengshuiClient() {
   const [interpretation, setInterpretation] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  function set<K extends keyof FormState>(key: K, v: FormState[K]) {
-    setForm((f) => ({ ...f, [key]: v }));
+  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((current) => ({ ...current, [key]: value }));
   }
 
   async function submit() {
-    setError(null);
-    const year = parseInt(form.year);
-    if (!year) {
-      setError(lang === "en" ? "Please enter your birth year" : "请输入出生年份");
-      return;
-    }
-    if (year < 1900 || year > 2100) {
-      setError(lang === "en" ? "Year should be 1900-2100" : "年份应在 1900-2100 之间");
+    const year = Number(form.year);
+    if (!Number.isInteger(year) || year < 1900 || year > 2100) {
+      setError(localText(lang, "请输入 1900–2100 年之间的出生年份。", "請輸入 1900–2100 年之間的出生年份。", "Enter a birth year from 1900 to 2100."));
       return;
     }
     setLoading(true);
+    setError(null);
     setMeta(null);
     setInterpretation("");
     try {
-      const r = await fetch("/api/fengshui/bazhai", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          language: lang,
+      await postFengshuiStream<BazhaiResult>({
+        url: "/api/fengshui/bazhai",
+        lang,
+        body: {
           year,
           gender: form.gender,
-          houseFacing: form.houseFacing || undefined,
+          sittingMountain: form.sittingMountain || undefined,
           question: form.question.trim() || undefined,
-        }),
+        },
+        onMeta: setMeta,
+        onText: setInterpretation,
       });
-      if (r.status === 402) {
-        window.location.href = "/pricing";
-        return;
-      }
-      if (!r.ok || !r.body) {
-        const data = await r.json().catch(() => ({}));
-        throw new Error(data.error || (lang === "en" ? "Failed" : "测算失败"));
-      }
-      const reader = r.body.getReader();
-      const decoder = new TextDecoder();
-      let acc = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
-        for (const line of chunk.split("\n\n")) {
-          if (!line.startsWith("event: ")) continue;
-          const eventType = line.slice(7, line.indexOf("\n"));
-          const dataLine = line.split("\n").find((l) => l.startsWith("data: "));
-          if (!dataLine) continue;
-          const payload = JSON.parse(dataLine.slice(6));
-          if (eventType === "meta") setMeta(payload.result);
-          else if (eventType === "chunk") { acc += payload.chunk; setInterpretation(acc); }
-          else if (eventType === "done") setInterpretation(payload.full || acc);
-          else if (eventType === "error") throw new Error(payload.message);
-        }
-      }
-    } catch (e) {
-      setError(String(e instanceof Error ? e.message : e));
+    } catch (caught) {
+      setError(String(caught instanceof Error ? caught.message : caught));
     } finally {
       setLoading(false);
     }
   }
 
-  const showResults = meta !== null;
-
   return (
-    <div>
-      {/* Form */}
-      {!showResults && (
-        <Card className="mb-6">
-          <CardContent className="pt-6 space-y-5">
-            <div className="space-y-2">
-              <Label>{lang === "en" ? "Your gender" : "你的性别"}</Label>
-              <div className="flex gap-2">
-                <Button type="button" variant={form.gender === "female" ? "default" : "outline"} className={form.gender === "female" ? "flex-1 bg-brand text-brand-foreground" : "flex-1"} onClick={() => set("gender", "female")} size="sm">
-                  ♀ {lang === "en" ? "Female" : "女"}
-                </Button>
-                <Button type="button" variant={form.gender === "male" ? "default" : "outline"} className={form.gender === "male" ? "flex-1 bg-brand text-brand-foreground" : "flex-1"} onClick={() => set("gender", "male")} size="sm">
-                  ♂ {lang === "en" ? "Male" : "男"}
-                </Button>
+    <div className="space-y-6">
+      {!meta && (
+        <Card>
+          <CardContent className="space-y-5 pt-6">
+            <div>
+              <Label className="mb-2 block">{localText(lang, "性别", "性別", "Gender")}</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {(["female", "male"] as const).map((gender) => (
+                  <Button
+                    key={gender}
+                    type="button"
+                    variant={form.gender === gender ? "default" : "outline"}
+                    className={form.gender === gender ? "bg-brand text-brand-foreground" : ""}
+                    onClick={() => update("gender", gender)}
+                  >
+                    {gender === "female" ? localText(lang, "女", "女", "Female") : localText(lang, "男", "男", "Male")}
+                  </Button>
+                ))}
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="y">{lang === "en" ? "Birth year (Gregorian)" : "出生年份 (公历)"}</Label>
-              <Input id="y" type="number" placeholder="1990" value={form.year} onChange={(e) => set("year", e.target.value)} maxLength={4} />
+            <div>
+              <Label htmlFor="bazhai-year" className="mb-2 block">
+                {localText(lang, "出生年份（公历）", "出生年份（公曆）", "Birth year (Gregorian)")}
+              </Label>
+              <Input id="bazhai-year" type="number" min={1900} max={2100} value={form.year} onChange={(event) => update("year", event.target.value)} placeholder="1990" />
             </div>
 
-            <div className="space-y-2">
-              <Label>{lang === "en" ? "House facing direction (optional)" : "房屋朝向 (可选)"}</Label>
-              <Select value={String(form.houseFacing)} onValueChange={(v) => set("houseFacing", v as FormState["houseFacing"])}>
-                <SelectTrigger><SelectValue placeholder={lang === "en" ? "Select if known" : "知道就选"} /></SelectTrigger>
+            <div>
+              <Label className="mb-2 block">{localText(lang, "住宅坐山（可选）", "住宅坐山（可選）", "Residence sitting direction (optional)")}</Label>
+              <Select value={form.sittingMountain} onValueChange={(value) => update("sittingMountain", value as CardinalDirection)}>
+                <SelectTrigger><SelectValue placeholder={localText(lang, "未测量", "未測量", "Not measured")} /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="北">{lang === "en" ? "North" : "北 (坐北朝南 = 坎宅)"}</SelectItem>
-                  <SelectItem value="南">{lang === "en" ? "South" : "南 (坐南朝北 = 离宅)"}</SelectItem>
-                  <SelectItem value="东">{lang === "en" ? "East" : "东 (坐东朝西 = 震宅)"}</SelectItem>
-                  <SelectItem value="西">{lang === "en" ? "West" : "西 (坐西朝东 = 兑宅)"}</SelectItem>
-                  <SelectItem value="东南">{lang === "en" ? "Southeast" : "东南 (坐东南 = 巽宅)"}</SelectItem>
-                  <SelectItem value="西南">{lang === "en" ? "Southwest" : "西南 (坐西南 = 坤宅)"}</SelectItem>
-                  <SelectItem value="东北">{lang === "en" ? "Northeast" : "东北 (坐东北 = 艮宅)"}</SelectItem>
-                  <SelectItem value="西北">{lang === "en" ? "Northwest" : "西北 (坐西北 = 乾宅)"}</SelectItem>
+                  {DIRECTIONS.map((direction) => (
+                    <SelectItem key={direction} value={direction}>{lang === "en" ? EN_DIRECTION[direction] : direction}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">
-                {lang === "en" ? "Don't know? Leave blank — we'll recommend based on your minggua." : "不知道就空着 — 我们会根据命卦推荐。"}
-              </p>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="q">{lang === "en" ? "Your question (optional)" : "想问的事 (可选)"}</Label>
-              <Input id="q" type="text" placeholder={lang === "en" ? "e.g. Should I buy this apartment?" : "例:这套房子我能买吗?"} value={form.question} onChange={(e) => set("question", e.target.value)} maxLength={200} />
+            <div>
+              <Label htmlFor="bazhai-question" className="mb-2 block">{localText(lang, "关注点（可选）", "關注點（可選）", "Focus (optional)")}</Label>
+              <Input id="bazhai-question" maxLength={200} value={form.question} onChange={(event) => update("question", event.target.value)} />
+              <p className="mt-1 text-right text-xs text-muted-foreground">{form.question.length} / 200</p>
             </div>
 
-            <Button onClick={submit} disabled={loading} className="w-full bg-brand text-brand-foreground hover:bg-brand/90" size="lg">
-              {loading ? (lang === "en" ? "Reading..." : "解读中...") : (lang === "en" ? "Read My Ming Gua" : "测算我的命卦")}
+            <Button onClick={submit} disabled={loading} className="w-full bg-brand text-brand-foreground" size="lg">
+              {loading ? localText(lang, "计算中…", "計算中…", "Calculating…") : localText(lang, "生成命卦参考", "生成命卦參考", "Generate life-gua reference")}
             </Button>
-
-            {error && <div className="text-sm text-destructive">{error}</div>}
+            {error && <p className="text-sm text-destructive">{error}</p>}
           </CardContent>
         </Card>
       )}
 
-      {/* 结构化数据卡 */}
       {meta && (
-        <div className="space-y-4 mb-6">
-          {/* 命卦速览 */}
-          <Card className="bg-brand/5 border-brand/30">
+        <div className="space-y-4">
+          <Card className="border-brand/30 bg-brand/5">
             <CardContent className="pt-5">
-              <div className="text-xs text-muted-foreground mb-2">{lang === "en" ? "Your Ming Gua snapshot" : "命卦速览"}</div>
-              <div className="flex items-baseline gap-3 mb-3">
-                <div className="font-heading text-5xl">{meta.mingguaName}</div>
-                <div className="text-sm text-muted-foreground">({meta.minggua}) · {meta.group === "east" ? "东四命" : "西四命"}</div>
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {meta.currentYun.period} · {lang === "en" ? "most prosperous star: 9 (Fire)" : "当旺星: 9(离火)"}
+              <p className="text-xs text-muted-foreground">{localText(lang, "公历年命卦", "公曆年命卦", "Gregorian-year life gua")}</p>
+              <div className="mt-2 flex items-baseline gap-3">
+                <span className="font-heading text-5xl">{meta.mingguaName}</span>
+                <span className="text-sm text-muted-foreground">{meta.minggua} · {meta.group === "east" ? localText(lang, "东四命", "東四命", "East group") : localText(lang, "西四命", "西四命", "West group")}</span>
               </div>
             </CardContent>
           </Card>
 
-          {/* 宜居方位 */}
-          <Card>
-            <CardContent className="pt-5">
-              <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "Suitable house orientations" : "适合的住宅坐向"}</div>
-              <div className="flex flex-wrap gap-2 mb-3">
-                {meta.suitableHouseFacings.map((g) => (
-                  <span key={g} className="text-xs px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-medium border border-emerald-500/30">{g}</span>
-                ))}
-              </div>
-              <div className="text-xs text-muted-foreground mb-2">{lang === "en" ? "Avoid:" : "避开:"}</div>
-              <div className="flex flex-wrap gap-2">
-                {meta.unsuitableHouseFacings.map((g) => (
-                  <span key={g} className="text-xs px-3 py-1 rounded-full bg-red-500/10 text-red-700 dark:text-red-300 font-medium border border-red-500/20">{g}</span>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* 4 吉 4 凶 */}
-          <div className="grid md:grid-cols-2 gap-3">
+          <div className="grid gap-3 md:grid-cols-2">
             <Card>
               <CardContent className="pt-5">
-                <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "4 Auspicious" : "四吉位"}</div>
-                <div className="space-y-2">
-                  {(["生气", "延年", "天医", "伏位"] as const).map((k) => (
-                    <div key={k} className="flex items-center justify-between text-sm">
-                      <div>
-                        <div className="font-medium">{k}位</div>
-                        <div className="text-xs text-muted-foreground">{JI_DESCRIPTIONS[k]}</div>
-                      </div>
-                      <div className="font-heading text-xl">{meta.fourJiFang[k]}</div>
-                    </div>
-                  ))}
-                </div>
+                <p className="mb-3 text-xs text-muted-foreground">{localText(lang, "同组宅名", "同組宅名", "Same-group residence names")}</p>
+                <div className="flex flex-wrap gap-2">{meta.sameGroupHouses.map((item) => <span key={item} className="border border-jade/30 bg-jade/10 px-3 py-1 text-xs text-jade">{item}</span>)}</div>
               </CardContent>
             </Card>
-
             <Card>
               <CardContent className="pt-5">
-                <div className="text-xs text-muted-foreground mb-3">{lang === "en" ? "4 Inauspicious" : "四凶位"}</div>
-                <div className="space-y-2">
-                  {(["祸害", "六煞", "五鬼", "绝命"] as const).map((k) => (
-                    <div key={k} className="flex items-center justify-between text-sm">
-                      <div>
-                        <div className="font-medium">{k}位</div>
-                        <div className="text-xs text-muted-foreground">{XIONG_DESCRIPTIONS[k]}</div>
-                      </div>
-                      <div className="font-heading text-xl">{meta.fourXiongFang[k]}</div>
-                    </div>
-                  ))}
-                </div>
+                <p className="mb-3 text-xs text-muted-foreground">{localText(lang, "另一组宅名", "另一組宅名", "Other-group residence names")}</p>
+                <div className="flex flex-wrap gap-2">{meta.otherGroupHouses.map((item) => <span key={item} className="border border-border px-3 py-1 text-xs text-muted-foreground">{item}</span>)}</div>
               </CardContent>
             </Card>
           </div>
+
+          {meta.selectedHouse && (
+            <Card>
+              <CardContent className="pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-4">
+                  <div>
+                    <p className="text-xs text-muted-foreground">{localText(lang, "所选住宅", "所選住宅", "Selected residence")}</p>
+                    <p className="mt-1 font-heading text-xl">{meta.selectedHouse.zhaiGua} · {localText(lang, "坐", "坐", "sitting ")}{meta.selectedHouse.sittingMountain}{localText(lang, "朝", "朝", ", facing ")}{meta.selectedHouse.facing}</p>
+                  </div>
+                  <span className="text-xs text-muted-foreground">{meta.selectedHouse.sameGroup ? localText(lang, "同组", "同組", "Same group") : localText(lang, "不同组", "不同組", "Different group")}</span>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {Object.entries(meta.selectedHouse.categoryDirections).map(([name, direction]) => (
+                    <div key={name} className="border border-border/60 p-3 text-center">
+                      <div className="text-xs text-muted-foreground">{name}</div>
+                      <div className="mt-1 font-heading text-lg">{direction}</div>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">{localText(lang, "以上为传统分类名目，不代表结果，也不指定房间用途。", "以上為傳統分類名目，不代表結果，也不指定房間用途。", "These are traditional category labels, not outcome claims or room prescriptions.")}</p>
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
 
-      {/* AI 流式报告 */}
       {(interpretation || loading) && (
-        <Card className="mb-6">
+        <Card>
           <CardContent className="pt-6">
-            <div className="text-xs text-muted-foreground mb-3 flex items-center gap-2">
-              <span>{lang === "en" ? "AI Reading by 堪舆子" : "AI 解读 · 堪舆子"}</span>
-              {loading && <span className="inline-block w-1.5 h-1.5 rounded-full bg-brand animate-pulse" />}
+            <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+              <span>{localText(lang, "AI 文化参考", "AI 文化參考", "AI cultural reference")}</span>
+              {loading && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand" />}
             </div>
-            <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap font-serif leading-relaxed">
-              {interpretation || (loading ? (lang === "en" ? "Reading..." : "解读中...") : "")}
-            </div>
+            <div className="whitespace-pre-wrap font-serif text-sm leading-7">{interpretation || localText(lang, "准备中…", "準備中…", "Preparing…")}</div>
           </CardContent>
         </Card>
       )}
-
-      {/* 重置 */}
-      {showResults && !loading && (
-        <div className="text-center">
-          <Button variant="outline" onClick={() => { setMeta(null); setInterpretation(""); setForm(EMPTY); }}>
-            {lang === "en" ? "↻ Read again" : "↻ 再测一次"}
-          </Button>
-        </div>
-      )}
-
+      {meta && error && <p className="text-sm text-destructive">{error}</p>}
+      {meta && !loading && <div className="text-center"><Button variant="outline" onClick={() => { setMeta(null); setInterpretation(""); setError(null); }}>{localText(lang, "重新计算", "重新計算", "Start over")}</Button></div>}
     </div>
   );
 }

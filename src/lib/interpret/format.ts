@@ -2,7 +2,7 @@
 // 试读 30% 靠这个实现:返回前 1.5 段
 // 多 mode 通用: 灵签 / 紫微 / 八字 / 起名
 
-import { FENGSHUI_BAZHAI_SECTIONS, FENGSHUI_HOUSE_SECTIONS, FENGSHUI_DATE_SECTIONS, FENGSHUI_SHA_SECTIONS, FENGSHUI_BAZI_SECTIONS } from '@/lib/fengshui/prompts';
+import { getFengshuiSections } from '@/lib/fengshui/prompts';
 
 export const SECTIONS = [
   { key: 'overview', title: '【卦象直读】', label: '卦象直读' },
@@ -162,11 +162,11 @@ export function getSectionsForMode(mode: Mode, language?: string): readonly Sect
   if (mode === 'naming') return getNamingSections(language);
   if (mode === 'dream') return getDreamSections(language);
   if (mode === 'yinyuan-red') return getYinyuanSections(language);
-  if (mode === 'fengshui-bazhai') return FENGSHUI_BAZHAI_SECTIONS;
-  if (mode === 'fengshui-house') return FENGSHUI_HOUSE_SECTIONS;
-  if (mode === 'fengshui-date') return FENGSHUI_DATE_SECTIONS;
-  if (mode === 'fengshui-sha') return FENGSHUI_SHA_SECTIONS;
-  if (mode === 'fengshui-bazi') return FENGSHUI_BAZI_SECTIONS;
+  if (mode === 'fengshui-bazhai') return getFengshuiSections('bazhai', language);
+  if (mode === 'fengshui-house') return getFengshuiSections('house', language);
+  if (mode === 'fengshui-date') return getFengshuiSections('date', language);
+  if (mode === 'fengshui-sha') return getFengshuiSections('sha', language);
+  if (mode === 'fengshui-bazi') return getFengshuiSections('bazi', language);
   return getHexagramSections(language);
 }
 

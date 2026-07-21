@@ -73,7 +73,6 @@ ${ctx.movingLines?.length
   const full = overview + changing + targeted + action;
   yield* streamChunks(full);
 }
-
 // 灵签 mock
 export async function* mockQianStream(ctx: QianContext, language?: string): AsyncGenerator<string, void, void> {
   const categoryDirection = ctx.qianCategory.startsWith('上')
@@ -520,371 +519,192 @@ export async function* mockYinyuanRedStream(
 }
 
 // ============================================================================
-// 八宅命卦 mock — 基于结构化数据展开 4 段报告
+// Fengshui mocks — mirror the production evidence boundaries
 // ============================================================================
+
+type FengshuiLanguage = 'zh-CN' | 'zh-TW' | 'en';
+
+function fengshuiLanguage(language?: string): FengshuiLanguage {
+  return language === 'en' || language === 'zh-TW' ? language : 'zh-CN';
+}
+
+async function* streamFengshuiParts(parts: string[]): AsyncGenerator<string, void, void> {
+  for (const part of parts) {
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    yield `${part}\n\n`;
+  }
+}
+
+const EN_DIRECTION: Record<string, string> = {
+  北: 'north', 南: 'south', 东: 'east', 西: 'west',
+  东南: 'southeast', 西南: 'southwest', 东北: 'northeast', 西北: 'northwest', 中央: 'center',
+};
+
+const EN_ELEMENT: Record<string, string> = { 木: 'Wood', 火: 'Fire', 土: 'Earth', 金: 'Metal', 水: 'Water' };
+const EN_STEM: Record<string, string> = { 甲: 'Jia', 乙: 'Yi', 丙: 'Bing', 丁: 'Ding', 戊: 'Wu', 己: 'Ji', 庚: 'Geng', 辛: 'Xin', 壬: 'Ren', 癸: 'Gui' };
+const EN_GUA: Record<string, string> = {
+  坎: 'Kan', 坤: 'Kun', 震: 'Zhen', 巽: 'Xun', 乾: 'Qian', 兑: 'Dui', 艮: 'Gen', 离: 'Li',
+  坎宅: 'Kan residence', 坤宅: 'Kun residence', 震宅: 'Zhen residence', 巽宅: 'Xun residence',
+  乾宅: 'Qian residence', 兑宅: 'Dui residence', 艮宅: 'Gen residence', 离宅: 'Li residence',
+};
 
 export async function* mockFengshuiBazhaiStream(
-  ctx: import('@/lib/fengshui/prompts').FengshuiBazhaiContext
+  ctx: import('@/lib/fengshui/prompts').FengshuiBazhaiContext,
+  language?: string
 ): AsyncGenerator<string, void, void> {
   const r = ctx.result;
-  const mingguaName = r.mingguaName;
-  const groupDesc = r.group === 'east' ? '东四命' : '西四命';
-
-  // 第一段: 命卦画像 (~200 字)
-  const overview = `【命卦画像】
-你是${mingguaName}卦命,${groupDesc}。从命卦五行属性看,${mingguaName}在九宫八卦中象征${mingguaName === '坎' ? '水 — 智慧、灵活、内敛' : mingguaName === '离' ? '火 — 热情、表现力、文化气质' : mingguaName === '震' ? '雷 — 行动力、开拓、进取' : mingguaName === '巽' ? '风 — 思辨、文雅、灵活' : mingguaName === '乾' ? '天 — 权威、刚健、领导力' : mingguaName === '坤' ? '地 — 包容、稳重、厚德' : mingguaName === '兑' ? '泽 — 表达、喜悦、艺术' : '山 — 沉稳、内省、积蓄'},这种性格底色在风水适配上有直接体现。
-
-当前是${r.currentYun.period},当旺星 9(离火),五行属火。整体大环境利南方、文化、科技、创意产业。${groupDesc}的你,在这二十年里选择住宅坐向尤其重要 — 配合得好,事业运势顺水推舟;配合得差,即使户型再好也难发挥。
-
-`;
-
-  // 第二段: 宜居方位 (~300 字)
-  const master = `【宜居方位】
-你是${groupDesc},适合住宅坐向是:${r.suitableHouseFacings.join('、')}。这意味着你的大门或主卧朝向,应当落在这些坐向范围内。如果已知道你的房屋朝向是${ctx.input.houseFacing || '未知'},可以对应到上面的列表里 — 落在适合的列表里则吉,落在不适合的列表里则需要通过其他方式化解。
-
-如果还没有房屋,选房时把"坐向"作为第一筛选条件,比户型、地段、楼层都重要 — 因为坐向定了,你的八宅吉凶方就定了,其他都是次要。
-
-具体到家里的功能区布局:
-- 主卧(你睡的地方): 宜在生气位 (${r.fourJiFang['生气']}方),这里旺财旺健康
-- 书房/办公位: 同样放生气位 (${r.fourJiFang['生气']}方),事半功倍
-- 财位: 生气位 (${r.fourJiFang['生气']}方) 放保险柜/钱包/贵重物品
-- 夫妻卧室: 延年位 (${r.fourJiFang['延年']}方),利婚姻感情
-- 老人房/病人静养: 天医位 (${r.fourJiFang['天医']}方)
-- 储物间/次卧: 伏位 (${r.fourJiFang['伏位']}方),平稳中性
-
-`;
-
-  // 第三段: 四吉四凶 (~300 字)
-  const targeted = `【四吉四凶】
-吉位用途已经讲完,重点说凶位 — 这些是必须避开的:
-
-⚠️ 绝命位 (${r.fourXiongFang['绝命']}方): 最凶,主无妄之灾。**绝对不能放主卧、门口**。如果不幸已经在这个位置,化解方案:改成厕所或储物间 — 秽气压煞,反而合适。
-
-⚠️ 五鬼位 (${r.fourXiongFang['五鬼']}方): 主火灾、口舌是非。**忌厨房、忌电器集中**。如果在这里,化解:常关厨房门、电器分散摆放,或放铜器(铜泄五黄土气)。
-
-⚠️ 六煞位 (${r.fourXiongFang['六煞']}方): 主烂桃花、感情纠纷。**忌卧室**。化解:这个方位宜做客厅或过道,不要放床。如果卧室在此,加厚窗帘+床头挂葫芦。
-
-⚠️ 祸害位 (${r.fourXiongFang['祸害']}方): 主小人、破财。**忌财位、忌书房**。化解:这里放杂物柜或装镜子(镜照煞气反凶为吉)。
-
-核心原则:**移形易位 > 摆件**。能挪动家具位置,强于任何风水物件。
-
-`;
-
-  // 第四段: 堪舆子寄语 (~150 字)
-  const action = `【堪舆子寄语】
-风水为辅,人为为主。《宅经》云:"地善则苗茂,宅吉则人荣"。地善与宅吉,终究要人去耕去住,才有苗茂人荣。
-
-你是${mingguaName}卦命,${groupDesc},住在合适的住宅坐向里,布局照着上面四吉位来 — 这些是基础分。但真正的运势,还是看你每天做什么、跟谁在一起、怎么面对选择。
-
-具体建议:这周拿指南针测一下你家大门朝向(以大门开的正前方为准),对照上面的"宜居方位"列表。如果是适合的,安心住;如果不适合,也别急着搬 — 把主卧挪到生气位 (${r.fourJiFang['生气']}方),已经能化解七八成。
-
-该来的运气,正在路上。
-
-`;
-
-  const _full2 = overview + master + targeted + action;
-  // 模拟流式 — 每 250ms 推一段
-  for (const part of [overview, master, targeted, action]) {
-    await new Promise((r) => setTimeout(r, 250));
-    yield part;
+  const selected = r.selectedHouse;
+  const lang = fengshuiLanguage(language);
+  if (lang === 'en') {
+    yield* streamFengshuiParts([
+      `【Calculation Convention】\nThis result uses Gregorian birth year and the named Eight Mansions convention. The calculated life gua is ${EN_GUA[r.mingguaName] || r.mingguaName} (${r.minggua}), in the ${r.group === 'east' ? 'East' : 'West'} group. It does not use a Li Chun or lunar-year boundary.`,
+      `【Same-Group Reference】\nThe same-group residence names are ${r.sameGroupHouses.map((value) => EN_GUA[value] || value).join(', ')}. This is a classification reference, not evidence that a residence will cause a personal outcome.`,
+      selected
+        ? `【Selected Residence】\nThe submitted sitting direction is ${EN_DIRECTION[selected.sittingMountain] || selected.sittingMountain}, with the opposite facing direction ${EN_DIRECTION[selected.facing] || selected.facing}. The selected residence is ${EN_GUA[selected.zhaiGua] || selected.zhaiGua}. The eight category names are traditional labels only; they do not prescribe room functions or guarantee outcomes.`
+        : '【Selected Residence】\nNo sitting direction was submitted, so no residence chart was assumed or generated.',
+      '【On-Site Checks】\nMeasure the actual compass bearing, confirm which facade defines sitting and facing, and record the floor plan and site conditions. Use these facts before making any practical space decision.',
+    ]);
+    return;
   }
+  if (lang === 'zh-TW') {
+    yield* streamFengshuiParts([
+      `【計算口徑】\n本結果按公曆出生年使用具名的八宅命卦口徑。命卦為 ${r.mingguaName}（${r.minggua}），屬${r.group === 'east' ? '東四命' : '西四命'}。本次未採立春或農曆年界。`,
+      `【同組參考】\n同組宅名為 ${r.sameGroupHouses.join('、')}。這只是分類參考，不代表住宅會造成特定健康、財富、關係或事業結果。`,
+      selected
+        ? `【所選宅盤】\n填報坐向為坐${selected.sittingMountain}朝${selected.facing}，宅名為${selected.zhaiGua}。八個遊年名目只作傳統分類，不據此指定房間用途或保證結果。`
+        : '【所選宅盤】\n未填住宅坐向，因此系統沒有假設住宅，也沒有生成宅盤。',
+      '【現場核對】\n請先實測羅盤度數，確認哪一面作坐、哪一面作向，並補充平面圖與周邊現況，再討論任何實際空間安排。',
+    ]);
+    return;
+  }
+  yield* streamFengshuiParts([
+    `【计算口径】\n本结果按公历出生年使用具名的八宅命卦口径。命卦为 ${r.mingguaName}（${r.minggua}），属${r.group === 'east' ? '东四命' : '西四命'}。本次未采用立春或农历年界。`,
+    `【同组参考】\n同组宅名为 ${r.sameGroupHouses.join('、')}。这只是分类参考，不代表住宅会造成特定健康、财富、关系或事业结果。`,
+    selected
+      ? `【所选宅盘】\n填报坐向为坐${selected.sittingMountain}朝${selected.facing}，宅名为${selected.zhaiGua}。八个游年名目只作传统分类，不据此指定房间用途或保证结果。`
+      : '【所选宅盘】\n未填住宅坐向，因此系统没有假设住宅，也没有生成宅盘。',
+    '【现场核对】\n请先实测罗盘度数，确认哪一面作坐、哪一面作向，并补充平面图与周边现状，再讨论任何实际空间安排。',
+  ]);
 }
-
-// ============================================================================
-// 阳宅分析 mock — 玄空飞星 + 八宅游年 + 流年星
-// ============================================================================
 
 export async function* mockFengshuiHouseStream(
-  ctx: import('@/lib/fengshui/prompts').FengshuiHouseContext
+  ctx: import('@/lib/fengshui/prompts').FengshuiHouseContext,
+  language?: string
 ): AsyncGenerator<string, void, void> {
   const r = ctx.result;
-  const i = ctx.input;
-
-  const overview = `【宅基格局】
-你家是${r.zhaiGua},坐${i.sittingMountain}朝${r.facing},入住年份 ${i.moveInYear} 落在${r.yunPeriod}。这个元运背景下,整体格局属于${r.yun === 9 ? '九运当旺期 — 利南方/文化/科技/创意产业,2024-2043 是你家的核心风水期' : r.yun === 8 ? '八运退气期 — 艮土还有余气,不动产相关运势仍有支撑' : '过渡期,需要看流年配合'}。
-
-山向关系上,你的坐山是${r.board.mountainYinYang === 'yang' ? '阳山' : '阴山'},立向是${r.board.facingYinYang === 'yang' ? '阳向' : '阴向'},${r.board.shanXiangRelation === 'different' ? '阴阳不同,山向配合得当,这种格局相对理想' : '阴阳相同,属于上山下水,要重点关注飞星配合'}。
-
-${i.layoutDescription ? `你提到户型:"${i.layoutDescription}"。这是后续化解和布局的关键参考。` : ''}
-
-`;
-
-  const master = `【当旺财位】
-你家当旺位在 ${r.prosperousDirection}方 (宫位 ${r.prosperousGong})。这是${r.yun === 9 ? '九运 (2024-2043) 最旺的方向 — 离火当令,主文化、科技、女性、名气' : `${r.yunPeriod}最旺的方向`},放在这里的东西最容易"被看见、被重视"。
-
-具体怎么布置:
-- 大门: 如果大门方向能改,优先把门开在 ${r.prosperousDirection}方,这是最直接的纳气方式
-- 玄关/客厅: 这是进门第一眼看到的空间,放山水画/红木家具/暖色调装饰
-- 财位: 保险柜、钱包、贵重物品放这里。如果已经是书房或者主卧,这是好事
-- 办公位: 居家办公的话,书桌朝向 ${r.prosperousDirection}方,做事顺水推舟
-- 厨房: 厨房代表"财库",如果灶台位置接近 ${r.prosperousDirection}方,这家烟火气足,财气自然来
-
-如果以上空间都已经定了不能改 — 也别折腾。重点是把 ${r.prosperousDirection}方 那个角落保持干净、明亮、通风,不要堆杂物。
-
-`;
-
-  const targeted = `【凶煞方位】
-重点关注这 3 个方位:
-
-⚠️ 五黄位 (${r.wuHuangDirection}方): 这是灾病位,本年(2026 丙午年) 尤其忌动土 — 如果你近期要装修或打孔,绝对避开这个方位。如果这个位置恰好是厨房或卧室门,化解:常关此方位的门窗,放一串铜钱或铜器(铜泄五黄土气)。
-
-⚠️ 二黑位 (${r.erHeiDirection}方): 病符位,主疾病 — 老人、妇女、病人特别避开。这里不要做卧室,不要做书房。如果已经是,化解:保持通风,挂一个金属风铃,或者放一个铜葫芦。
-
-⚠️ 七赤位 (${r.decliningDirection}方): 失令位,主口舌是非、破财 — 这里不要放贵重物品,不要做主卧。如果大门在这方位,出门在外要特别注意言行,避免与人冲突。
-
-化解原则:移形易位 > 摆件。能调整家具位置,比任何风水物件都管用。如果你已经定了户型不能大改,放一盆阔叶绿植在凶位,绿色泄金水之煞,有奇效。
-
-`;
-
-  const action = `【堪舆子寄语】
-风水为辅,人为为主。《宅经》云:"地善则苗茂,宅吉则人荣"。地善与宅吉,终究要人去耕去住,才有苗茂人荣。
-
-你家坐${i.sittingMountain}朝${r.facing},${r.yunPeriod}当旺位在${r.prosperousDirection}方 — 这些是基础分。但家里住得舒不舒服、家人关系好不好、事业顺不顺畅,99% 取决于你和家人每天怎么相处、怎么对待彼此、怎么面对选择。
-
-具体建议:这周回家拿指南针,站在你家中心点,实测 8 个方位的实际方向(允许有 5° 误差)。然后把这张分析对号入座 — 哪些已经对齐,哪些需要小调整,一目了然。
-
-该来的运气,在 ${r.prosperousDirection}方 等你。
-
-`;
-
-  const _full3 = overview + master + targeted + action;
-  for (const part of [overview, master, targeted, action]) {
-    await new Promise((r) => setTimeout(r, 250));
-    yield part;
+  const lang = fengshuiLanguage(language);
+  const status = r.orientationConsistency === 'needs-measurement-review'
+    ? (lang === 'en' ? 'needs a measurement review' : lang === 'zh-TW' ? '需要重新測量' : '需要重新测量')
+    : r.orientationConsistency === 'reported-opposite'
+      ? (lang === 'en' ? 'reported directions are opposite' : lang === 'zh-TW' ? '填報坐向互為對向' : '填报坐向互为对向')
+      : (lang === 'en' ? 'facing was derived as the opposite' : lang === 'zh-TW' ? '朝向由坐山對向推導' : '朝向由坐山对向推导');
+  if (lang === 'en') {
+    yield* streamFengshuiParts([
+      `【Input Facts】\nThe submitted sitting direction is ${EN_DIRECTION[r.sittingMountain] || r.sittingMountain}. Its geometric opposite is ${EN_DIRECTION[r.expectedFacing] || r.expectedFacing}. The named residence category is ${EN_GUA[r.zhaiGua] || r.zhaiGua}.`,
+      `【Orientation Check】\nOrientation status: ${status}. ${r.reportedFacing ? `The reported facing direction is ${EN_DIRECTION[r.reportedFacing] || r.reportedFacing}.` : 'No separate facing direction was reported.'}`,
+      '【Missing Evidence】\nA 24-mountain compass degree, verified construction or major-renovation period, floor plan, and site survey are missing. A flying-star board was intentionally not computed.',
+      '【Next Checks】\nMeasure the bearing at more than one stable location, verify the building period from records, and inspect light, ventilation, moisture, noise, structure, access, and safety using appropriate professionals.',
+    ]);
+    return;
   }
+  const traditional = lang === 'zh-TW';
+  yield* streamFengshuiParts(traditional ? [
+    `【輸入事實】\n填報坐山為${r.sittingMountain}，幾何對向為${r.expectedFacing}，宅名為${r.zhaiGua}。`,
+    `【坐向核對】\n坐向狀態為${status}。${r.reportedFacing ? `另填朝向為${r.reportedFacing}。` : '沒有另填朝向。'}`,
+    '【缺失證據】\n目前缺少二十四山精確度數、可核實的建成或大修時間、平面圖與現場勘查，因此刻意不生成飛星盤。',
+    '【下一步核對】\n請在穩定位置多次實測度數，核對建築檔案，並按採光、通風、潮濕、噪聲、結構、動線與安全逐項檢查；專業問題交由相應專業人員。',
+  ] : [
+    `【输入事实】\n填报坐山为${r.sittingMountain}，几何对向为${r.expectedFacing}，宅名为${r.zhaiGua}。`,
+    `【坐向核对】\n坐向状态为${status}。${r.reportedFacing ? `另填朝向为${r.reportedFacing}。` : '没有另填朝向。'}`,
+    '【缺失证据】\n目前缺少二十四山精确度数、可核实的建成或大修时间、平面图与现场勘查，因此刻意不生成飞星盘。',
+    '【下一步核对】\n请在稳定位置多次实测度数，核对建筑档案，并按采光、通风、潮湿、噪声、结构、动线与安全逐项检查；专业问题交由相应专业人员。',
+  ]);
 }
-
-// ============================================================================
-// 择日 mock — 列出吉日凶日 + 入宅方向建议
-// ============================================================================
 
 export async function* mockFengshuiDateStream(
-  ctx: import('@/lib/fengshui/prompts').FengshuiDateContext
+  ctx: import('@/lib/fengshui/prompts').FengshuiDateContext,
+  language?: string
 ): AsyncGenerator<string, void, void> {
   const r = ctx.result;
-  const i = ctx.input;
-  const eventNames: Record<string, string> = {
-    moveIn: '入宅/乔迁',
-    open: '开业/开市',
-    marry: '婚嫁',
-    renovate: '装修/动土',
-  };
-  const eventName = eventNames[i.eventType] || i.eventType;
-
-  const topPickLines = r.topPicks.map((d, idx) => `  ${idx + 1}. ${d.date} (${d.ganzhi}日 · ${d.jianXing}) — ${d.level} · 宜${d.yi.join('/') || '一般'}`).join('\n');
-  const avoidLines = r.avoidDays.map((d, idx) => `  ${idx + 1}. ${d.date} (${d.ganzhi}日 · ${d.jianXing}) — ${d.level}${d.isYearBreak ? ' · 岁破' : ''}${d.clashesUser ? ' · 冲生肖' : ''}`).join('\n');
-
-  const overview = `【吉凶概览】
-你${eventName}的时间窗口是 ${i.startDate} 到 ${i.endDate},共 ${r.range.days} 天。今年是 ${i.startDate.slice(0, 4)} 年,太岁在 ${r.taiSuiDirection} 方,三煞在 ${r.sanShaDirection} 方 — 这两个方位今年忌动土,装修时绕开。
-
-${r.userZodiac ? `你属 ${r.userZodiac},看下面的日期时,冲 ${r.userZodiac} 的日子(日支与生肖对冲,如子午冲、丑未冲等)也要避开。` : ''}
-整体来看,这 ${r.range.days} 天里有 ${r.topPicks.length} 天非常适合,也有 ${r.avoidDays.length} 天务必避开。中间的日期属于"平",做不做都行,选吉日更稳。
-
-`;
-
-  const master = `【三日详解】
-按推荐顺序,这 3 天最适合${eventName}:
-
-${topPickLines}
-
-为什么这些日子好:
-- 建星为"成"或"开" — 这是十二建星里最吉的两个,主"成就""开创"
-- 不冲你的生肖${r.userZodiac ? `(属 ${r.userZodiac})` : ''}
-- 不犯岁破 (流年太岁冲突)
-- 综合评分最高
-
-具体操作:
-- 入宅/乔迁: 建议上午 9-11 点 (巳时),阳光最好,先放祖先牌位再放家具
-- 开业: 建议上午 8-10 点开门营业,第一单最好找熟人或回头客
-- 婚嫁: 上午 11-13 点办仪式最佳 (阳气最旺)
-- 装修/动土: 辰时到午时 (7-13 点) — 避开三煞方 ${r.sanShaDirection}
-
-`;
-
-  const targeted = `【避讳指南】
-这两 ${r.avoidDays.length > 1 ? '天务必避开' : '天务必避开'}:
-
-${avoidLines}
-
-为什么这些日子不行:
-- 建星为"破"或"危" — 主破败、损财、伤丁
-${r.avoidDays.some((d) => d.isYearBreak) ? '- 其中有岁破日 — 流年太岁被冲,本年大环境动荡\n' : ''}${r.avoidDays.some((d) => d.clashesUser) ? `- 其中冲你的生肖 — 当天容易有口舌是非、决策失误\n` : ''}
-如果你必须在这段时间内完成 (比如合同/医生/学位已定),化解方案:
-- 提前一天到寺庙拜太岁 (化解岁破)
-- 当天穿红色衣物或佩戴红色配饰 (化解冲煞)
-- 重要决定/签字避开当天上午 9 点前
-
-`;
-
-  const action = `【堪舆子寄语】
-择日不是"哪天一定好",而是"降低风险的概率分布"。你选的吉日,本质上是在 ${r.range.days} 天里挑出风险最低的 — 同样努力,胜算更大一些。
-
-${eventName}是大事,选吉日能让你和家人更安心 — 安心本身就是最好的开始。但日子选得再好,搬家后不维护、开业后不经营,一样留不住运气。
-
-具体建议:先看你工作日程,确定能配合的 1-2 个候选吉日。如果候选里没有合适的,扩大到 ${i.endDate.slice(0, 7)} 整月或者放宽到下个月重新查 — 不必拘泥。
-
-该来的日子,正在路上。
-
-`;
-
-  const _full4 = overview + master + targeted + action;
-  for (const part of [overview, master, targeted, action]) {
-    await new Promise((r) => setTimeout(r, 250));
-    yield part;
+  const counts = Object.entries(r.officerCounts).map(([key, value]) => `${key}:${value}`).join('、');
+  const lang = fengshuiLanguage(language);
+  if (lang === 'en') {
+    yield* streamFengshuiParts([
+      `【Calendar Facts】\nThe range is ${r.range.start} through ${r.range.end}, covering ${r.range.days} calendar days. The tool records daily stem-branch and twelve-day-officer fields without assigning a score.`,
+      `【Officer Distribution】\nThe period contains ${Object.keys(r.officerCounts).length} officer labels. These labels are a named calendar convention and are not a ranking of dates.`,
+      `【Branch Markers】\n${r.flaggedDates.length} dates contain a branch-comparison marker. A marker does not prove that the planned event will succeed or fail.`,
+      '【Practical Schedule Checks】\nChoose dates using participant availability, contracts, venue access, transport, weather, permits, budgets, and professional requirements. This report does not recommend or prohibit a date.',
+    ]);
+    return;
   }
+  const traditional = lang === 'zh-TW';
+  yield* streamFengshuiParts(traditional ? [
+    `【曆法事實】\n區間為 ${r.range.start} 至 ${r.range.end}，共 ${r.range.days} 個公曆日。工具只記錄干支與十二建星欄位，不為日期評分。`,
+    `【建星分布】\n本區間建星計數為：${counts}。這些是具名曆法分類，不是日期排名。`,
+    `【沖支標記】\n共有 ${r.flaggedDates.length} 日帶有支位比對標記。標記不證明安排一定成功或失敗。`,
+    '【實際安排清單】\n請按參與者時間、合同、場地、交通、天氣、許可、預算與專業要求安排。本報告不推薦或禁止任何日期。',
+  ] : [
+    `【历法事实】\n区间为 ${r.range.start} 至 ${r.range.end}，共 ${r.range.days} 个公历日。工具只记录干支与十二建星字段，不为日期评分。`,
+    `【建星分布】\n本区间建星计数为：${counts}。这些是具名历法分类，不是日期排名。`,
+    `【冲支标记】\n共有 ${r.flaggedDates.length} 日带有支位比对标记。标记不证明安排一定成功或失败。`,
+    '【实际安排清单】\n请按参与者时间、合同、场地、交通、天气、许可、预算与专业要求安排。本报告不推荐或禁止任何日期。',
+  ]);
 }
-
-
-// ============================================================================
-// 煞气识别 mock — 基于命中关键词展开 4 段报告
-// ============================================================================
 
 export async function* mockFengshuiShaStream(
-  ctx: import('@/lib/fengshui/prompts').FengshuiShaContext
+  ctx: import('@/lib/fengshui/prompts').FengshuiShaContext,
+  language?: string
 ): AsyncGenerator<string, void, void> {
   const r = ctx.result;
-  // const _i = ctx.input; // unused — input is in ctx.input, but not used in mock body
-
-  // 第一段: 煞气概览
-  const hitNames = r.hits.map((h) => h.name).join('、') || '无';
-  const overview = `【煞气概览】
-你描述的户型/环境里, 我识别到 ${r.hitCount} 个常见煞气: ${hitNames}。
-整体严重度: ${r.overallSeverity === 'severe' ? '⚠️ 严重 — 建议尽快处理' : r.overallSeverity === 'moderate' ? '中等 — 留意化解' : '轻微 — 可观察'}
-
-风水讲究"峦头为体, 理气为用" — 你描述的外在环境(楼房/道路/户型)是峦头层面, 这正是最优先看的。识别出来的煞气多数能通过"移形易位"化解, 不需要摆件。
-
-`;
-
-  // 第二段: 煞气详解
-  const detailLines = r.hits.map((h, idx) => {
-    const sev = h.severity === 'severe' ? '⚠️ 严重' : h.severity === 'moderate' ? '中等' : '轻微';
-    return `  ${idx + 1}. [${sev}] ${h.name}
-     形态: ${h.form}
-     命中关键词: ${h.matchedKeywords.join('、')}`;
-  }).join('\n');
-  const master = `【煞气详解】
-按严重度排序, 详情:
-
-${detailLines}
-
-每个煞的解读:
-- 外煞 (来自外部环境): 大多是建筑/道路/地形造成, 不在你的控制范围内, 但化解方案是存在的
-- 内煞 (来自房屋格局): 大多可以通过调整家具位置/门向/隔断解决, 这是最容易见效的
-
-`;
-
-  // 第三段: 化解方案
-  const remedyLines = r.hits.map((h, idx) => {
-    return `  ${idx + 1}. ${h.name}: ${h.remedy.join(' → ')}`;
-  }).join('\n');
-  const targeted = `【化解方案】
-按"移形易位 > 摆件"优先级, 每个煞的化解方案:
-
-${remedyLines}
-
-核心原则:
-- **移形易位**: 能挪家具/改门向/加隔断, 强于任何摆件
-- **凸镜朝外**: 化解路冲/壁刀/反弓时, 凸镜一定要朝外(反射煞气), 不是朝内(反而反射吉气)
-- **铜器**: 化解五黄/二黑, 放铜钱/铜葫芦/铜风铃
-- **屏风**: 化解穿堂风/大门对后门, 玄关处设半高柜+珠帘
-
-如果你已经定了户型不能大改, 放一盆阔叶绿植在凶位(绿色泄金水之煞) + 保持凶位空间明亮通风, 都有效果。
-
-`;
-
-  // 第四段: 堪舆子寄语
-  const action = `【堪舆子寄语】
-风水为辅, 人为为主。《宅经》云:"地善则苗茂, 宅吉则人荣"。地善与宅吉, 终究要人去耕去住, 才有苗茂人荣。
-
-识别到的煞气只是"隐患", 不是"判决"。多数情况下, 你的居住习惯、家庭关系、工作态度比风水重要 10 倍。
-
-具体建议:这周拿指南针重新确认你家大门朝向(允许有 5° 误差), 然后对照上面的化解方案, 选 1-2 个最容易做的(比如挪家具/加屏风), 先试一周。家里感觉"顺"了, 再做下一个。
-
-该顺的时候, 自会顺。
-
-`;
-
-  const _full5 = overview + master + targeted + action;
-  for (const part of [overview, master, targeted, action]) {
-    await new Promise((r) => setTimeout(r, 250));
-    yield part;
+  const lang = fengshuiLanguage(language);
+  if (lang === 'en') {
+    yield* streamFengshuiParts([
+      `【Matched Text】\nThe keyword matcher found ${r.hitCount} observation label(s) in the submitted description. This is text matching only and does not confirm the physical site.`,
+      '【Observation Hypotheses】\nEach label is a hypothesis about a visible or measurable condition such as traffic, light, noise, moisture, privacy, ventilation, clearance, or access.',
+      '【On-Site Checks】\nVerify alignment, distance, timing, noise, light, moisture, structural condition, traffic, and actual use. Record measurements or photographs where appropriate.',
+      '【Professional Boundaries】\nSafety, structure, moisture, trees, traffic, and building services require qualified inspection. No object, charm, mirror, or ritual is prescribed.',
+    ]);
+    return;
   }
+  const traditional = lang === 'zh-TW';
+  yield* streamFengshuiParts(traditional ? [
+    `【命中文字】\n關鍵詞比對在描述中找到 ${r.hitCount} 個觀察標籤。這只是文字匹配，不能確認現場真實狀況。`,
+    '【觀察假設】\n每個標籤只形成待核對假設，例如交通、光線、噪聲、潮濕、隱私、通風、淨高或動線是否真的受影響。',
+    '【現場核對】\n請核對軸線、距離、時段、噪聲、光線、潮濕、結構、車流與實際使用，必要時留下測量或照片記錄。',
+    '【專業邊界】\n安全、結構、潮濕、樹木、交通與設備問題應交由合格專業人員。這裡不建議任何物件、鏡子、符咒或儀式。',
+  ] : [
+    `【命中文本】\n关键词匹配在描述中找到 ${r.hitCount} 个观察标签。这只是文本匹配，不能确认现场真实状况。`,
+    '【观察假设】\n每个标签只形成待核对假设，例如交通、光线、噪声、潮湿、隐私、通风、净高或动线是否真的受影响。',
+    '【现场核对】\n请核对轴线、距离、时段、噪声、光线、潮湿、结构、车流与实际使用，必要时留下测量或照片记录。',
+    '【专业边界】\n安全、结构、潮湿、树木、交通与设备问题应交由合格专业人员。这里不建议任何物件、镜子、符咒或仪式。',
+  ]);
 }
 
-
-// ============================================================================
-// 八字配合风水 mock — 用神 → 方位/颜色/材质 4 段报告
-// ============================================================================
-
 export async function* mockFengshuiBaziStream(
-  ctx: import('@/lib/fengshui/prompts').FengshuiBaziContext
+  ctx: import('@/lib/fengshui/prompts').FengshuiBaziContext,
+  language?: string
 ): AsyncGenerator<string, void, void> {
   const r = ctx.result;
-  // const _i = ctx.input; // (not used in bazi mock body)
-
-  const overview = `【命盘画像】
-你是 ${r.bazi.dayMaster} (${r.bazi.dayMasterElement}) 日主, 整体旺衰 ${r.bazi.strongWeak}。你的用神是 ${r.bazi.useGod} (对应五行: ${r.primaryElement}), 这是你命中"最需要"的五行 — 无论选房、穿衣、摆件,都围绕这个用神来。
-
-${r.bazi.likeGod ? `喜神 ${r.bazi.likeGod} (对应五行: ${r.secondaryElement || '同用神'}) 是次要辅助。` : ''}
-${r.bazi.avoidGod ? `忌神 ${r.bazi.avoidGod} (对应五行: ${r.avoidedElement || '无'}) 是要避开的 — 方位/颜色/材质都不能碰。` : ''}
-
-用神对海外华人最实用 — 买房看朝向, 装修看颜色, 选摆件看材质, 都是同一个核心: 让你的"用神五行"在家中处于"得力"位置。
-
-`;
-
-  const master = `【方位布局】
-按你的用神 (${r.primaryElement}), 家中最佳方位布局:
-
-🏠 **主卧朝向**: ${r.directions.bedroom} 方 (用神主方位)
-- 床头的墙应朝着 ${r.directions.bedroom} 方 (即床头朝 ${r.directions.bedroom} 方睡)
-- 卧室窗户应在 ${r.directions.bedroom} 方 (自然光从用神方进入)
-- 不宜把主卧安排在 ${r.directions.avoided.join('、')} 方 (忌神方位, 伤身)
-
-📚 **书房/办公**: ${r.directions.study} 方 (用神主方位, 利事业)
-- 书桌摆放: 面向 ${r.directions.study} 方 (工作时"背靠实墙, 面朝用神")
-- 书架在 ${r.directions.bedroom} 方墙面 (背后有靠, 前方开阔)
-
-🚪 **大门朝向**: ${r.directions.mainDoor} 方 (喜神方, 利纳气)
-- 如果大门朝向已定无法改, 在 ${r.directions.mainDoor} 方的玄关/门口位置放置: 鞋柜、衣帽镜、绿植等"进门第一眼"元素
-- 这个方位的气口最旺, 放你最重要的东西 (财位/办公桌的延伸)
-
-次方位 ${r.directions.secondary.join('、')} 也可用 — 比如厨房/餐厅放次方位。
-
-`;
-
-  const targeted = `【颜色材质】
-按用神 (${r.primaryElement}), 你的吉祥颜色 + 材质:
-
-🎨 **适合穿/用**:
-- 颜色: ${r.colors.lucky.join('、')}
-- 中性色: ${r.colors.neutral.join('、')} (不会出错)
-- 材质: ${r.materials.lucky.join('、')}
-- 适合摆件: ${r.materials.decor.join('、')}
-
-${r.colors.avoid.length > 0 ? `🚫 **避开**: ${r.colors.avoid.join('、')} (忌神对应色, 用了伤身)` : ''}
-
-具体场景:
-- **衣服**: 每天穿 ${r.colors.lucky[0]} 或 ${r.colors.lucky[1]} (避开 ${r.colors.avoid[0] || '黑灰'})
-- **家居**: 沙发/床品选 ${r.colors.lucky[0]}, 窗帘/地毯选中性色
-- **摆件**: 在 ${r.directions.bedroom} 方 (用神主方位) 放 ${r.materials.decor[0]} 或 ${r.materials.lucky[0]} 制品
-- **避免**: 家里不要大面积用 ${r.colors.avoid[0] || '忌色'}, 尤其不要放在 ${r.directions.avoided[0]} 方 (忌神方位)
-
-`;
-
-  const action = `【堪舆子寄语】
-风水为辅, 人为为主。《宅经》云:"地善则苗茂, 宅吉则人荣"。地善与宅吉, 终究要人去耕去住, 才有苗茂人荣。
-
-你的八字用神是 ${r.primaryElement}, 这是你的"生命密码" — 不是宿命, 是倾向。围绕 ${r.primaryElement} 的方位/颜色/材质去安排生活, 是在"顺势" — 顺势比逆势容易, 但 99% 取决于你每天做什么、跟谁在一起。
-
-具体建议:这周在家拿指南针, 测一下主卧窗户/床头方位。如果跟用神 (${r.directions.bedroom} 方) 对得上, 安心住; 如果不对, 把床头方向调整到 ${r.directions.bedroom} 方 (床架子不动, 枕头方向调整即可) — 这是成本最低的调整。
-
-该顺的势, 已经在路上。
-
-`;
-
-  const _full = overview + master + targeted + action;
-  for (const part of [overview, master, targeted, action]) {
-    await new Promise((r) => setTimeout(r, 250));
-    yield part;
+  const lang = fengshuiLanguage(language);
+  if (lang === 'en') {
+    yield* streamFengshuiParts([
+      `【Ba Zi Facts】\nThe computed day master is ${EN_STEM[r.bazi.dayMaster] || 'the recorded stem'}. The primary element used for this product theme is ${EN_ELEMENT[r.primaryElement] || 'the recorded element'}.`,
+      '【Mapping Convention】\nThe element-to-direction, color, and material links are editorial cultural correspondences. They are not universal facts or evidence that a space will cause an outcome.',
+      `【Space Theme】\nThe optional primary visual theme is ${EN_ELEMENT[r.theme.primary.element] || r.theme.primary.element}, associated here with the ${EN_DIRECTION[r.theme.primary.direction] || r.theme.primary.direction} direction. Use it only as a design mood if it suits the actual room and user preference.`,
+      '【Practical Checks】\nDecide layouts using ergonomics, daylight, ventilation, circulation, structure, maintenance, accessibility, and preference. Do not move a bed, door, desk, or wall because of this theme alone.',
+    ]);
+    return;
   }
+  const traditional = lang === 'zh-TW';
+  yield* streamFengshuiParts(traditional ? [
+    `【八字事實】\n排盤日主為${r.bazi.dayMaster}，本產品空間主題採用的主要五行為${r.primaryElement}。`,
+    '【對應口徑】\n五行與方位、顏色、材質的連結屬產品編輯性的文化對應，不是普遍事實，也不能證明空間會造成某種結果。',
+    `【空間主題】\n可選主題為${r.theme.primary.element}，在本產品中對應${r.theme.primary.direction}與一組顏色、材質。只有在符合房間條件與個人偏好時才作視覺靈感。`,
+    '【實際核對】\n請按人體工學、採光、通風、動線、結構、維護、無障礙與偏好決定布局，不要單憑本主題移動床、門、書桌或牆體。',
+  ] : [
+    `【八字事实】\n排盘日主为${r.bazi.dayMaster}，本产品空间主题采用的主要五行为${r.primaryElement}。`,
+    '【对应口径】\n五行与方位、颜色、材质的连接属产品编辑性的文化对应，不是普遍事实，也不能证明空间会造成某种结果。',
+    `【空间主题】\n可选主题为${r.theme.primary.element}，在本产品中对应${r.theme.primary.direction}和一组颜色、材质。只有在符合房间条件与个人偏好时才作视觉灵感。`,
+    '【实际核对】\n请按人体工学、采光、通风、动线、结构、维护、无障碍和偏好决定布局，不要单凭本主题移动床、门、书桌或墙体。',
+  ]);
 }

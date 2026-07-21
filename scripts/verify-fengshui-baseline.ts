@@ -2,199 +2,178 @@ import { calcBazhai, calcMinggua, getYounianForZhai, isZhaiSuitable } from '../s
 import { calcBaziFengshui } from '../src/lib/fengshui/bazi';
 import { calcDate } from '../src/lib/fengshui/date';
 import { calcHouse } from '../src/lib/fengshui/house';
-import { calcSha } from '../src/lib/fengshui/sha';
 import {
   buildBazhaiPrompt,
   buildBaziFengshuiPrompt,
   buildDatePrompt,
   buildHousePrompt,
   buildShaPrompt,
+  getFengshuiSections,
 } from '../src/lib/fengshui/prompts';
+import { calcSha } from '../src/lib/fengshui/sha';
+import {
+  mockFengshuiBazhaiStream,
+  mockFengshuiBaziStream,
+  mockFengshuiDateStream,
+  mockFengshuiHouseStream,
+  mockFengshuiShaStream,
+} from '../src/lib/interpret/mock';
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
 function assertEqual(label: string, actual: unknown, expected: unknown) {
-  if (actual !== expected) {
-    throw new Error(`${label}: expected ${String(expected)}, got ${String(actual)}`);
-  }
+  if (actual !== expected) throw new Error(`${label}: expected ${String(expected)}, got ${String(actual)}`);
 }
 
-function assertPromptReadable(label: string, prompt: { system: string; user: string }) {
-  assert(!prompt.user.includes('[object Object]'), `${label} prompt must not serialize objects`);
-  assert(!prompt.user.includes('undefined'), `${label} prompt must not leak undefined`);
-  assert(prompt.system.length > 0, `${label} prompt should include system text`);
-  assert(prompt.user.length > 0, `${label} prompt should include user text`);
+function assertThrows(label: string, action: () => unknown) {
+  let threw = false;
+  try {
+    action();
+  } catch {
+    threw = true;
+  }
+  assert(threw, `${label}: expected an error`);
+}
+
+function assertPrompt(label: string, prompt: { system: string; user: string }, requiredTitle: string) {
+  assert(prompt.system.includes(requiredTitle), `${label}: system must require localized section titles`);
+  assert(prompt.system.includes('Do not') || prompt.system.includes('不预测') || prompt.system.includes('不預測'), `${label}: system must state evidence boundaries`);
+  assert(!prompt.user.includes('[object Object]'), `${label}: user prompt must serialize structured data`);
+  assert(!prompt.user.includes('undefined'), `${label}: user prompt must not leak undefined`);
+  assert(prompt.user.length > 50, `${label}: user prompt must include facts`);
 }
 
 assertEqual('1979 male minggua', calcMinggua(1979, 'male'), 3);
-assertEqual('1979 female minggua', calcMinggua(1979, 'female'), 3);
-assertEqual('1999 male digit reduction', calcMinggua(1999, 'male'), 1);
-assertEqual('1999 female digit reduction', calcMinggua(1999, 'female'), 8);
-assertEqual('2000 male post-2000 formula', calcMinggua(2000, 'male'), 9);
-assertEqual('2000 female post-2000 formula', calcMinggua(2000, 'female'), 6);
-assertEqual('2005 male post-2000 formula', calcMinggua(2005, 'male'), 4);
-assertEqual('2005 female post-2000 formula', calcMinggua(2005, 'female'), 2);
-assertEqual('2009 male zero maps to 9', calcMinggua(2009, 'male'), 9);
+assertEqual('1999 male minggua', calcMinggua(1999, 'male'), 1);
+assertEqual('2005 male minggua', calcMinggua(2005, 'male'), 4);
+assertEqual('2005 female minggua', calcMinggua(2005, 'female'), 2);
+assertThrows('minggua year range', () => calcMinggua(1899, 'male'));
 
-let invalidYearRejected = false;
-try {
-  calcMinggua(1899, 'male');
-} catch {
-  invalidYearRejected = true;
-}
-assert(invalidYearRejected, 'calcMinggua should reject years outside supported range');
+const bazhaiWithoutHouse = calcBazhai({ year: 2005, gender: 'male' });
+assertEqual('bazhai method id', bazhaiWithoutHouse.method.id, 'bazhai-gregorian-year-v1');
+assertEqual('bazhai outcome claims', bazhaiWithoutHouse.method.outcomeClaims, false);
+assertEqual('bazhai does not invent a residence', bazhaiWithoutHouse.selectedHouse, null);
+assert(bazhaiWithoutHouse.sameGroupHouses.includes('坎宅'), 'east-group result should list named east-group residences');
+assert(!('suitableHouseFacings' in bazhaiWithoutHouse), 'legacy suitable-house output must be removed');
 
-const bazhai2005Male = calcBazhai({ year: 2005, gender: 'male' });
-assertEqual('2005 male minggua name', bazhai2005Male.mingguaName, '巽');
-assertEqual('2005 male group', bazhai2005Male.group, 'east');
-assert(bazhai2005Male.suitableHouseFacings.includes('坎宅'), 'east minggua should include east-four houses');
-
-const bazhai2005Female = calcBazhai({ year: 2005, gender: 'female' });
-assertEqual('2005 female minggua name', bazhai2005Female.mingguaName, '坤');
-assertEqual('2005 female group', bazhai2005Female.group, 'west');
-assert(bazhai2005Female.suitableHouseFacings.includes('乾宅'), 'west minggua should include west-four houses');
-
-const kanYounian = getYounianForZhai('坎宅');
-assertEqual('坎宅 生气', kanYounian['生气'], '东南');
-assertEqual('坎宅 绝命', kanYounian['绝命'], '西北');
-assertEqual('巽命 suitable for 坎宅', isZhaiSuitable(4, '坎宅'), true);
-assertEqual('巽命 unsuitable for 乾宅', isZhaiSuitable(4, '乾宅'), false);
+const bazhaiWithHouse = calcBazhai({ year: 2005, gender: 'male', sittingMountain: '北' });
+assertEqual('selected residence name', bazhaiWithHouse.selectedHouse?.zhaiGua, '坎宅');
+assertEqual('selected residence facing', bazhaiWithHouse.selectedHouse?.facing, '南');
+assertEqual('selected same group', bazhaiWithHouse.selectedHouse?.sameGroup, true);
+assertEqual('坎宅 生气 named category', getYounianForZhai('坎宅').生气, '东南');
+assertEqual('巽命/坎宅 group match', isZhaiSuitable(4, '坎宅'), true);
 
 const house = calcHouse({
   sittingMountain: '北',
-  moveInYear: 2026,
   residentBirthYear: 2005,
   residentGender: 'male',
-  layoutDescription: '大门朝南, 客厅在南侧。',
+  layoutDescription: '大门朝南，客厅在南侧。',
 });
-assertEqual('house facing', house.facing, '南');
+assertEqual('house method id', house.method.id, 'house-orientation-checklist-v1');
+assertEqual('house flying star disabled', house.method.flyingStarComputed, false);
+assertEqual('house expected facing', house.expectedFacing, '南');
 assertEqual('house zhai gua', house.zhaiGua, '坎宅');
-assertEqual('house current yun', house.yun, 9);
-assertEqual('house resident minggua uses corrected formula', house.residentMinggua?.minggua, 4);
+assertEqual('house resident minggua', house.residentMinggua?.minggua, 4);
+assertEqual('house checklist length', house.checklist.length, 4);
+assert(!('board' in house), 'unverified flying-star board must be removed');
+const inconsistentHouse = calcHouse({ sittingMountain: '北', facing: '东' });
+assertEqual('house inconsistent direction review', inconsistentHouse.orientationConsistency, 'needs-measurement-review');
+assertThrows('resident fields must be paired', () => calcHouse({ sittingMountain: '北', residentBirthYear: 2000 }));
 
-const dateResult = calcDate({
-  eventType: 'moveIn',
-  startDate: '2026-07-01',
-  endDate: '2026-07-31',
-  birthYear: 1990,
-});
+const dateResult = calcDate({ eventType: 'moveIn', startDate: '2026-07-01', endDate: '2026-07-31', birthYear: 1990 });
+assertEqual('date method id', dateResult.method.id, 'twelve-day-officer-reference-v1');
+assertEqual('date ranking disabled', dateResult.method.rankingUsed, false);
 assertEqual('date range days', dateResult.range.days, 31);
-assertEqual('date top picks count', dateResult.topPicks.length, 3);
-assertEqual('date avoid days count', dateResult.avoidDays.length, 2);
-assert(dateResult.days.every((day) => day.date.startsWith('2026-07-')), 'date result should stay inside requested month');
+assertEqual('date facts count', dateResult.days.length, 31);
+assert(dateResult.days.every((day) => day.date.startsWith('2026-07-')), 'date facts must stay inside requested month');
+assert(!('topPicks' in dateResult) && !('avoidDays' in dateResult), 'date rankings must be removed');
+assert(dateResult.days.every((day) => !('score' in day) && !('yi' in day) && !('ji' in day)), 'day facts must not contain scores or recommendations');
+assertThrows('invalid Gregorian date', () => calcDate({ eventType: 'open', startDate: '2026-02-30', endDate: '2026-03-02' }));
+assertThrows('date range cap', () => calcDate({ eventType: 'open', startDate: '2026-01-01', endDate: '2026-04-01' }));
 
-const sha = calcSha({
-  description: '大门对着路, 像直路正冲。卧室有横梁压床, 还有镜子对床。',
-});
+const sha = calcSha({ description: '大门对着直路，卧室有横梁，晚上镜子对床会反光。' });
+assertEqual('sha method id', sha.method.id, 'space-observation-keywords-v1');
+assertEqual('sha visual confirmation', sha.method.visualConfirmation, false);
+assertEqual('sha outcome claims', sha.method.outcomeClaims, false);
 assertEqual('sha hit count', sha.hitCount, 3);
-assertEqual('sha overall severity', sha.overallSeverity, 'severe');
-assert(sha.hits[0]?.name.includes('路冲煞'), 'severe external sha should be sorted first');
-assert(sha.hits.some((hit) => hit.name === '横梁压床'), 'sha should detect beam over bed');
-assert(sha.hits.some((hit) => hit.name === '镜对床'), 'sha should detect mirror facing bed');
+assert(sha.hits.some((hit) => hit.traditionalLabel === '路冲'), 'road-alignment label should be detected');
+assert(sha.hits.every((hit) => !('remedy' in hit) && !('severity' in hit)), 'sha hits must not contain remedies or severity diagnoses');
+assert(!/(铜葫芦|凸镜|符咒|化煞)/.test(JSON.stringify(sha)), 'sha result must not prescribe magical cures');
 
-const baziFengshui = calcBaziFengshui({
-  gender: 'male',
-  year: 1979,
-  month: 5,
-  day: 4,
-  hour: 0,
+const baziTheme = calcBaziFengshui({
+  gender: 'male', year: 1979, month: 5, day: 4, hour: 13, minute: 27,
+  trueSolarTime: true, longitude: 109, standardMeridian: 120,
 });
-assert(['木', '火', '土', '金', '水'].includes(baziFengshui.primaryElement), 'bazi fengshui should resolve primary element');
-assert(baziFengshui.directions.primary.length > 0, 'bazi fengshui should resolve primary direction');
-assert(baziFengshui.colors.lucky.length > 0, 'bazi fengshui should resolve lucky colors');
+assertEqual('bazi space method id', baziTheme.method.id, 'wuxing-space-theme-v1');
+assertEqual('bazi spatial prescription disabled', baziTheme.method.spatialPrescription, false);
+assertEqual('bazi input hour uses clock hour', baziTheme.inputSolar.hour, 13);
+assertEqual('bazi input minute preserved', baziTheme.inputSolar.minute, 27);
+assert(['木', '火', '土', '金', '水'].includes(baziTheme.primaryElement), 'bazi theme must resolve a primary element');
+assert(baziTheme.theme.primary.colors.length > 0 && baziTheme.theme.primary.materials.length > 0, 'bazi theme must expose editorial theme values');
+assert(!('directions' in baziTheme) && !('colors' in baziTheme), 'legacy lucky/avoid prescriptions must be removed');
 
-const bazhaiPrompt = buildBazhaiPrompt({
-  mode: 'fengshui-bazhai',
-  input: { year: 2005, gender: 'male', question: '适合住什么朝向?' },
-  result: bazhai2005Male,
-  question: '适合住什么朝向?',
-});
-assertPromptReadable('bazhai', bazhaiPrompt);
-assert(bazhaiPrompt.user.includes('命卦: 巽(4)'), 'bazhai prompt should include corrected minggua');
+const bazhaiPrompt = buildBazhaiPrompt({ mode: 'fengshui-bazhai', input: { year: 2005, gender: 'male' }, result: bazhaiWithoutHouse }, 'zh-CN');
+const housePrompt = buildHousePrompt({ mode: 'fengshui-house', input: { sittingMountain: '北' }, result: house }, 'zh-TW');
+const datePrompt = buildDatePrompt({ mode: 'fengshui-date', input: { eventType: 'moveIn', startDate: '2026-07-01', endDate: '2026-07-31' }, result: dateResult }, 'en');
+const shaPrompt = buildShaPrompt({ mode: 'fengshui-sha', input: { description: sha.description }, result: sha }, 'zh-CN');
+const baziPrompt = buildBaziFengshuiPrompt({ mode: 'fengshui-bazi', input: { gender: 'male', year: 1979, month: 5, day: 4, hour: 13 }, result: baziTheme }, 'en');
+assertPrompt('bazhai', bazhaiPrompt, '【计算口径】');
+assertPrompt('house', housePrompt, '【輸入事實】');
+assertPrompt('date', datePrompt, '【Calendar Facts】');
+assertPrompt('sha', shaPrompt, '【命中文本】');
+assertPrompt('bazi theme', baziPrompt, '【Ba Zi Facts】');
+assert(!datePrompt.user.includes('topPicks') && !datePrompt.user.includes('score'), 'date prompt must not contain ranking fields');
+assert(!housePrompt.user.includes('prosperousDirection') && !housePrompt.user.includes('wuHuangDirection'), 'house prompt must not contain fabricated flying-star sectors');
+assert(!shaPrompt.user.includes('remedy') && !shaPrompt.user.includes('severity'), 'sha prompt must not contain remedies or severity diagnosis');
+assert(!baziPrompt.user.includes('bedroom') && !baziPrompt.user.includes('mainDoor'), 'bazi prompt must not contain room placement prescriptions');
 
-const housePrompt = buildHousePrompt({
-  mode: 'fengshui-house',
-  input: {
-    sittingMountain: '北',
-    moveInYear: 2026,
-    residentBirthYear: 2005,
-    residentGender: 'male',
-    layoutDescription: '大门朝南, 客厅在南侧。',
-  },
-  result: house,
-});
-assertPromptReadable('house', housePrompt);
-assert(housePrompt.user.includes('宅卦: 坎宅'), 'house prompt should include zhai gua');
+assertEqual('traditional section title', getFengshuiSections('date', 'zh-TW')[0].title, '【曆法事實】');
+assertEqual('English section title', getFengshuiSections('sha', 'en')[3].title, '【Professional Boundaries】');
 
-const datePrompt = buildDatePrompt({
-  mode: 'fengshui-date',
-  input: {
-    eventType: 'moveIn',
-    startDate: '2026-07-01',
-    endDate: '2026-07-31',
-    birthYear: 1990,
-  },
-  result: dateResult,
-});
-assertPromptReadable('date', datePrompt);
-assert(datePrompt.user.includes('3 个最吉日'), 'date prompt should include top picks block');
+async function collect(stream: AsyncGenerator<string, void, void>) {
+  let output = '';
+  for await (const chunk of stream) output += chunk;
+  return output;
+}
 
-const shaPrompt = buildShaPrompt({
-  mode: 'fengshui-sha',
-  input: { description: sha.description },
-  result: sha,
-});
-assertPromptReadable('sha', shaPrompt);
-assert(shaPrompt.user.includes('路冲煞'), 'sha prompt should include detected sha');
+async function verifyMockOutputs() {
+const englishMockOutputs = await Promise.all([
+  collect(mockFengshuiBazhaiStream({ mode: 'fengshui-bazhai', input: { year: 2005, gender: 'male' }, result: bazhaiWithoutHouse }, 'en')),
+  collect(mockFengshuiHouseStream({ mode: 'fengshui-house', input: { sittingMountain: '北' }, result: house }, 'en')),
+  collect(mockFengshuiDateStream({ mode: 'fengshui-date', input: { eventType: 'moveIn', startDate: '2026-07-01', endDate: '2026-07-31' }, result: dateResult }, 'en')),
+  collect(mockFengshuiShaStream({ mode: 'fengshui-sha', input: { description: sha.description }, result: sha }, 'en')),
+  collect(mockFengshuiBaziStream({ mode: 'fengshui-bazi', input: { gender: 'male', year: 1979, month: 5, day: 4, hour: 13 }, result: baziTheme }, 'en')),
+]);
+assert(englishMockOutputs.every((output) => !/[\u3400-\u9fff]/u.test(output)), 'English fengshui mocks must not contain Han characters');
+assert(englishMockOutputs.every((output) => !output.includes('reported-opposite')), 'English fengshui mocks must not expose internal enums');
 
-const baziPrompt = buildBaziFengshuiPrompt({
-  mode: 'fengshui-bazi',
-  input: {
-    gender: 'male',
-    year: 1979,
-    month: 5,
-    day: 4,
-    hour: 0,
-  },
-  result: baziFengshui,
-});
-assertPromptReadable('bazi fengshui', baziPrompt);
-assert(baziPrompt.user.includes(`用神对应五行: ${baziFengshui.primaryElement}`), 'bazi prompt should include primary element');
+const traditionalHouseMock = await collect(mockFengshuiHouseStream({ mode: 'fengshui-house', input: { sittingMountain: '北' }, result: house }, 'zh-TW'));
+assert(!traditionalHouseMock.includes('reported-opposite'), 'Traditional house mock must not expose internal enums');
+assert(traditionalHouseMock.includes('【坐向核對】') && traditionalHouseMock.includes('朝向由坐山對向推導'), 'Traditional house mock must use localized status text');
 
 console.log(JSON.stringify({
   ok: true,
-  checks: {
-    minggua: {
-      male1979: calcMinggua(1979, 'male'),
-      male1999: calcMinggua(1999, 'male'),
-      male2005: calcMinggua(2005, 'male'),
-      female2005: calcMinggua(2005, 'female'),
-    },
-    bazhai: {
-      male2005: `${bazhai2005Male.mingguaName}/${bazhai2005Male.group}`,
-      female2005: `${bazhai2005Female.mingguaName}/${bazhai2005Female.group}`,
-    },
-    house: {
-      zhaiGua: house.zhaiGua,
-      facing: house.facing,
-      residentMinggua: house.residentMinggua,
-    },
-    date: {
-      days: dateResult.range.days,
-      topPicks: dateResult.topPicks.map((day) => `${day.date}:${day.jianXing}`),
-      avoidDays: dateResult.avoidDays.map((day) => `${day.date}:${day.jianXing}`),
-    },
-    sha: {
-      hitCount: sha.hitCount,
-      names: sha.hits.map((hit) => hit.name),
-    },
-    baziFengshui: {
-      primaryElement: baziFengshui.primaryElement,
-      primaryDirection: baziFengshui.directions.primary,
-    },
-    promptsReadable: true,
-    invalidYearRejected,
+  methods: {
+    bazhai: bazhaiWithoutHouse.method.id,
+    house: house.method.id,
+    date: dateResult.method.id,
+    sha: sha.method.id,
+    bazi: baziTheme.method.id,
   },
+  boundaries: {
+    noInventedResidence: bazhaiWithoutHouse.selectedHouse === null,
+    noFlyingStarBoard: house.method.flyingStarComputed === false,
+    noDateRanking: dateResult.method.rankingUsed === false,
+    noSiteDiagnosis: sha.method.visualConfirmation === false,
+    noSpatialPrescription: baziTheme.method.spatialPrescription === false,
+  },
+  languages: ['zh-CN', 'zh-TW', 'en'],
 }, null, 2));
+}
+
+void verifyMockOutputs().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -61,11 +61,11 @@ async function runMockStream(ctx: InterpretContext, cb: StreamCallbacks, languag
     else if (ctx.mode === 'naming') stream = mockNamingStream(ctx, language);
     else if (ctx.mode === 'dream') stream = mockDreamStream(ctx, language);
     else if (ctx.mode === 'yinyuan-red') stream = mockYinyuanRedStream(ctx, language);
-    else if (ctx.mode === 'fengshui-bazhai') stream = mockFengshuiBazhaiStream(ctx);
-    else if (ctx.mode === 'fengshui-house') stream = mockFengshuiHouseStream(ctx);
-    else if (ctx.mode === 'fengshui-date') stream = mockFengshuiDateStream(ctx);
-    else if (ctx.mode === 'fengshui-sha') stream = mockFengshuiShaStream(ctx);
-    else if (ctx.mode === 'fengshui-bazi') stream = mockFengshuiBaziStream(ctx);
+    else if (ctx.mode === 'fengshui-bazhai') stream = mockFengshuiBazhaiStream(ctx, language);
+    else if (ctx.mode === 'fengshui-house') stream = mockFengshuiHouseStream(ctx, language);
+    else if (ctx.mode === 'fengshui-date') stream = mockFengshuiDateStream(ctx, language);
+    else if (ctx.mode === 'fengshui-sha') stream = mockFengshuiShaStream(ctx, language);
+    else if (ctx.mode === 'fengshui-bazi') stream = mockFengshuiBaziStream(ctx, language);
     else stream = mockInterpretStream(ctx as any, language);
     for await (const chunk of stream) {
       throwIfAborted(signal);

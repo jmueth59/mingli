@@ -105,9 +105,9 @@ const PAGES: Record<string, PageSEO> = {
     path: "/terms",
   },
   fengshui: {
-    title: "八宅命卦 · 家居风水 AI 解读",
-    description: "你的命卦 + 宜居方位 + 四吉四凶方。基于传统八宅明镜(江南三元世家传承)+ AI 堪舆子解读。当前九运(2024-2043)· 当旺 9(离火)。海外华人远程可做的家居风水工具。",
-    keywords: ["八宅命卦", "家居风水", "堪舆", "风水", "生气位", "延年位", "绝命位", "Bazhai", "Feng Shui", "Ming Gua", "Chinese fengshui", "home orientation", "East Four Life", "West Four Life"],
+    title: "家居风水 · 传统分类与空间核对",
+    description: "提供八宅命卦、住宅坐向、十二建星、空间关键词与五行视觉主题参考，明确区分计算事实、文化名目和现场核对，不作结果预测或空间处方。",
+    keywords: ["八宅命卦", "家居风水", "住宅坐向", "十二建星", "空间观察", "五行主题", "Bazhai", "Feng Shui", "Ming Gua", "home orientation"],
     path: "/fengshui",
   },
 };

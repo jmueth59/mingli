@@ -132,10 +132,10 @@ const DICT = {
     en: "Compare year and day branch Xianchi symbols with the natal chart and five annual branches, separating facts, convention, and practical reflection.",
   },
   "tool.fengshui.title": { zh: "家居风水", en: "Home Feng Shui" },
-  "tool.fengshui.subtitle": { zh: "八宅命卦", en: "Bazhai Ming Gua" },
+  "tool.fengshui.subtitle": { zh: "传统分类与空间核对", en: "Tradition & Space Checks" },
   "tool.fengshui.desc": {
-    zh: "你的命卦 + 宜居方位 + 四吉四凶方。基于传统八宅明镜 + AI 堪舆解读。",
-    en: "Your ming gua + ideal home orientation + 4 auspicious + 4 inauspicious directions. Based on Bazhai Mirror + AI reading.",
+    zh: "区分命卦与历法事实、传统分类和现场观察，不作结果预测或空间处方。",
+    en: "Separate life-gua and calendar facts, traditional categories, and site observations without outcome predictions or spatial prescriptions.",
   },
   "tool.dream.title": { zh: "梦境梳理", en: "Dream Reflection" },
   "tool.dream.subtitle": { zh: "文化意象与现实核对", en: "Cultural Motifs & Reflection" },
