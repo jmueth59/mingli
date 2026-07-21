@@ -1,15 +1,16 @@
-// 起名算法 — 按性别分库 + 喜用神筛选 + 三才五格
-// 算法: 输入姓氏 + 出生 + 性别 → 算出喜用神 → 从对应性别字库筛 → 计算三才五格 → 取 top 3
-// 字库: 100 男 + 100 女 + 50 中性 ≈ 250 字 (去重后约 202), 基础覆盖
-// TODO(Codex): 从康熙字典/起名网/词林正韵扩展到 1000+ 字 + 加 5 行笔画精确版
+// 起名候选字库 — 八字只决定候选字库的五行标签优先级。
+// 汉字五行归类并无统一古法标准；这里的 element 是本站编辑字库标签，不能当作康熙字典或姓名学定论。
 
 import { calcBazi, type BaziCalcOptions, type BaziTimeAdjustment } from '../bazi/bazi';
 import { HOURS_LIST } from '../bazi/bazi';
 export { HOURS_LIST };
 
-type Element = '木' | '火' | '土' | '金' | '水';
+export const NAMING_METHOD_VERSION = 'curated-character-tags-v1' as const;
+
+export type Element = '木' | '火' | '土' | '金' | '水';
 export type Gender = 'male' | 'female';
-type NameChar = { char: string; pinyin: string; meaning: string; element: Element };
+export type NameChar = { char: string; pinyin: string; meaning: string; element: Element };
+export type CandidateCharacter = NameChar & { meaningEn: string };
 type CharPool = Record<Element, NameChar[]>;
 
 // 男名常用字 (按五行) — 突出阳刚、博雅、志向
@@ -319,91 +320,35 @@ const NEUTRAL_CHARS: CharPool = {
 
 };
 
-// 38 个常用姓氏 + 简化康熙笔画 (实际起名应查康熙字典原版)
-const SURNAME_STROKE: Record<string, number> = {
-  '王': 4, '李': 7, '张': 7, '刘': 6, '陈': 7, '杨': 7, '赵': 9, '黄': 11, '周': 8, '吴': 7,
-  '徐': 10, '孙': 6, '胡': 11, '朱': 6, '高': 10, '林': 8, '何': 7, '郭': 15, '马': 10, '罗': 20,
-  '梁': 11, '宋': 7, '郑': 8, '谢': 12, '韩': 12, '唐': 10, '冯': 12, '于': 3, '董': 15, '萧': 19,
-  '沈': 8, '曹': 11, '彭': 12, '曾': 12, '蒋': 12, '蔡': 14, '余': 7, '杜': 7, '叶': 15, '程': 12,
-  '苏': 22, '魏': 18, '吕': 7, '丁': 2, '任': 6, '姚': 9, '卢': 16,
+const CURATED_PAIRS: Record<Gender, Record<Element, Array<[string, string]>>> = {
+  male: {
+    木: [['梓', '楷'], ['柏', '森'], ['楠', '松']],
+    火: [['煜', '昭'], ['昊', '晖'], ['炜', '煦']],
+    土: [['宇', '坤'], ['峻', '峰'], ['远', '城']],
+    金: [['铭', '钧'], ['锐', '锦'], ['靖', '铮']],
+    水: [['浩', '泽'], ['清', '源'], ['瀚', '涛']],
+  },
+  female: {
+    木: [['梓', '萱'], ['芸', '薇'], ['芊', '蕙']],
+    火: [['昕', '彤'], ['晴', '曦'], ['丹', '宁']],
+    土: [['婉', '岚'], ['怡', '安'], ['雅', '宛']],
+    金: [['锦', '瑶'], ['珺', '玥'], ['瑞', '琳']],
+    水: [['沁', '涵'], ['汐', '澜'], ['雨', '洁']],
+  },
 };
 
-// 简化版康熙笔画 — 仅旧 80 字有值, 新 170 字缺数据 (默认 8)
-// TODO(Codex): 用康熙字典 API 或词林正韵补完整 250 字笔画
-// 康熙字典权威笔画 (2026-07-02)
-// - 旧 80 字: Day 4 早期手算 (部分简化笔画不准) - 已用康熙值覆盖
-// - 新 170 字: subagent 1 + subagent 2 cross-checked (kxzidian.com 康熙字典)
-// - 跨源对比: subagent 1 (98 chars) 与 subagent 2 (82 chars) 在重叠 8 字上 100% 一致
-// - Cross-checked: '远' 康熙 17 画 (百度康熙字典原文验证) → 旧手头 7 画 (简体笔画) 错误
-// 数据源: https://www.kxzidian.com/?keyword=<字>
-const SIMPLIFIED_STROKE: Record<string, number> = {
-  '丹': 4, '义': 13, '乔': 12, '亮': 9, '信': 9,
-  '修': 10, '允': 4, '兰': 23, '冰': 6, '善': 12,
-  '坤': 8, '坦': 8, '垚': 9, '垣': 9, '垦': 9,
-  '垲': 13, '城': 9, '基': 11, '堂': 11, '墉': 14,
-  '夏': 10, '妍': 7, '娴': 15, '婉': 11, '婧': 11,
-  '媛': 12, '媱': 13, '宁': 5, '宇': 6, '安': 6,
-  '宥': 9, '尧': 12, '屹': 6, '岚': 12, '岩': 8,
-  '岱': 8, '峰': 10, '峻': 10, '庆': 15, '彤': 7,
-  '彬': 11, '怡': 9, '悦': 11, '慕': 15, '旭': 6,
-  '昀': 8, '昊': 8, '昕': 8, '昭': 9, '晔': 16,
-  '晖': 13, '晗': 11, '晟': 11, '晴': 12, '晶': 12,
-  '暄': 13, '暖': 13, '曦': 20, '权': 22, '杏': 7,
-  '材': 7, '杰': 12, '松': 8, '林': 8, '柏': 9,
-  '栋': 12, '树': 16, '桃': 10, '桐': 10, '桓': 10,
-  '桢': 13, '桦': 16, '梅': 11, '梓': 11, '梨': 11,
-  '森': 12, '楚': 13, '楠': 13, '楷': 13, '榆': 13,
-  '榕': 14, '樱': 21, '汐': 7, '沁': 8, '沂': 8,
-  '沅': 8, '沛': 8, '泉': 9, '泽': 17, '洁': 10,
-  '浚': 11, '浩': 11, '海': 11, '涛': 18, '涟': 15,
-  '润': 16, '涵': 12, '淳': 12, '清': 12, '渊': 12,
-  '湄': 13, '湘': 13, '源': 14, '溪': 14, '滟': 28,
-  '滢': 19, '漪': 15, '漫': 15, '潇': 20, '潍': 18,
-  '潜': 16, '潞': 16, '澄': 16, '澎': 16, '澔': 16,
-  '澜': 21, '瀚': 20, '瀛': 20, '灏': 25, '灵': 24,
-  '灿': 17, '炎': 6, '炜': 13, '炫': 9, '炯': 9,
-  '炳': 9, '烁': 19, '烜': 10, '焕': 13, '焱': 12,
-  '煜': 13, '煦': 13, '熙': 13, '熹': 16, '爽': 11,
-  '玥': 9, '珂': 10, '珊': 10, '珍': 10, '珠': 11,
-  '珺': 12, '琢': 13, '琦': 13, '琪': 13, '琬': 13,
-  '琳': 13, '瑛': 14, '瑞': 14, '瑶': 15, '瑾': 16,
-  '璎': 22, '璐': 17, '盈': 9, '禹': 9, '竹': 6,
-  '舒': 12, '舜': 12, '艺': 21, '芊': 9, '芙': 10,
-  '芯': 10, '芸': 10, '苒': 11, '苗': 11, '若': 11,
-  '茉': 11, '茗': 12, '茜': 12, '荣': 14, '菡': 14,
-  '菱': 14, '萧': 19, '萱': 15, '蕊': 18, '蕙': 18,
-  '薇': 19, '诚': 14, '谦': 17, '辉': 15, '远': 17,
-  '逸': 15, '鑫': 24, '钢': 16, '钦': 12, '钧': 12,
-  '钰': 13, '铁': 21, '铭': 14, '铮': 16, '锋': 15,
-  '锐': 15, '锦': 16, '锴': 17, '镭': 21, '雅': 12,
-  '雨': 8, '雪': 11, '雯': 12, '霓': 16, '霞': 17,
-  '露': 20, '靖': 13, '静': 16,
+const CURATED_ENGLISH_MEANINGS: Record<string, string> = {
+  梓: 'catalpa tree', 楷: 'model and standard', 柏: 'cypress', 森: 'forest', 楠: 'nanmu tree', 松: 'pine',
+  煜: 'radiant light', 昭: 'bright and clear', 昊: 'vast sky', 晖: 'sunlight', 炜: 'brilliant light', 煦: 'warm sunlight',
+  宇: 'space and bearing', 坤: 'earth and receptiveness', 峻: 'lofty and rigorous', 峰: 'mountain peak', 远: 'far-reaching', 城: 'city wall and steadfastness',
+  铭: 'engraved remembrance', 钧: 'balance and weight', 锐: 'sharp and keen', 锦: 'brocade and splendor', 靖: 'calm and peaceful', 铮: 'resonance and integrity',
+  浩: 'vast and abundant', 泽: 'grace and beneficence', 清: 'clear and pure', 源: 'source and origin', 瀚: 'vast and expansive', 涛: 'great waves',
+  萱: 'daylily', 芸: 'fragrant herb', 薇: 'fern', 芊: 'lush greenery', 蕙: 'fragrant orchid',
+  昕: 'dawn light', 彤: 'radiant red', 晴: 'clear sky', 曦: 'morning sunlight', 丹: 'cinnabar red', 宁: 'peace and tranquility',
+  婉: 'gentle and graceful', 岚: 'mountain mist', 怡: 'harmony and joy', 安: 'peace and security', 雅: 'elegance and refinement', 宛: 'gentle and graceful',
+  瑶: 'precious jade', 珺: 'fine jade', 玥: 'legendary pearl', 瑞: 'jade emblem', 琳: 'beautiful jade',
+  沁: 'refreshing and permeating', 涵: 'contain and cultivate', 汐: 'evening tide', 澜: 'great waves', 雨: 'rain', 洁: 'clean and pure',
 };
-
-function strokeOf(c: string): number {
-  return SIMPLIFIED_STROKE[c] || 8;
-}
-
-/** 三才五格计算 (简体简化版) */
-function wuge(surname: string, char1: string, char2: string) {
-  const sStroke = SURNAME_STROKE[surname] || 8;
-  const c1Stroke = strokeOf(char1);
-  const c2Stroke = strokeOf(char2);
-  const tianGe = sStroke + 1;
-  const renGe = sStroke + c1Stroke;
-  const diGe = c1Stroke + c2Stroke;
-  const waiGe = tianGe + diGe - renGe;
-  const zongGe = sStroke + c1Stroke + c2Stroke;
-  const elMap: Record<number, string> = { 1: '木', 2: '木', 3: '火', 4: '火', 5: '土', 6: '土', 7: '金', 8: '金', 9: '水', 0: '水' };
-  const tianEl = elMap[tianGe % 10] || '木';
-  const renEl = elMap[renGe % 10] || '木';
-  const diEl = elMap[diGe % 10] || '木';
-  return {
-    tianGe, renGe, diGe, waiGe, zongGe,
-    tianEl, renEl, diEl,
-    sancai: `${tianEl}${renEl}${diEl}`,
-  };
-}
 
 function parseUseGodElement(useGod: string): Element {
   if (useGod.includes('木')) return '木';
@@ -413,63 +358,81 @@ function parseUseGodElement(useGod: string): Element {
   return '水';
 }
 
-function scoreWuge(wg: ReturnType<typeof wuge>, useGodEl: Element, avoidGod: string): number {
-  let score = 50;
-  if (wg.sancai.split('').every(el => el === useGodEl)) score += 30;
-  else if (wg.sancai.split('').filter(el => el === useGodEl).length === 2) score += 15;
-  if (avoidGod && wg.sancai.split('').some(el => avoidGod.includes(el))) score -= 20;
-  if ([1, 3, 5, 6, 7, 8, 11, 13, 15, 16, 17, 18, 21, 23, 24, 25, 31, 32, 33, 35].includes(wg.zongGe)) score += 10;
-  if ([2, 4, 9, 10, 12, 14, 19, 20, 22, 26, 27, 28, 29, 30, 34, 36].includes(wg.zongGe)) score -= 10;
-  return score;
-}
-
 export interface NameCandidate {
   name: string;
   pinyin: string;
   meaning: string;
-  wuge: ReturnType<typeof wuge>;
-  useCase: string;
-  score: number;
-  inputSolar?: { year: number; month: number; day: number; hour: number; minute: number };
-  solar?: { year: number; month: number; day: number; hour: number; minute: number };
-  timeAdjustment?: BaziTimeAdjustment;
+  meaningEn: string;
+  characters: [CandidateCharacter, CandidateCharacter];
+  elements: [Element, Element];
+  matchedUseGodCount: number;
+  selectionBasis: ('use-god-tag' | 'curated-gender-pool' | 'curated-neutral-pool')[];
 }
 
 export interface NamingTimeOptions extends BaziCalcOptions {
   minute?: number;
 }
 
-function buildCandidates(surname: string, bazi: ReturnType<typeof calcBazi>, gender: Gender): NameCandidate[] {
+export interface NamingSuggestionResult {
+  method: {
+    id: typeof NAMING_METHOD_VERSION;
+    evidenceGrade: 'product-convention';
+    characterElementBasis: 'editorial-tags-not-universal-fact';
+    fiveGridUsed: false;
+  };
+  surname: string;
+  gender: Gender;
+  bazi: {
+    dayMaster: string;
+    dayMasterElement: string;
+    useGod: string;
+    avoidGod: string;
+    useGodElement: Element;
+  };
+  candidates: NameCandidate[];
+  inputSolar: { year: number; month: number; day: number; hour: number; minute: number };
+  solar: { year: number; month: number; day: number; hour: number; minute: number };
+  timeAdjustment?: BaziTimeAdjustment;
+}
+
+function dedupeCharacters(chars: NameChar[]) {
+  const seen = new Set<string>();
+  return chars.filter((entry) => {
+    if (seen.has(entry.char)) return false;
+    seen.add(entry.char);
+    return true;
+  });
+}
+
+function buildCandidates(bazi: ReturnType<typeof calcBazi>, gender: Gender): NameCandidate[] {
   const useGodEl = parseUseGodElement(bazi.useGod);
   const primaryPool = gender === 'male' ? MALE_CHARS : FEMALE_CHARS;
-  const mainChars: NameChar[] = [];
-  for (const [el, chars] of Object.entries(primaryPool) as [Element, NameChar[]][]) {
-    const weight = el === useGodEl ? 3 : 1;
-    for (let i = 0; i < weight; i++) mainChars.push(...chars);
-  }
-  const secondaryPool: NameChar[] = [
-    ...(gender === 'male' ? MALE_CHARS : FEMALE_CHARS)[useGodEl],
-    ...NEUTRAL_CHARS[useGodEl],
-  ];
-  const avoidGod = bazi.avoidGod;
-  const candidates: NameCandidate[] = [];
-  for (const c1 of mainChars) {
-    for (const c2 of secondaryPool) {
-      if (c1.char === c2.char) continue;
-      const wg = wuge(surname, c1.char, c2.char);
-      const score = scoreWuge(wg, useGodEl, avoidGod);
-      candidates.push({
-        name: c1.char + c2.char,
-        pinyin: c1.pinyin + ' ' + c2.pinyin,
-        meaning: `${c1.meaning} · ${c2.meaning}`,
-        wuge: wg,
-        useCase: gender === 'male' ? '男孩更佳' : '女孩更佳',
-        score,
-      });
+  const characterIndex = new Map(dedupeCharacters([
+    ...Object.values(primaryPool).flat(),
+    ...Object.values(NEUTRAL_CHARS).flat(),
+  ]).map((entry) => [entry.char, entry]));
+
+  return CURATED_PAIRS[gender][useGodEl].map(([first, second]) => {
+    const firstFacts = characterIndex.get(first);
+    const secondFacts = characterIndex.get(second);
+    const firstMeaningEn = CURATED_ENGLISH_MEANINGS[first];
+    const secondMeaningEn = CURATED_ENGLISH_MEANINGS[second];
+    if (!firstFacts || !secondFacts || !firstMeaningEn || !secondMeaningEn) {
+      throw new Error(`Naming dictionary is missing ${first}${second}`);
     }
-  }
-  candidates.sort((a, b) => b.score - a.score);
-  return candidates.slice(0, 50);
+    const firstCharacter = { ...firstFacts, meaningEn: firstMeaningEn };
+    const secondCharacter = { ...secondFacts, meaningEn: secondMeaningEn };
+    return {
+      name: first + second,
+      pinyin: `${firstFacts.pinyin} ${secondFacts.pinyin}`,
+      meaning: `${firstFacts.meaning} · ${secondFacts.meaning}`,
+      meaningEn: `${firstMeaningEn} · ${secondMeaningEn}`,
+      characters: [firstCharacter, secondCharacter],
+      elements: [firstFacts.element, secondFacts.element],
+      matchedUseGodCount: Number(firstFacts.element === useGodEl) + Number(secondFacts.element === useGodEl),
+      selectionBasis: ['use-god-tag', 'curated-gender-pool'],
+    };
+  });
 }
 
 function dedupe(candidates: NameCandidate[]): NameCandidate[] {
@@ -489,21 +452,29 @@ export function suggestNames(
   gender: Gender = 'male',
   count = 3,
   options?: NamingTimeOptions
-): NameCandidate[] {
+): NamingSuggestionResult {
   const minute = options?.minute ?? 0;
   const bazi = calcBazi(year, month, day, hour, minute, gender, 'clock', options);
-  const candidates = dedupe(buildCandidates(surname, bazi, gender));
-  const sliced = candidates.slice(0, count);
-  // 把 bazi.dayMaster / useGod / dayMasterElement 附加到每个 candidate
-  // route.ts line 89-91 读 (candidates[0] as any).dayMaster,
-  // 之前 freemium 重构时丢了, 这里补回
-  for (const c of sliced) {
-    (c as any).dayMaster = bazi.dayMaster;
-    (c as any).dayMasterElement = bazi.dayMasterElement;
-    (c as any).useGod = bazi.useGod;
-    c.inputSolar = bazi.inputSolar;
-    c.solar = bazi.solar;
-    c.timeAdjustment = bazi.timeAdjustment;
-  }
-  return sliced;
+  const candidates = dedupe(buildCandidates(bazi, gender)).slice(0, count);
+  return {
+    method: {
+      id: NAMING_METHOD_VERSION,
+      evidenceGrade: 'product-convention',
+      characterElementBasis: 'editorial-tags-not-universal-fact',
+      fiveGridUsed: false,
+    },
+    surname,
+    gender,
+    bazi: {
+      dayMaster: bazi.dayMaster,
+      dayMasterElement: bazi.dayMasterElement,
+      useGod: bazi.useGod,
+      avoidGod: bazi.avoidGod,
+      useGodElement: parseUseGodElement(bazi.useGod),
+    },
+    candidates,
+    inputSolar: bazi.inputSolar,
+    solar: bazi.solar,
+    timeAdjustment: bazi.timeAdjustment,
+  };
 }

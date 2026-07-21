@@ -54,10 +54,24 @@ export const BAZI_SECTIONS = [
 ] as const;
 
 export const NAMING_SECTIONS = [
-  { key: 'overview', title: '【喜用神分析】', label: '喜用神分析' },
-  { key: 'master', title: '【起名思路】', label: '起名思路' },
+  { key: 'overview', title: '【八字事实】', label: '八字事实' },
+  { key: 'master', title: '【候选方法】', label: '候选方法' },
   { key: 'targeted', title: '【候选名字点评】', label: '候选名字点评' },
-  { key: 'action', title: '【起名建议】', label: '起名建议' },
+  { key: 'action', title: '【家庭核对清单】', label: '家庭核对清单' },
+] as const;
+
+const NAMING_SECTIONS_TRADITIONAL = [
+  { key: 'overview', title: '【八字事實】', label: '八字事實' },
+  { key: 'master', title: '【候選方法】', label: '候選方法' },
+  { key: 'targeted', title: '【候選名字點評】', label: '候選名字點評' },
+  { key: 'action', title: '【家庭核對清單】', label: '家庭核對清單' },
+] as const;
+
+const NAMING_SECTIONS_ENGLISH = [
+  { key: 'overview', title: '【Ba Zi Facts】', label: 'Ba Zi Facts' },
+  { key: 'master', title: '【Selection Method】', label: 'Selection Method' },
+  { key: 'targeted', title: '【Candidate Reviews】', label: 'Candidate Reviews' },
+  { key: 'action', title: '【Family Checklist】', label: 'Family Checklist' },
 ] as const;
 
 export const DREAM_SECTIONS = [
@@ -130,6 +144,12 @@ export function getDreamSections(language?: string): readonly SectionDef[] {
   return DREAM_SECTIONS;
 }
 
+export function getNamingSections(language?: string): readonly SectionDef[] {
+  if (language === 'en') return NAMING_SECTIONS_ENGLISH;
+  if (language === 'zh-TW') return NAMING_SECTIONS_TRADITIONAL;
+  return NAMING_SECTIONS;
+}
+
 export function getYinyuanSections(language?: string): readonly SectionDef[] {
   if (language === 'en') return YINYUAN_RED_SECTIONS_ENGLISH;
   if (language === 'zh-TW') return YINYUAN_RED_SECTIONS_TRADITIONAL;
@@ -139,7 +159,7 @@ export function getYinyuanSections(language?: string): readonly SectionDef[] {
 export function getSectionsForMode(mode: Mode, language?: string): readonly SectionDef[] {
   if (mode === 'qian') return getQianSections(language);
   if (mode === 'bazi') return BAZI_SECTIONS;
-  if (mode === 'naming') return NAMING_SECTIONS;
+  if (mode === 'naming') return getNamingSections(language);
   if (mode === 'dream') return getDreamSections(language);
   if (mode === 'yinyuan-red') return getYinyuanSections(language);
   if (mode === 'fengshui-bazhai') return FENGSHUI_BAZHAI_SECTIONS;

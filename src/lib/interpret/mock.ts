@@ -282,46 +282,77 @@ function baziJI(ctx: import('./prompts').BaziContext): string {
   return ctx.strongWeak === '弱' ? '避免高风险投机、避免独自决策' : '避免与强者正面冲突';
 }
 
+const TRADITIONAL_NAME_CHARS: Record<string, string> = {
+  张: '張', 刘: '劉', 陈: '陳', 杨: '楊', 赵: '趙', 吴: '吳', 孙: '孫', 马: '馬', 罗: '羅',
+  郑: '鄭', 谢: '謝', 韩: '韓', 冯: '馮', 萧: '蕭', 蒋: '蔣', 叶: '葉', 苏: '蘇', 吕: '呂',
+  卢: '盧', 欧: '歐', 阳: '陽', 晖: '暉', 炜: '煒', 远: '遠', 铭: '銘', 钧: '鈞',
+  锐: '銳', 锦: '錦', 铮: '錚', 泽: '澤', 涛: '濤', 宁: '寧', 岚: '嵐', 瑶: '瑤',
+  澜: '瀾', 洁: '潔',
+};
+
+function traditionalName(value: string) {
+  return Array.from(value).map((char) => TRADITIONAL_NAME_CHARS[char] || char).join('');
+}
+
 // 起名 mock
-export async function* mockNamingStream(ctx: import('./prompts').NamingContext): AsyncGenerator<string, void, void> {
-  // 兜底: 如果上游字段缺失,显示"中和"而非 undefined (用户能看到的内容稳定)
-  const dm = ctx.dayMaster ?? '中和';
-  const ug = ctx.useGod ?? '中和';
-  const overview = `【喜用神分析】
-姓 ${ctx.surname},生于 ${ctx.birthInfo.year} 年 ${ctx.birthInfo.month} 月 ${ctx.birthInfo.day} 日。
+export async function* mockNamingStream(
+  ctx: import('./prompts').NamingContext,
+  language?: string,
+): AsyncGenerator<string, void, void> {
+  if (language === 'en') {
+    const reviews = ctx.candidates.map((candidate, index) => (
+      `${index + 1}. **${ctx.surname}${candidate.name}** (${candidate.pinyin}) uses the editorial tags ${candidate.elements.join(' / ')}. `
+      + `Read the full name aloud with the surname, then check the literal meanings shown on the candidate card and test common family pronunciations. `
+      + `The tags explain why the candidate entered this list; they do not predict the bearer's character or future.`
+    )).join('\n\n');
+    yield* streamChunks(`【Ba Zi Facts】
+The server calculated Day Master ${ctx.dayMaster} (${ctx.dayMasterElement}) and recorded ${ctx.useGod} as the useful-element result. These are calculation inputs to the candidate filter, not proof that a name changes destiny.
 
-日主: ${dm} · 用神: ${ug}
+【Selection Method】
+Method ${ctx.method.id} uses a small editorial character library. Character-element tags are Mingli's classification convention, not a universal classical rule. No Kangxi stroke count, Three Talents/Five Grids result, or auspiciousness score was used.
 
-起名核心是补到用神。你命里需要的元素是 "${ug.replace(/[()]/g, '')}",所以名字里应该多出现这个五行的字根,少用忌神字根。
+【Candidate Reviews】
+${reviews}
 
-`;
+【Family Checklist】
+Read each full name in Mandarin and the dialects used at home. Check initials, finals, tone flow, repeated syllables, unwanted homophones, handwriting, and whether every character is accepted by the intended civil-registration system. Choose only after the family confirms the final written form.`);
+    return;
+  }
 
-  const master = `【起名思路】
-候选 ${ctx.candidates.length} 个名字,都按以下标准筛过:
-1. 读音: 声调起伏,不拗口
-2. 五行: 与日主 ${dm} 和用神 ${ug} 配合
-3. 三才五格: 优先选择人格、地格、总格较稳的组合
-4. 寓意: 字面意思积极,不要冷僻、谐音不雅
+  if (language === 'zh-TW') {
+    const reviews = ctx.candidates.map((candidate, index) => (
+      `${index + 1}. **${traditionalName(ctx.surname)}${traditionalName(candidate.name)}**（${candidate.pinyin}）使用本站編輯標籤 ${candidate.elements.join('／')}。`
+      + '請把姓與名連讀，再按候選卡片核對逐字含義、家庭常用方言和可能產生的諧音。這些標籤只解釋入選原因，不推斷姓名使用者的性格或未來。'
+    )).join('\n\n');
+    yield* streamChunks(`【八字事實】
+服務端計算的日主為 ${ctx.dayMaster}（${ctx.dayMasterElement}），用神結果為 ${ctx.useGod}。這些資料只作候選字庫篩選輸入，不代表名字能改變命運。
 
-`;
+【候選方法】
+方法 ${ctx.method.id} 使用本站小型編輯字庫。漢字五行是本站分類約定，不是跨流派統一古法；本次沒有使用康熙筆畫、三才五格或吉凶分數。
 
-  const wugeToText = (w: any): string => {
-    if (!w) return '（未提供）';
-    return `天格${w.tianGe ?? '?'}（${w.tianEl ?? '?'}），人格${w.renGe ?? '?'}（${w.renEl ?? '?'}），地格${w.diGe ?? '?'}（${w.diEl ?? '?'}），外格${w.waiGe ?? '?'}，总格${w.zongGe ?? '?'}，三才${w.sancai ?? '?'}`;
-  };
+【候選名字點評】
+${reviews}
 
-  const targeted = `【候选名字点评】
-${ctx.candidates.map((c, i) => `${i + 1}. **${ctx.surname}${c.name}** (${c.pinyin})\n   寓意: ${c.meaning}\n   五格: ${wugeToText(c.wuge)}\n   适合: ${(c as any).useCase || '日常通用'}`).join('\n\n')}
+【家庭核對清單】
+請分別用普通話與家庭常用方言朗讀完整姓名，核對聲母、韻母、聲調、連讀、諧音、書寫難度與證件系統是否收錄。最終用字應由家庭確認。`);
+    return;
+  }
 
-`;
+  const reviews = ctx.candidates.map((candidate, index) => (
+    `${index + 1}. **${ctx.surname}${candidate.name}**（${candidate.pinyin}）使用本站编辑标签 ${candidate.elements.join(' / ')}。`
+    + `逐字含义为：${candidate.meaning}。请把姓与名连读，并用家庭常用方言检查谐音。标签只解释入选原因，不推断姓名使用者的性格或未来。`
+  )).join('\n\n');
+  yield* streamChunks(`【八字事实】
+服务端计算的日主为 ${ctx.dayMaster}（${ctx.dayMasterElement}），用神结果为 ${ctx.useGod}。这些数据只作候选字库筛选输入，不代表名字能改变命运。
 
-  const action = `【起名建议】
-- 平时叫他/她时,先叫小名(叠字更亲切),正式场合用大名
-- 起名不等于求名。名字是包装,本质还是家庭教养 — 再好的名字,缺爱也长不好
-- 如果要上户口,先到 https://www.mps.gov.cn/ 查下有没有禁用字、生僻字`;
+【候选方法】
+方法 ${ctx.method.id} 使用本站小型编辑字库。汉字五行是本站分类约定，不是跨流派统一古法；本次没有使用康熙笔画、三才五格或吉凶分数。
 
-  const full = overview + master + targeted + action;
-  yield* streamChunks(full);
+【候选名字点评】
+${reviews}
+
+【家庭核对清单】
+请分别用普通话和家庭常用方言朗读完整姓名，核对声母、韵母、声调、连读、谐音、书写难度和证件系统是否收录。最终用字应由家庭确认。`);
 }
 
 // 梦境梳理 mock

@@ -58,7 +58,7 @@ async function runMockStream(ctx: InterpretContext, cb: StreamCallbacks, languag
     let stream;
     if (ctx.mode === 'qian') stream = mockQianStream(ctx, language);
     else if (ctx.mode === 'bazi') stream = mockBaziStream(ctx);
-    else if (ctx.mode === 'naming') stream = mockNamingStream(ctx);
+    else if (ctx.mode === 'naming') stream = mockNamingStream(ctx, language);
     else if (ctx.mode === 'dream') stream = mockDreamStream(ctx, language);
     else if (ctx.mode === 'yinyuan-red') stream = mockYinyuanRedStream(ctx, language);
     else if (ctx.mode === 'fengshui-bazhai') stream = mockFengshuiBazhaiStream(ctx);

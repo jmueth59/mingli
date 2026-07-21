@@ -1,182 +1,276 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { BirthLocationFields, resolveBirthLocation, type BirthLocationValue } from "@/components/birth-location-fields";
+import { useAuth } from "@/components/auth-context";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
-import { useLang, t } from "@/lib/i18n";
+import { loadCachedBirthProfile, saveCachedBirthProfile } from "@/lib/birth-profile-cache";
+import { getNamingSections, parseInterpretSections, type SectionKey } from "@/lib/interpret/format";
+import { toTraditional, useLang } from "@/lib/i18n";
 
-interface Wuge {
-  tianGe: number; renGe: number; diGe: number; waiGe: number; zongGe: number;
-  tianEl: string; renEl: string; diEl: string; sancai: string;
+const AI_TIMEOUT_MS = 120_000;
+
+type Element = "木" | "火" | "土" | "金" | "水";
+
+interface CandidateCharacter {
+  char: string;
+  pinyin: string;
+  meaning: string;
+  meaningEn: string;
+  element: Element;
 }
 
 interface Candidate {
   name: string;
   pinyin: string;
   meaning: string;
-  wuge: Wuge;
-  useCase: string;
-  score: number;
+  meaningEn: string;
+  characters: [CandidateCharacter, CandidateCharacter];
+  elements: [Element, Element];
+  matchedUseGodCount: number;
+  selectionBasis: string[];
 }
 
-interface NamingBirthInfo {
-  year: number;
-  month: number;
-  day: number;
-  hour: number;
-  minute: number;
-  trueSolarTime?: boolean;
-  longitude?: number | null;
-  standardMeridian?: number;
+interface NamingResult {
+  method: {
+    id: "curated-character-tags-v1";
+    evidenceGrade: "product-convention";
+    characterElementBasis: "editorial-tags-not-universal-fact";
+    fiveGridUsed: false;
+  };
+  bazi: {
+    dayMaster: string;
+    dayMasterElement: Element;
+    useGod: string;
+    avoidGod: string;
+    useGodElement: Element;
+  };
+  candidates: Candidate[];
+  birthInfo: {
+    year: number;
+    month: number;
+    day: number;
+    hour: number;
+    minute: number;
+    trueSolarTime: boolean;
+    longitude: number | null;
+  };
+  inputSolar: { year: number; month: number; day: number; hour: number; minute: number };
+  solar: { year: number; month: number; day: number; hour: number; minute: number };
+  timeAdjustment?: {
+    enabled: boolean;
+    longitude?: number;
+    standardMeridian: number;
+    equationOfTimeMinutes: number;
+    longitudeCorrectionMinutes: number;
+    totalCorrectionMinutes: number;
+    dayOffset: number;
+  };
+  readingId: string;
 }
 
-interface NamingSolarTime {
-  year: number;
-  month: number;
-  day: number;
-  hour: number;
-  minute: number;
+interface FormState {
+  surname: string;
+  gender: "male" | "female";
+  year: string;
+  month: string;
+  day: string;
+  hour: string;
+  minute: string;
+  question: string;
 }
 
-interface NamingTimeAdjustment {
-  enabled: boolean;
-  longitude?: number;
-  standardMeridian: number;
-  equationOfTimeMinutes: number;
-  longitudeCorrectionMinutes: number;
-  totalCorrectionMinutes: number;
-  dayOffset: number;
+const EMPTY_FORM: FormState = {
+  surname: "",
+  gender: "male",
+  year: "",
+  month: "",
+  day: "",
+  hour: "12",
+  minute: "0",
+  question: "",
+};
+
+const EMPTY_LOCATION: BirthLocationValue = {
+  countryCode: "",
+  cityId: "",
+  direction: "E",
+  longitudeDegrees: "",
+};
+
+const ELEMENT_COLOR: Record<Element, string> = {
+  木: "#53c59a",
+  火: "#df655d",
+  土: "#d0a95c",
+  金: "#d7c7a3",
+  水: "#64a7d8",
+};
+
+const ELEMENT_EN: Record<Element, string> = {
+  木: "Wood",
+  火: "Fire",
+  土: "Earth",
+  金: "Metal",
+  水: "Water",
+};
+
+const STEM_EN: Record<string, string> = {
+  甲: "Jia",
+  乙: "Yi",
+  丙: "Bing",
+  丁: "Ding",
+  戊: "Wu",
+  己: "Ji",
+  庚: "Geng",
+  辛: "Xin",
+  壬: "Ren",
+  癸: "Gui",
+};
+
+function localized(lang: ReturnType<typeof useLang>, simplified: string, traditional: string, english: string) {
+  if (lang === "en") return english;
+  if (lang === "zh-TW") return traditional;
+  return simplified;
 }
 
-const CITY_PRESETS = [
-  { label: "北京 Beijing", longitude: 116.4 },
-  { label: "上海 Shanghai", longitude: 121.47 },
-  { label: "广州 Guangzhou", longitude: 113.26 },
-  { label: "深圳 Shenzhen", longitude: 114.06 },
-  { label: "成都 Chengdu", longitude: 104.07 },
-  { label: "重庆 Chongqing", longitude: 106.55 },
-  { label: "西安 Xi'an", longitude: 108.94 },
-  { label: "杭州 Hangzhou", longitude: 120.16 },
-  { label: "南京 Nanjing", longitude: 118.8 },
-  { label: "武汉 Wuhan", longitude: 114.31 },
-  { label: "香港 Hong Kong", longitude: 114.17 },
-  { label: "台北 Taipei", longitude: 121.56 },
-  { label: "新加坡 Singapore", longitude: 103.85 },
-];
-
-function formatTime(hour: number, minute: number) {
-  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+function displayChinese(value: string, lang: ReturnType<typeof useLang>) {
+  return lang === "zh-TW" ? toTraditional(value) : value;
 }
 
-function formatUseCaseLabel(useCase: string, lang: ReturnType<typeof useLang>) {
-  if (useCase === "男孩更佳") return t(lang, "page.naming.maleUseCase");
-  if (useCase === "女孩更佳") return t(lang, "page.naming.femaleUseCase");
-  return useCase;
+function elementLabel(value: Element, lang: ReturnType<typeof useLang>) {
+  return lang === "en" ? ELEMENT_EN[value] : value;
+}
+
+function dayMasterLabel(stem: string, element: Element, lang: ReturnType<typeof useLang>) {
+  return lang === "en" ? `${STEM_EN[stem] || stem} · ${ELEMENT_EN[element]}` : `${stem} · ${element}`;
+}
+
+function formatUseGodLabel(value: string, element: Element, lang: ReturnType<typeof useLang>) {
+  if (lang !== "en") return displayChinese(value, lang);
+  const relation = value.includes("克")
+    ? "control relation"
+    : value.includes("生")
+      ? "support relation"
+      : value.includes("顺势")
+        ? "follow-strength relation"
+        : "calculated relation";
+  return `${ELEMENT_EN[element]} · ${relation}`;
+}
+
+function isValidDate(year: number, month: number, day: number) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function dateTimeLabel(value: NamingResult["inputSolar"]) {
+  return `${value.year}-${String(value.month).padStart(2, "0")}-${String(value.day).padStart(2, "0")} ${String(value.hour).padStart(2, "0")}:${String(value.minute).padStart(2, "0")}`;
 }
 
 export function NamingClient() {
   const lang = useLang();
-  const [surname, setSurname] = useState('');
-  const [yearStr, setYearStr] = useState("2024");
-  const [monthStr, setMonthStr] = useState("6");
-  const [dayStr, setDayStr] = useState("1");
-  const [hourStr, setHourStr] = useState("12");
-  const [minuteStr, setMinuteStr] = useState("0");
-  const [trueSolarTime, setTrueSolarTime] = useState(false);
-  const [longitudeStr, setLongitudeStr] = useState("116.4");
-  const [cityPreset, setCityPreset] = useState("116.4");
-  const [gender, setGender] = useState<'male' | 'female'>('male');
-  const [question, setQuestion] = useState('');
+  const { user } = useAuth();
+  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [location, setLocation] = useState<BirthLocationValue>(EMPTY_LOCATION);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<{
-    candidates: Candidate[];
-    dayMaster: string;
-    useGod: string;
-    dayMasterElement: string;
-    readingId: string;
-    birthInfo: NamingBirthInfo;
-    inputSolar?: NamingSolarTime;
-    solar?: NamingSolarTime;
-    timeAdjustment?: NamingTimeAdjustment;
-  } | null>(null);
-  const [interpretation, setInterpretation] = useState('');
+  const [result, setResult] = useState<NamingResult | null>(null);
   const [interpretLoading, setInterpretLoading] = useState(false);
+  const [interpretation, setInterpretation] = useState("");
+  const [sections, setSections] = useState<Record<SectionKey, string> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!user) return;
+    const cached = loadCachedBirthProfile(user.id);
+    if (!cached) return;
+    setForm((current) => ({
+      ...current,
+      gender: cached.gender,
+      year: String(cached.year),
+      month: String(cached.month),
+      day: String(cached.day),
+      hour: String(cached.hour),
+      minute: String(cached.minute),
+    }));
+    setLocation(cached.location);
+  }, [user]);
+
+  function set<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
   async function suggest() {
-    setError(null);
-    if (!surname.trim()) {
-      setError(lang === "en" ? "Please enter the surname" : '请输入姓氏');
+    const surname = form.surname.trim();
+    const year = Number(form.year);
+    const month = Number(form.month);
+    const day = Number(form.day);
+    const hour = Number(form.hour);
+    const minute = Number(form.minute);
+    const resolvedLocation = resolveBirthLocation(location);
+
+    if (!/^\p{Script=Han}{1,2}$/u.test(surname)) {
+      setError(localized(lang, "请输入 1–2 个汉字的中文姓氏。", "請輸入 1–2 個漢字的中文姓氏。", "Enter a Chinese surname containing one or two Han characters."));
       return;
     }
-    // 解析 + 校验 (允许空,提交时校验)
-    if (yearStr === "" || monthStr === "" || dayStr === "" || hourStr === "" || minuteStr === "") {
-      setError(lang === "en" ? "Please fill in full birth date and time" : "请输入完整出生年月日时分");
+    if (
+      ![year, month, day, hour, minute].every(Number.isInteger)
+      || year < 1900 || year > 2100
+      || month < 1 || month > 12
+      || day < 1 || day > 31
+      || hour < 0 || hour > 23
+      || minute < 0 || minute > 59
+      || !isValidDate(year, month, day)
+    ) {
+      setError(localized(lang, "请输入有效的出生日期和时间。", "請輸入有效的出生日期與鐘點。", "Enter a valid birth date and clock time."));
       return;
     }
-    const year = Number(yearStr);
-    const month = Number(monthStr);
-    const day = Number(dayStr);
-    const hour = Number(hourStr);
-    const minute = Number(minuteStr);
-    const longitude = Number(longitudeStr);
-    if (!Number.isInteger(year) || year < 1900 || year > 2100) {
-      setError(lang === "en" ? "Year should be 1900-2100" : "年份须在 1900-2100 之间");
+    if (location.longitudeDegrees.trim() && !resolvedLocation) {
+      setError(localized(lang, "请输入 0–180 度之间的有效经度。", "請輸入 0–180 度之間的有效經度。", "Enter a valid longitude between 0 and 180 degrees."));
       return;
     }
-    if (!Number.isInteger(month) || month < 1 || month > 12) {
-      setError(lang === "en" ? "Month should be 1-12" : "月份须在 1-12 之间");
+    if (form.question.trim().length > 200) {
+      setError(localized(lang, "点评重点不能超过 200 字。", "點評重點不能超過 200 字。", "The review focus must be 200 characters or fewer."));
       return;
     }
-    if (!Number.isInteger(day) || day < 1 || day > 31) {
-      setError(lang === "en" ? "Day should be 1-31" : "日期须在 1-31 之间");
-      return;
+
+    if (user) {
+      saveCachedBirthProfile(user.id, { year, month, day, hour, minute, gender: form.gender, location });
     }
-    if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
-      setError(lang === "en" ? "Hour should be 0-23" : "小时须在 0-23 之间");
-      return;
-    }
-    if (!Number.isInteger(minute) || minute < 0 || minute > 59) {
-      setError(lang === "en" ? "Minute should be 0-59" : "分钟须在 0-59 之间");
-      return;
-    }
-    if (trueSolarTime && (longitudeStr === "" || Number.isNaN(longitude) || longitude < -180 || longitude > 180)) {
-      setError(lang === "en" ? "Longitude should be -180 to 180" : "经度须在 -180 到 180 之间");
-      return;
-    }
+
     setLoading(true);
+    setError(null);
     setResult(null);
-    setInterpretation('');
+    setInterpretation("");
+    setSections(null);
     try {
-      const r = await fetch('/api/naming/suggest', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
+      const response = await fetch("/api/naming/suggest", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          surname: surname.trim(),
-          year, month, day, hour, minute,
-          gender,
-          question: question.trim(),
-          trueSolarTime,
-          longitude: trueSolarTime ? longitude : undefined,
+          language: lang,
+          surname,
+          year,
+          month,
+          day,
+          hour,
+          minute,
+          gender: form.gender,
+          trueSolarTime: true,
+          longitude: resolvedLocation?.longitude,
+          timeZone: resolvedLocation?.timeZone,
+          standardMeridian: resolvedLocation?.standardMeridian,
+          question: form.question.trim() || undefined,
         }),
       });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error || (lang === "en" ? "Failed to suggest names" : '起名失败'));
-      setResult({
-        candidates: data.candidates,
-        dayMaster: data.dayMaster,
-        useGod: data.useGod,
-        dayMasterElement: data.dayMasterElement,
-        readingId: data.readingId,
-        birthInfo: data.birthInfo,
-        inputSolar: data.inputSolar,
-        solar: data.solar,
-        timeAdjustment: data.timeAdjustment,
-      });
-    } catch (e) {
-      setError(String(e instanceof Error ? e.message : e));
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || localized(lang, "候选名字生成失败。", "候選名字生成失敗。", "Name suggestions could not be generated."));
+      }
+      setResult(data as NamingResult);
+    } catch (caught) {
+      setError(String(caught instanceof Error ? caught.message : caught));
     } finally {
       setLoading(false);
     }
@@ -184,203 +278,191 @@ export function NamingClient() {
 
   async function interpret() {
     if (!result) return;
-    // 解析 (suggest 已校验过,但 interpret 单独被调用时仍需检查)
-    if (yearStr === "" || monthStr === "" || dayStr === "") return;
     setInterpretLoading(true);
+    setInterpretation("");
+    setSections(null);
     setError(null);
+    const abortController = new AbortController();
+    const timeout = window.setTimeout(() => abortController.abort(), AI_TIMEOUT_MS);
+
     try {
-      const r = await fetch('/api/naming/interpret', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
+      const response = await fetch("/api/naming/interpret", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        signal: abortController.signal,
         body: JSON.stringify({
           language: lang,
-          question: question.trim() || (lang === "en" ? "Please review these 3 candidate names" : '请点评这 3 个候选名字'),
-          surname: surname.trim(),
-          birthInfo: result.birthInfo,
-          inputSolar: result.inputSolar,
-          solar: result.solar,
-          timeAdjustment: result.timeAdjustment,
-          dayMaster: result.dayMaster,
-          useGod: result.useGod,
-          candidates: result.candidates,
+          question: form.question.trim() || undefined,
           readingId: result.readingId,
         }),
       });
-      if (r.status === 402) {
+      if (response.status === 402) {
         window.location.href = "/pricing";
         return;
       }
-      if (!r.ok || !r.body) {
-        const data = await r.json().catch(() => ({}));
-        throw new Error(data.error || (lang === "en" ? "Failed to interpret" : '解读失败'));
+      if (!response.ok || !response.body) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || localized(lang, "姓名点评生成失败。", "姓名點評生成失敗。", "The name review failed."));
       }
-      const reader = r.body.getReader();
+
+      const reader = response.body.getReader();
       const decoder = new TextDecoder();
-      let acc = '';
+      let buffer = "";
+      let accumulated = "";
+      let terminalEventReceived = false;
+
+      const consumeEvent = (eventBlock: string) => {
+        const lines = eventBlock.split("\n").map((line) => line.trimEnd());
+        const eventType = lines.find((line) => line.startsWith("event: "))?.slice(7).trim();
+        const dataLines = lines.filter((line) => line.startsWith("data: ")).map((line) => line.slice(6));
+        if (!eventType || dataLines.length === 0) return;
+        const payload = JSON.parse(dataLines.join("\n"));
+
+        if (eventType === "chunk") {
+          accumulated += typeof payload.chunk === "string" ? payload.chunk : "";
+          setInterpretation(accumulated);
+        } else if (eventType === "done") {
+          terminalEventReceived = true;
+          const full = typeof payload.full === "string" ? payload.full : accumulated;
+          if (!full.trim()) throw new Error(localized(lang, "AI 未返回可显示内容，请重试。", "AI 未返回可顯示內容，請重試。", "The AI returned no displayable content. Please try again."));
+          setInterpretation(full);
+          setSections(payload.sections || parseInterpretSections(full, "naming", lang).sections);
+        } else if (eventType === "error") {
+          terminalEventReceived = true;
+          throw new Error(payload.message);
+        }
+      };
+
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
-        for (const line of chunk.split('\n\n')) {
-          if (!line.startsWith('event: ')) continue;
-          const eventType = line.slice(7, line.indexOf('\n'));
-          const dataLine = line.split('\n').find((l) => l.startsWith('data: '));
-          if (!dataLine) continue;
-          const payload = JSON.parse(dataLine.slice(6));
-          if (eventType === 'chunk') {
-            acc += payload.chunk;
-            setInterpretation(acc);
-          } else if (eventType === 'done') {
-            setInterpretation(payload.full || acc);
-          } else if (eventType === 'error') {
-            throw new Error(payload.message);
-          }
-        }
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() || "";
+        events.forEach(consumeEvent);
       }
-    } catch (e) {
-      setError(String(e instanceof Error ? e.message : e));
+      buffer += decoder.decode();
+      if (buffer.trim()) consumeEvent(buffer);
+      if (!terminalEventReceived) {
+        throw new Error(localized(lang, "点评连接提前中断，请重试。", "點評連線提前中斷，請重試。", "The review stream ended early. Please try again."));
+      }
+    } catch (caught) {
+      setInterpretation("");
+      setSections(null);
+      const displayError = caught instanceof Error && caught.name === "AbortError"
+        ? localized(lang, "点评生成超时，请重试。", "點評生成逾時，請重試。", "The review timed out. Please try again.")
+        : String(caught instanceof Error ? caught.message : caught);
+      setError(displayError);
     } finally {
+      window.clearTimeout(timeout);
       setInterpretLoading(false);
     }
   }
 
-  const ELEMENT_COLOR: Record<string, string> = {
-    '木': '#22c55e', '火': '#ef4444', '土': '#eab308', '金': '#f59e0b', '水': '#3b82f6',
-  };
-
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-8">
-      <div className="text-center mb-8">
-        <h1 className="font-heading text-4xl font-semibold mb-2">{t(lang, "page.naming.title")}</h1>
-        <p className="text-muted-foreground text-sm">
-          {t(lang, "page.naming.subtitle")}
+    <div className="container mx-auto max-w-4xl px-4 py-8">
+      <div className="mb-8 text-center">
+        <h1 className="mb-2 font-heading text-3xl font-semibold md:text-4xl">
+          {localized(lang, "姓名候选", "姓名候選", "Chinese Name Candidates")}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {localized(
+            lang,
+            "八字时间事实 + 本站编辑字库 · 不使用康熙笔画、三才五格或吉凶分数",
+            "八字時間事實 + 本站編輯字庫 · 不使用康熙筆畫、三才五格或吉凶分數",
+            "Ba Zi time facts + Mingli editorial character library · no stroke-count fortune score",
+          )}
         </p>
       </div>
 
-      <Card className="mb-6">
-        <CardContent className="pt-6 space-y-4">
-          <div>
-            <Label htmlFor="surname" className="text-xs mb-1 block">{t(lang, "page.naming.surnameLabel")}</Label>
-            <Input
-              id="surname"
-              placeholder={t(lang, "page.naming.surnamePh")}
-              value={surname}
-              onChange={(e) => setSurname(e.target.value)}
-              maxLength={4}
-            />
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <Card className="mb-6 border-brand/25 bg-card/90 ring-1 ring-brand/15">
+        <CardContent className="space-y-5 pt-6">
+          <div className="grid gap-3 sm:grid-cols-[1fr_.7fr]">
             <div>
-              <Label className="text-xs mb-1 block">{t(lang, "form.year")}</Label>
-              <Input type="number" value={yearStr} min={1900} max={2100}
-                onChange={(e) => setYearStr(e.target.value)} />
+              <Label htmlFor="naming-surname" className="mb-1 block text-xs">
+                {localized(lang, "姓氏", "姓氏", "Chinese surname")}
+              </Label>
+              <Input
+                id="naming-surname"
+                value={form.surname}
+                maxLength={2}
+                placeholder={localized(lang, "例：王 / 欧阳", "例：王／歐陽", "e.g. 王 / 欧阳")}
+                onChange={(event) => set("surname", event.target.value)}
+              />
             </div>
             <div>
-              <Label className="text-xs mb-1 block">{t(lang, "form.month")}</Label>
-              <Input type="number" value={monthStr} min={1} max={12}
-                onChange={(e) => setMonthStr(e.target.value)} />
-            </div>
-            <div>
-              <Label className="text-xs mb-1 block">{t(lang, "form.day")}</Label>
-              <Input type="number" value={dayStr} min={1} max={31}
-                onChange={(e) => setDayStr(e.target.value)} />
-            </div>
-            <div>
-              <Label className="text-xs mb-1 block">{t(lang, "form.gender")}</Label>
-              <select value={gender} onChange={(e) => setGender(e.target.value as 'male' | 'female')}
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm">
-                <option value="male">{t(lang, "form.male")}</option>
-                <option value="female">{t(lang, "form.female")}</option>
+              <Label htmlFor="naming-gender" className="mb-1 block text-xs">
+                {localized(lang, "候选字库偏好", "候選字庫偏好", "Character-library preference")}
+              </Label>
+              <select
+                id="naming-gender"
+                value={form.gender}
+                onChange={(event) => set("gender", event.target.value as FormState["gender"])}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="male">{localized(lang, "偏传统男名用字", "偏傳統男名用字", "Traditionally masculine set")}</option>
+                <option value="female">{localized(lang, "偏传统女名用字", "偏傳統女名用字", "Traditionally feminine set")}</option>
               </select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label htmlFor="naming-hour" className="text-xs mb-1 block">
-                {lang === "en" ? "Birth hour (0-23)" : "出生小时 (0-23)"}
-              </Label>
-              <Input
-                id="naming-hour"
-                type="number"
-                value={hourStr}
-                min={0}
-                max={23}
-                onChange={(e) => setHourStr(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="naming-minute" className="text-xs mb-1 block">
-                {lang === "en" ? "Minute" : "分钟"}
-              </Label>
-              <Input
-                id="naming-minute"
-                type="number"
-                value={minuteStr}
-                min={0}
-                max={59}
-                onChange={(e) => setMinuteStr(e.target.value)}
-              />
-            </div>
-          </div>
-          <div className="rounded-md border border-border/50 bg-muted/20 p-3 space-y-3">
-            <label htmlFor="naming-true-solar-time" className="flex items-center gap-2 text-sm">
-              <input
-                id="naming-true-solar-time"
-                type="checkbox"
-                checked={trueSolarTime}
-                onChange={(e) => setTrueSolarTime(e.target.checked)}
-                className="h-4 w-4 accent-brand"
-              />
-              <span>{lang === "en" ? "Use true solar time for naming" : "起名采用真太阳时校正"}</span>
-            </label>
-            {trueSolarTime && (
-              <div className="grid gap-3 md:grid-cols-2">
-                <div>
-                  <Label htmlFor="naming-birth-city" className="text-xs mb-1 block">
-                    {lang === "en" ? "Birth city preset" : "出生城市预设"}
-                  </Label>
-                  <select
-                    id="naming-birth-city"
-                    value={cityPreset}
-                    onChange={(e) => {
-                      setCityPreset(e.target.value);
-                      if (e.target.value !== "custom") setLongitudeStr(e.target.value);
-                    }}
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
-                  >
-                    {CITY_PRESETS.map((city) => (
-                      <option key={city.label} value={String(city.longitude)}>{city.label}</option>
-                    ))}
-                    <option value="custom">{lang === "en" ? "Custom longitude" : "手动填写经度"}</option>
-                  </select>
-                </div>
-                <div>
-                  <Label htmlFor="naming-longitude" className="text-xs mb-1 block">
-                    {t(lang, "form.longitude")}
-                  </Label>
-                  <Input
-                    id="naming-longitude"
-                    type="number"
-                    value={longitudeStr}
-                    min={-180}
-                    max={180}
-                    step="0.01"
-                    onChange={(e) => {
-                      setLongitudeStr(e.target.value);
-                      setCityPreset("custom");
-                    }}
-                  />
-                </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            {(["year", "month", "day"] as const).map((key) => (
+              <div key={key}>
+                <Label htmlFor={`naming-${key}`} className="mb-1 block text-xs">
+                  {key === "year"
+                    ? localized(lang, "年", "年", "Year")
+                    : key === "month"
+                      ? localized(lang, "月", "月", "Month")
+                      : localized(lang, "日", "日", "Day")}
+                </Label>
+                <Input
+                  id={`naming-${key}`}
+                  type="number"
+                  value={form[key]}
+                  min={key === "year" ? 1900 : 1}
+                  max={key === "year" ? 2100 : key === "month" ? 12 : 31}
+                  onChange={(event) => set(key, event.target.value)}
+                />
               </div>
-            )}
+            ))}
           </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <Label htmlFor="naming-hour" className="mb-1 block text-xs">
+                {localized(lang, "小时（0–23）", "小時（0–23）", "Hour (0–23)")}
+              </Label>
+              <Input id="naming-hour" type="number" min={0} max={23} value={form.hour} onChange={(event) => set("hour", event.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="naming-minute" className="mb-1 block text-xs">
+                {localized(lang, "分钟", "分鐘", "Minute")}
+              </Label>
+              <Input id="naming-minute" type="number" min={0} max={59} value={form.minute} onChange={(event) => set("minute", event.target.value)} />
+            </div>
+          </div>
+
+          <BirthLocationFields value={location} onChange={setLocation} lang={lang} idPrefix="naming-birth" />
+
           <div>
-            <Label className="text-xs mb-1 block">{t(lang, "form.question")}</Label>
-            <Input placeholder={t(lang, "page.naming.qPlaceholder")}
-              value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={200} />
+            <Label htmlFor="naming-question" className="mb-1 block text-xs">
+              {localized(lang, "AI 点评关注点（可选）", "AI 點評關注點（可選）", "AI review focus (optional)")}
+            </Label>
+            <Input
+              id="naming-question"
+              value={form.question}
+              maxLength={200}
+              placeholder={localized(lang, "例：希望读音稳重，避开家族同音字", "例：希望讀音穩重，避開家族同音字", "e.g. steady pronunciation; avoid a family homophone")}
+              onChange={(event) => set("question", event.target.value)}
+            />
+            <p className="mt-1 text-right text-xs text-muted-foreground">{form.question.length} / 200</p>
           </div>
+
           <Button onClick={suggest} disabled={loading} className="w-full bg-brand text-brand-foreground" size="lg">
-            {loading ? t(lang, 'common.loading') : t(lang, 'page.naming.suggestBtn')}
+            {loading
+              ? localized(lang, "生成中…", "生成中…", "Generating…")
+              : localized(lang, "生成候选名字", "生成候選名字", "Generate candidates")}
           </Button>
           {error && <div className="text-sm text-destructive">{error}</div>}
         </CardContent>
@@ -388,86 +470,114 @@ export function NamingClient() {
 
       {result && (
         <>
-          {/* 用神提示 */}
-          <Card className="mb-4 bg-gradient-to-r from-brand/10 to-brand/5 border-brand/30">
-            <CardContent className="pt-4 pb-4">
-              {result.timeAdjustment?.enabled && result.inputSolar && result.solar && (
-                <div className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
-                  <div>
-                    {lang === "en" ? "True solar time" : "真太阳时"}:
-                    {" "}
-                    {result.inputSolar.year}-{result.inputSolar.month}-{result.inputSolar.day}
-                    {" "}
-                    {formatTime(result.inputSolar.hour, result.inputSolar.minute)}
-                    {" → "}
-                    {result.solar.year}-{result.solar.month}-{result.solar.day}
-                    {" "}
-                    {formatTime(result.solar.hour, result.solar.minute)}
-                  </div>
-                  <div className="mt-1 text-amber-100/70">
-                    {lang === "en" ? "Longitude correction" : "经度校正"} {result.timeAdjustment.longitudeCorrectionMinutes} min ·
-                    {" "}
-                    {lang === "en" ? "Equation of time" : "均时差"} {result.timeAdjustment.equationOfTimeMinutes} min ·
-                    {" "}
-                    {lang === "en" ? "Total" : "总校正"} {result.timeAdjustment.totalCorrectionMinutes} min
+          <Card className="mb-4 border-jade/25 bg-card/85">
+            <CardContent className="space-y-3 pt-5">
+              <div className="grid gap-3 text-sm sm:grid-cols-3">
+                <div>
+                  <div className="text-xs text-muted-foreground">{localized(lang, "日主", "日主", "Day Master")}</div>
+                  <div className="mt-1 font-semibold" style={{ color: ELEMENT_COLOR[result.bazi.dayMasterElement] }}>
+                    {dayMasterLabel(result.bazi.dayMaster, result.bazi.dayMasterElement, lang)}
                   </div>
                 </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">{localized(lang, "用神计算结果", "用神計算結果", "Useful-element result")}</div>
+                  <div className="mt-1 font-semibold text-jade">{formatUseGodLabel(result.bazi.useGod, result.bazi.useGodElement, lang)}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted-foreground">{localized(lang, "候选字库标签", "候選字庫標籤", "Library tag")}</div>
+                  <div className="mt-1 font-semibold">{elementLabel(result.bazi.useGodElement, lang)}</div>
+                </div>
+              </div>
+              {result.timeAdjustment?.enabled && (
+                <div className="border-t border-border/50 pt-3 text-xs text-muted-foreground">
+                  {localized(lang, "真太阳时", "真太陽時", "True solar time")}: {dateTimeLabel(result.inputSolar)} → {dateTimeLabel(result.solar)}
+                  <span className="ml-2">
+                    {result.birthInfo.longitude === null
+                      ? localized(lang, "后台默认经度校正", "後台預設經度校正", "server-default longitude correction")
+                      : localized(lang, `总校正 ${result.timeAdjustment.totalCorrectionMinutes} 分钟`, `總校正 ${result.timeAdjustment.totalCorrectionMinutes} 分鐘`, `total correction ${result.timeAdjustment.totalCorrectionMinutes} min`)}
+                  </span>
+                </div>
               )}
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">{t(lang, "page.naming.dayMaster")}</span>
-                <span className="font-semibold" style={{ color: ELEMENT_COLOR[result.dayMasterElement] }}>{result.dayMaster} · {result.dayMasterElement}</span>
-              </div>
-              <div className="flex items-center justify-between text-sm mt-2">
-                <span className="text-muted-foreground">{t(lang, "page.naming.useGod")}</span>
-                <span className="font-semibold text-emerald-400">{result.useGod}</span>
-              </div>
+              <p className="border-t border-border/50 pt-3 text-xs text-muted-foreground">
+                {localized(
+                  lang,
+                  "汉字五行是本站编辑字库的分类约定，不是统一古法；本次未使用康熙笔画、三才五格或吉凶评分。",
+                  "漢字五行是本站編輯字庫的分類約定，不是統一古法；本次未使用康熙筆畫、三才五格或吉凶評分。",
+                  "Character-element labels are Mingli editorial conventions, not a universal classical rule. No Kangxi stroke count, Five Grids, or fortune score was used.",
+                )}
+              </p>
             </CardContent>
           </Card>
 
-          {/* 候选名字 */}
-          <div className="grid md:grid-cols-3 gap-3 mb-4">
-            {result.candidates.map((c, i) => (
-              <Card key={i} className="hover:border-brand/50 transition-colors">
-                <CardContent className="pt-4 pb-4 text-center">
-                  <div className="text-xs text-muted-foreground mb-1">{t(lang, "page.naming.candidate")} {i + 1}</div>
-                  <div className="font-heading text-3xl mb-1">
-                    {surname}
-                    <span style={{ color: ELEMENT_COLOR[result.dayMasterElement] }}>{c.name}</span>
+          <div className="mb-4 grid gap-3 md:grid-cols-3">
+            {result.candidates.map((candidate, index) => (
+              <Card key={candidate.name} className="border-border/70 bg-card/90 transition-colors hover:border-jade/45">
+                <CardContent className="pt-5">
+                  <div className="text-xs text-muted-foreground">
+                    {localized(lang, `候选 ${index + 1}`, `候選 ${index + 1}`, `Candidate ${index + 1}`)}
                   </div>
-                  <div className="text-xs text-muted-foreground mb-2">{c.pinyin}</div>
-                  <div className="text-xs text-foreground/80 leading-relaxed">{c.meaning}</div>
-                  <div className="mt-3 pt-3 border-t border-border/30 text-[10px] text-muted-foreground space-y-1">
-                    <div>{t(lang, "page.naming.sancai")}: {c.wuge.sancai}</div>
-                    <div>{t(lang, "page.naming.totalGrid")}: {c.wuge.zongGe} · {t(lang, "page.naming.score")}: {c.score}</div>
-                    <div>{formatUseCaseLabel(c.useCase, lang)}</div>
+                  <div className="mt-2 font-heading text-3xl">
+                    {displayChinese(form.surname.trim(), lang)}{displayChinese(candidate.name, lang)}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">{candidate.pinyin}</div>
+                  <div className="mt-4 space-y-3">
+                    {candidate.characters.map((character) => (
+                      <div key={character.char} className="border-t border-border/45 pt-3 text-xs">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="font-medium">{displayChinese(character.char, lang)} · {character.pinyin}</span>
+                          <span style={{ color: ELEMENT_COLOR[character.element] }}>{elementLabel(character.element, lang)}</span>
+                        </div>
+                        <div className="mt-1 text-muted-foreground">
+                          {lang === "en" ? character.meaningEn : displayChinese(character.meaning, lang)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-3 text-[11px] text-jade">
+                    {localized(lang, `命中 ${candidate.matchedUseGodCount} 个“${result.bazi.useGodElement}”标签`, `命中 ${candidate.matchedUseGodCount} 個「${result.bazi.useGodElement}」標籤`, `${candidate.matchedUseGodCount} of 2 characters match the ${ELEMENT_EN[result.bazi.useGodElement]} tag`)}
                   </div>
                 </CardContent>
               </Card>
             ))}
           </div>
 
-          {!interpretation && !interpretLoading && (
-            <Button onClick={interpret} className="w-full bg-brand text-brand-foreground mb-4" size="lg">
-              {t(lang, "page.naming.aiBtn")}
+          {!interpretLoading && !sections && (
+            <Button onClick={interpret} className="mb-4 w-full bg-brand text-brand-foreground" size="lg">
+              {localized(lang, "生成候选对比与家庭核对清单", "生成候選對比與家庭核對清單", "Generate comparison and family checklist")}
             </Button>
           )}
 
-          {interpretLoading && !interpretation && (
-            <div className="text-center py-4 text-muted-foreground text-sm mb-4">{t(lang, "page.naming.aiLoading")}</div>
-          )}
-
-          {interpretation && (
+          {interpretLoading && (
             <Card className="mb-4">
-              <CardContent className="pt-6">
-                <div className="text-xs text-muted-foreground mb-2">{t(lang, "page.naming.aiTitle")}</div>
-                <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap font-serif leading-relaxed">
-                  {interpretation}
+              <CardContent className="pt-5">
+                <div className="mb-3 text-xs text-muted-foreground">
+                  {localized(lang, "姓名点评生成中…", "姓名點評生成中…", "Generating name review…")}
                 </div>
+                {interpretation && <div className="whitespace-pre-wrap text-sm leading-relaxed">{interpretation}</div>}
               </CardContent>
             </Card>
           )}
+
+          {sections && (
+            <div className="mb-4 space-y-3">
+              {getNamingSections(lang).map((section) => (
+                <Card key={section.key}>
+                  <CardContent className="pt-5">
+                    <h2 className="font-heading text-lg font-semibold">{section.label}</h2>
+                    <div className="mt-3 whitespace-pre-wrap text-sm leading-7 text-foreground/85">
+                      {sections[section.key]}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </>
       )}
+
+      <div className="py-6 text-center text-xs text-muted-foreground/60">
+        {localized(lang, "仅供文化研究、娱乐与家庭取名讨论，不保证任何现实结果。", "僅供文化研究、娛樂與家庭取名討論，不保證任何現實結果。", "For cultural study, entertainment, and family naming discussion only; no real-world outcome is guaranteed.")}
+      </div>
     </div>
   );
 }

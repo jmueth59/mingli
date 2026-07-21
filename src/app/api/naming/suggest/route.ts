@@ -1,164 +1,176 @@
-// POST /api/naming/suggest — 起名
-// 输入: { surname, year, month, day, hour, question, gender }
-// 输出: 3 个候选名字 + readingId
-//
-// gender: 'male' | 'female' — 决定走男名/女名字库 (Day 17, commit pending)
-//         不传默认 'male' (向后兼容旧调用)
-
 import { NextRequest } from 'next/server';
-import { suggestNames, type Gender } from '@/lib/naming/suggest';
 import { saveReading } from '@/lib/readings';
 import { requireApiUser } from '@/lib/server/security';
+import { suggestNames, type Gender } from '@/lib/naming/suggest';
 
-function isInputError(e: unknown): boolean {
-  const message = e instanceof Error ? e.message : String(e);
-  return /year|month|day|hour|minute|longitude|日期|出生时间|经度|真太阳时/.test(message);
+type SupportedLanguage = 'zh-CN' | 'zh-TW' | 'en';
+type MessageType = 'login' | 'invalidSurname' | 'invalidBirth' | 'invalidLocation' | 'questionTooLong' | 'failed';
+
+const DEFAULT_LONGITUDE = 121.47;
+const DEFAULT_TIME_ZONE = 8;
+const HAN_SURNAME = /^\p{Script=Han}{1,2}$/u;
+
+interface RequestBody {
+  surname?: unknown;
+  year?: unknown;
+  month?: unknown;
+  day?: unknown;
+  hour?: unknown;
+  minute?: unknown;
+  gender?: unknown;
+  trueSolarTime?: unknown;
+  longitude?: unknown;
+  timeZone?: unknown;
+  standardMeridian?: unknown;
+  question?: unknown;
+  language?: unknown;
 }
 
-function toFiniteNumber(value: unknown): number | null {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-  if (typeof value === 'string' && value.trim() !== '') {
-    const number = Number(value);
-    return Number.isFinite(number) ? number : null;
+function normalizeLanguage(value: unknown): SupportedLanguage {
+  return value === 'en' || value === 'zh-TW' ? value : 'zh-CN';
+}
+
+function message(language: SupportedLanguage, type: MessageType) {
+  if (language === 'en') {
+    if (type === 'login') return 'Please register or sign in first.';
+    if (type === 'invalidSurname') return 'Enter a Chinese surname containing one or two Han characters.';
+    if (type === 'invalidBirth') return 'Enter a valid birth date and clock time.';
+    if (type === 'invalidLocation') return 'Enter valid longitude and time-zone values.';
+    if (type === 'questionTooLong') return 'The review focus must be 200 characters or fewer.';
+    return 'Name suggestions could not be generated. Please try again.';
   }
-  return null;
+  if (language === 'zh-TW') {
+    if (type === 'login') return '請先註冊或登入。';
+    if (type === 'invalidSurname') return '請輸入 1–2 個漢字的中文姓氏。';
+    if (type === 'invalidBirth') return '請輸入有效的出生日期與鐘點。';
+    if (type === 'invalidLocation') return '請輸入有效的經度與時區資料。';
+    if (type === 'questionTooLong') return '點評重點不能超過 200 字。';
+    return '候選名字生成失敗，請重試。';
+  }
+  if (type === 'login') return '请先注册或登录。';
+  if (type === 'invalidSurname') return '请输入 1–2 个汉字的中文姓氏。';
+  if (type === 'invalidBirth') return '请输入有效的出生日期和时间。';
+  if (type === 'invalidLocation') return '请输入有效的经度和时区数据。';
+  if (type === 'questionTooLong') return '点评重点不能超过 200 字。';
+  return '候选名字生成失败，请重试。';
 }
 
-function toBoolean(value: unknown): boolean {
-  return value === true || value === 'true' || value === '1';
+function optionalFiniteNumber(value: unknown) {
+  if (value === undefined || value === null || value === '') return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+function validGregorianDate(year: number, month: number, day: number) {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
 }
 
 export async function POST(req: NextRequest) {
-  // 单独解析 body: parse 失败 → 400, 业务错误 → 400/500
-  let raw: unknown;
+  let body: RequestBody;
   try {
-    raw = await req.json();
+    body = await req.json();
   } catch {
     return Response.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
+  const language = normalizeLanguage(body.language);
+  const surname = typeof body.surname === 'string' ? body.surname.trim() : '';
+  if (!HAN_SURNAME.test(surname)) {
+    return Response.json({ error: message(language, 'invalidSurname') }, { status: 400 });
+  }
+
+  const year = Number(body.year);
+  const month = Number(body.month);
+  const day = Number(body.day);
+  const hour = Number(body.hour);
+  const minute = body.minute === undefined ? 0 : Number(body.minute);
+  const gender = body.gender as Gender;
+  const birthValid = [year, month, day, hour, minute].every(Number.isInteger)
+    && year >= 1900 && year <= 2100
+    && month >= 1 && month <= 12
+    && day >= 1 && day <= 31
+    && hour >= 0 && hour <= 23
+    && minute >= 0 && minute <= 59
+    && (gender === 'male' || gender === 'female')
+    && validGregorianDate(year, month, day);
+  if (!birthValid) {
+    return Response.json({ error: message(language, 'invalidBirth') }, { status: 400 });
+  }
+
+  const trueSolarTime = body.trueSolarTime !== false && body.trueSolarTime !== 'false' && body.trueSolarTime !== 0;
+  const suppliedLongitude = optionalFiniteNumber(body.longitude);
+  const suppliedTimeZone = optionalFiniteNumber(body.timeZone);
+  const suppliedStandardMeridian = optionalFiniteNumber(body.standardMeridian);
+  const locationValid = (suppliedLongitude === undefined || (suppliedLongitude >= -180 && suppliedLongitude <= 180))
+    && (suppliedTimeZone === undefined || (suppliedTimeZone >= -12 && suppliedTimeZone <= 14))
+    && (suppliedStandardMeridian === undefined || (suppliedStandardMeridian >= -180 && suppliedStandardMeridian <= 210));
+  if (!locationValid) {
+    return Response.json({ error: message(language, 'invalidLocation') }, { status: 400 });
+  }
+
+  const question = typeof body.question === 'string' ? body.question.trim() : '';
+  if (question.length > 200) {
+    return Response.json({ error: message(language, 'questionTooLong') }, { status: 400 });
+  }
+
+  const auth = await requireApiUser();
+  if (auth.response) {
+    if (auth.response.status === 401) {
+      return Response.json({ error: message(language, 'login') }, { status: 401 });
+    }
+    return auth.response;
+  }
+  if (!auth.user) return Response.json({ error: message(language, 'login') }, { status: 401 });
+
+  const longitude = trueSolarTime ? (suppliedLongitude ?? DEFAULT_LONGITUDE) : undefined;
+  const timeZone = suppliedTimeZone ?? DEFAULT_TIME_ZONE;
+  const standardMeridian = suppliedStandardMeridian ?? timeZone * 15;
+
   try {
-    // body shape 在此固定 (上游 parse 成功), 用 any 简化下游 narrow
-    const body = raw as {
-      surname?: string;
-      year?: number | string;
-      month?: number | string;
-      day?: number | string;
-      hour?: number | string;
-      minute?: number | string;
-      trueSolarTime?: boolean | string;
-      longitude?: number | string;
-      standardMeridian?: number | string;
-      question?: string;
-      gender?: string;
-    };
-    const surname = String(body.surname ?? '').trim();
-    const year = toFiniteNumber(body.year);
-    const month = toFiniteNumber(body.month);
-    const day = toFiniteNumber(body.day);
-    const hour = toFiniteNumber(body.hour);
-    const minute = toFiniteNumber(body.minute ?? 0);
-    const trueSolarTime = toBoolean(body.trueSolarTime);
-    const longitude = toFiniteNumber(body.longitude);
-    const standardMeridian = toFiniteNumber(body.standardMeridian ?? 120);
-    const question = String(body.question ?? '');
-    if (body.gender !== undefined && body.gender !== 'male' && body.gender !== 'female') {
-      return Response.json({ error: '性别参数不正确' }, { status: 400 });
-    }
-    const gender: Gender = body.gender === 'female' ? 'female' : 'male';
-
-    if (!surname || surname.length > 4) {
-      return Response.json({ error: '姓氏不能为空或超过 4 字' }, { status: 400 });
-    }
-    if (year === null || month === null || day === null || hour === null || minute === null) {
-      return Response.json({ error: '请填写完整出生时间' }, { status: 400 });
-    }
-    if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day) || !Number.isInteger(hour) || !Number.isInteger(minute)) {
-      return Response.json({ error: '出生时间必须是整数年月日时分' }, { status: 400 });
-    }
-    if (hour < 0 || hour > 23) {
-      return Response.json({ error: 'hour 必须是 0-23 的小时' }, { status: 400 });
-    }
-    if (minute < 0 || minute > 59) {
-      return Response.json({ error: 'minute 必须是 0-59' }, { status: 400 });
-    }
-    if (year < 1900 || year > 2100) {
-      return Response.json({ error: 'year 必须在 1900-2100 之间' }, { status: 400 });
-    }
-    if (trueSolarTime && longitude === null) {
-      return Response.json({ error: '启用真太阳时需要填写出生地经度' }, { status: 400 });
-    }
-    if (longitude !== null && (longitude < -180 || longitude > 180)) {
-      return Response.json({ error: 'longitude 必须在 -180 到 180 之间' }, { status: 400 });
-    }
-    if (standardMeridian === null || standardMeridian < -180 || standardMeridian > 180) {
-      return Response.json({ error: 'standardMeridian 必须在 -180 到 180 之间' }, { status: 400 });
-    }
-
-    const auth = await requireApiUser();
-    if (auth.response) return auth.response;
-
-    const candidates = suggestNames(
+    const suggestion = suggestNames(surname, year, month, day, hour, gender, 3, {
+      minute,
+      trueSolarTime,
+      longitude,
+      standardMeridian,
+    });
+    const result = {
+      method: suggestion.method,
       surname,
-      year, month, day, hour,
       gender,
-      3,
-      {
+      bazi: suggestion.bazi,
+      candidates: suggestion.candidates,
+      birthInfo: {
+        year,
+        month,
+        day,
+        hour,
         minute,
         trueSolarTime,
-        longitude: longitude ?? undefined,
-        standardMeridian,
-      }
-    );
-    const first = candidates[0];
-
-    const result = {
-      surname,
-      gender,
-      candidates: candidates.map((c) => ({
-        name: c.name,
-        pinyin: c.pinyin,
-        meaning: c.meaning,
-        wuge: c.wuge,
-        useCase: c.useCase,
-        score: c.score,
-      })),
-      birthInfo: {
-        year, month, day, hour, minute,
-        trueSolarTime,
-        longitude: longitude ?? null,
-        standardMeridian,
+        longitude: suppliedLongitude ?? null,
+        timeZone: suppliedTimeZone ?? null,
+        standardMeridian: suppliedStandardMeridian ?? null,
       },
-      inputSolar: first?.inputSolar,
-      solar: first?.solar,
-      timeAdjustment: first?.timeAdjustment,
-      timeMode: trueSolarTime ? 'trueSolar' : 'clock',
-      question: question.trim(),
+      inputSolar: suggestion.inputSolar,
+      solar: suggestion.solar,
+      timeAdjustment: suggestion.timeAdjustment,
+      question,
       castAt: new Date().toISOString(),
     };
-
-    const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null;
-
     const saved = await saveReading({
-      userId: auth.user?.id || null,
+      userId: auth.user.id,
       kind: 'naming',
-      question: question.trim() || `为新生儿起名 - 姓 ${surname}`,
-      payload: result as unknown as Record<string, unknown>,
-      ip,
+      question: question || `姓名候选 - 姓 ${surname}`,
+      payload: result,
+      ip: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
       userAgent: req.headers.get('user-agent'),
     });
 
-    return Response.json({
-      ...result,
-      dayMaster: candidates.length > 0 ? (candidates[0] as any).dayMaster : '',
-      useGod: candidates.length > 0 ? (candidates[0] as any).useGod : '',
-      dayMasterElement: candidates.length > 0 ? (candidates[0] as any).dayMasterElement : '',
-      readingId: saved.id,
-    });
-  } catch (e) {
-    return Response.json(
-      { error: e instanceof Error ? e.message : '起名失败' },
-      { status: isInputError(e) ? 400 : 500 }
-    );
+    return Response.json({ ...result, readingId: saved.id });
+  } catch (error) {
+    console.error('[naming/suggest] failed:', error);
+    return Response.json({ error: message(language, 'failed') }, { status: 500 });
   }
 }
