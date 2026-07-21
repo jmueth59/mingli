@@ -82,10 +82,24 @@ const DREAM_SECTIONS_ENGLISH = [
 ] as const;
 
 export const YINYUAN_RED_SECTIONS = [
-  { key: 'overview', title: '【姻缘画像】', label: '姻缘画像' },
-  { key: 'master', title: '【正缘特征】', label: '正缘特征' },
-  { key: 'targeted', title: '【时间窗口】', label: '时间窗口' },
-  { key: 'action', title: '【月老寄语】', label: '月老寄语' },
+  { key: 'overview', title: '【命盘事实】', label: '命盘事实' },
+  { key: 'master', title: '【咸池查法】', label: '咸池查法' },
+  { key: 'targeted', title: '【未来五年对照】', label: '未来五年对照' },
+  { key: 'action', title: '【现实建议】', label: '现实建议' },
+] as const;
+
+const YINYUAN_RED_SECTIONS_TRADITIONAL = [
+  { key: 'overview', title: '【命盤事實】', label: '命盤事實' },
+  { key: 'master', title: '【咸池查法】', label: '咸池查法' },
+  { key: 'targeted', title: '【未來五年對照】', label: '未來五年對照' },
+  { key: 'action', title: '【現實建議】', label: '現實建議' },
+] as const;
+
+const YINYUAN_RED_SECTIONS_ENGLISH = [
+  { key: 'overview', title: '【Chart Facts】', label: 'Chart Facts' },
+  { key: 'master', title: '【Xianchi Convention】', label: 'Xianchi Convention' },
+  { key: 'targeted', title: '【Five-Year Comparison】', label: 'Five-Year Comparison' },
+  { key: 'action', title: '【Practical Guidance】', label: 'Practical Guidance' },
 ] as const;
 
 export type SectionKey = 'overview' | 'master' | 'targeted' | 'action';
@@ -116,12 +130,18 @@ export function getDreamSections(language?: string): readonly SectionDef[] {
   return DREAM_SECTIONS;
 }
 
+export function getYinyuanSections(language?: string): readonly SectionDef[] {
+  if (language === 'en') return YINYUAN_RED_SECTIONS_ENGLISH;
+  if (language === 'zh-TW') return YINYUAN_RED_SECTIONS_TRADITIONAL;
+  return YINYUAN_RED_SECTIONS;
+}
+
 export function getSectionsForMode(mode: Mode, language?: string): readonly SectionDef[] {
   if (mode === 'qian') return getQianSections(language);
   if (mode === 'bazi') return BAZI_SECTIONS;
   if (mode === 'naming') return NAMING_SECTIONS;
   if (mode === 'dream') return getDreamSections(language);
-  if (mode === 'yinyuan-red') return YINYUAN_RED_SECTIONS;
+  if (mode === 'yinyuan-red') return getYinyuanSections(language);
   if (mode === 'fengshui-bazhai') return FENGSHUI_BAZHAI_SECTIONS;
   if (mode === 'fengshui-house') return FENGSHUI_HOUSE_SECTIONS;
   if (mode === 'fengshui-date') return FENGSHUI_DATE_SECTIONS;

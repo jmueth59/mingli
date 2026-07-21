@@ -410,62 +410,79 @@ function englishYaoLabel(position: number): string {
 // ============================================================================
 
 export async function* mockYinyuanRedStream(
-  ctx: import('@/lib/yinyuan/red-prompts').RedContext
+  ctx: import('@/lib/yinyuan/red-prompts').RedContext,
+  language?: string,
 ): AsyncGenerator<string, void, void> {
   const r = ctx.result;
-  const gender = ctx.input.gender === 'male' ? '你' : '你';
-  const elementName = { '木': '木', '火': '火', '土': '土', '金': '金', '水': '水' }[r.bazi.dayMasterElement];
+  const relationship = ctx.input.relationship;
 
-  // 第一段: 姻缘画像 (~200 字)
-  const overview = `【姻缘画像】
-${gender}是${r.bazi.dayMaster}(${elementName})日主,日支落在${r.bazi.dayZhi},配偶宫坐${r.bazi.dayZhi === '子' ? '桃花位' : r.bazi.dayZhi === '午' ? '离火位' : r.bazi.dayZhi === '卯' ? '纯木位' : '平常位'},整体姻缘格局属于"${r.bazi.strongWeak === '旺' ? '主动型 — 缘分来找你' : r.bazi.strongWeak === '弱' ? '被动型 — 你要主动迈出一步' : '平稳型 — 来了就接住'}"。
+  if (language === 'en') {
+    const stems: Record<string, string> = { 甲: 'Jia', 乙: 'Yi', 丙: 'Bing', 丁: 'Ding', 戊: 'Wu', 己: 'Ji', 庚: 'Geng', 辛: 'Xin', 壬: 'Ren', 癸: 'Gui' };
+    const branches: Record<string, string> = { 子: 'Zi', 丑: 'Chou', 寅: 'Yin', 卯: 'Mao', 辰: 'Chen', 巳: 'Si', 午: 'Wu', 未: 'Wei', 申: 'Shen', 酉: 'You', 戌: 'Xu', 亥: 'Hai' };
+    const pillarNames = { year: 'year', month: 'month', day: 'day', hour: 'hour' } as const;
+    const basisName = (basis: 'year' | 'day') => basis === 'year' ? 'year-branch basis' : 'day-branch basis';
+    const references = r.xianchiReferences.map((reference) => {
+      const where = reference.presentPillars.map((pillar) => pillarNames[pillar]).join(', ');
+      return `${basisName(reference.basis)}: ${branches[reference.sourceZhi]} -> ${branches[reference.targetZhi]}; present among the other natal branches: ${reference.presentInNatalBranches ? `yes (${where} pillar)` : 'no'}.`;
+    }).join('\n');
+    const years = r.yearlyReferences.map((year) => {
+      const stem = stems[year.ganzhi[0]] || year.ganzhi[0];
+      const annualBranch = branches[year.zhi] || year.zhi;
+      const matches = year.matchedBases.length ? year.matchedBases.map(basisName).join(', ') : 'no target-branch overlap';
+      return `${year.year} ${stem}-${annualBranch}: ${matches}.`;
+    }).join('\n');
+    const advice = relationship === 'dating' || relationship === 'married'
+      ? 'Choose one recurring relationship issue, describe the observable behavior without assigning motives, and agree on one small change to review next week.'
+      : relationship === 'complicated'
+        ? 'Write down what has actually been agreed, what remains assumed, and which boundary needs a direct conversation before making further commitments.'
+        : 'Separate your essential relationship criteria from preferences, then create one realistic opportunity for conversation without treating the result as a forecast.';
+    const parts = [
+      `【Chart Facts】\nThe input time was ${r.bazi.inputSolar.year}-${r.bazi.inputSolar.month}-${r.bazi.inputSolar.day} ${String(r.bazi.inputSolar.hour).padStart(2, '0')}:${String(r.bazi.inputSolar.minute).padStart(2, '0')}. The effective chart time was ${r.bazi.effectiveSolar.year}-${r.bazi.effectiveSolar.month}-${r.bazi.effectiveSolar.day} ${String(r.bazi.effectiveSolar.hour).padStart(2, '0')}:${String(r.bazi.effectiveSolar.minute).padStart(2, '0')}. The natal branches are year ${branches[r.bazi.fourBranches.year]}, month ${branches[r.bazi.fourBranches.month]}, day ${branches[r.bazi.fourBranches.day]}, and hour ${branches[r.bazi.fourBranches.hour]}. The day master is ${stems[r.bazi.dayMaster] || r.bazi.dayMaster}. These are chart outputs, not a partner profile.\n\n`,
+      `【Xianchi Convention】\nThis report uses the convention that checks the other natal branches from both the year branch and day branch. The registered evidence is SRC-030, grade S2 cross-reference, so it is a named convention rather than a universal conclusion.\n${references}\nA match means only that the lookup condition is present. A non-match does not mean that relationship opportunities are absent.\n\n`,
+      `【Five-Year Comparison】\n${years}\nThese rows compare annual branches with the two target branches only. They do not measure relationship probability, identify a partner, or predict meeting or marriage timing.\n\n`,
+      `【Practical Guidance】\n${advice}\nUse the traditional symbols as prompts for checking assumptions, communication, boundaries, and observable behavior. Do not use this report alone for major relationship, safety, legal, health, or financial decisions.\n\n`,
+    ];
+    for (const part of parts) {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      yield part;
+    }
+    return;
+  }
 
-从五行角度看,${elementName}日主的人在感情里有这样的倾向:不会太急,但一旦认定就很认真。关键不是"什么时候遇到",而是"你准备好成为什么样的人"。今年是${r.currentYear.ganzhi}年,${r.currentYear.intensity >= 4 ? '流年桃花指数偏高,值得多出门、多参加社交活动' : r.currentYear.intensity >= 3 ? '桃花平稳,适合专注自我成长' : '桃花偏淡,把精力放在自己身上'}。
-
-`;
-
-  // 第二段: 正缘特征 (~300 字)
-  const master = `【正缘特征】
-${r.portrait.personality}
-
-职业上,你最容易在"${r.portrait.career}"这类场合遇到对的人。不是说 ta 一定做这个工作,而是说 ta 对工作的态度、生活方式,会带有这类行业的特质 — 务实、有自己的节奏、不太会被外界带着跑。
-
-外貌上,${r.portrait.appearance}。当然,这是"倾向",不是"标准"。你最该看的不是 ta 长什么样,而是 ta 看你的眼神 — 是否稳定、是否有光。
-
-最容易相遇的场景:${r.portrait.meetingScene}。你不需要刻意去"找",但需要让自己在对的场合出现得频繁一些。
-
-`;
-
-  // 第三段: 时间窗口 (~300 字)
-  const yearsList = r.yearlyFortune.map((y) => {
-    const dot = '⭐'.repeat(y.intensity);
-    return `  · ${y.year} ${y.ganzhi}:${dot} ${y.hint}`;
+  const isTraditional = language === 'zh-TW';
+  const pillarNames = isTraditional
+    ? { year: '年柱', month: '月柱', day: '日柱', hour: '時柱' } as const
+    : { year: '年柱', month: '月柱', day: '日柱', hour: '时柱' } as const;
+  const basisName = (basis: 'year' | 'day') => basis === 'year' ? '年支查法' : '日支查法';
+  const references = r.xianchiReferences.map((reference) => {
+    const where = reference.presentPillars.map((pillar) => pillarNames[pillar]).join('、');
+    const presence = reference.presentInNatalBranches
+      ? `${isTraditional ? '有出現' : '有出现'}（${where}）`
+      : isTraditional ? '未出現' : '未出现';
+    return `${basisName(reference.basis)}：${reference.sourceZhi} -> ${reference.targetZhi}；四柱其他地支${presence}。`;
   }).join('\n');
-  const targeted = `【时间窗口】
-未来 5 年的桃花走势(⭐ 多 = 强):
+  const years = r.yearlyReferences.map((year) => {
+    const matches = year.matchedBases.length ? year.matchedBases.map(basisName).join('、') : isTraditional ? '未與目標支重合' : '未与目标支重合';
+    return `${year.year} ${year.ganzhi}：${matches}。`;
+  }).join('\n');
+  const advice = relationship === 'dating' || relationship === 'married'
+    ? (isTraditional ? '選一個反覆出現的關係問題，只描述可觀察到的行為，不猜測動機；共同約定一項小改變，下週再核對。' : '选一个反复出现的关系问题，只描述可观察到的行为，不猜测动机；共同约定一项小改变，下周再核对。')
+    : relationship === 'complicated'
+      ? (isTraditional ? '寫下已明確約定、仍只是猜測，以及需要直接談清的界線，再決定是否投入更多。' : '写下已明确约定、仍只是猜测，以及需要直接谈清的边界，再决定是否投入更多。')
+      : (isTraditional ? '把不能妥協的關係條件與一般偏好分開，再創造一次自然交談的機會，不把結果當成預測驗證。' : '把不能妥协的关系条件与一般偏好分开，再创造一次自然交谈的机会，不把结果当成预测验证。');
 
-${yearsList}
-
-${r.currentYear.intensity >= 4 ? `重点关注 ${r.currentYear.year} 年 — 这是你的桃花年,但别因为"被喜欢"就乱了节奏。` : `今年桃花偏稳,不必焦虑。`}
-${r.taohua.trait}。在 ${r.taohua.direction}方(可大致参考城市方位)增加活动频率,效果会更好。
-
-季节上,春(2-4 月)和秋(8-10 月)通常是桃花节点最集中的时段 — 这跟万物生发和收获的气场有关。
-
-`;
-
-  // 第四段: 月老寄语 (~150 字)
-  const action = `【月老寄语】
-姻缘这件事,从来不是"算出来的",而是"活出来的"。你的正缘画像告诉你 ta 可能是什么样,但 ta 出现的时机、相遇的方式,取决于你现在是不是"准备好了"。
-
-具体建议:这周去做一件一直想做但没做的事 — 学一门课、去一个从没去过的地方、约一个很久没见的朋友聊聊天。你不需要刻意"找对象",你只需要让自己的世界更大一点。
-
-该来的人,正在路上。
-
-`;
-
-  const _full = overview + master + targeted + action;
-  // 模拟流式 — 每 250ms 推一段, 约 1s 完整出
-  for (const part of [overview, master, targeted, action]) {
+  const parts = isTraditional ? [
+    `【命盤事實】\n輸入時間為 ${r.bazi.inputSolar.year}-${r.bazi.inputSolar.month}-${r.bazi.inputSolar.day} ${String(r.bazi.inputSolar.hour).padStart(2, '0')}:${String(r.bazi.inputSolar.minute).padStart(2, '0')}，實際排盤時間為 ${r.bazi.effectiveSolar.year}-${r.bazi.effectiveSolar.month}-${r.bazi.effectiveSolar.day} ${String(r.bazi.effectiveSolar.hour).padStart(2, '0')}:${String(r.bazi.effectiveSolar.minute).padStart(2, '0')}。四柱地支為年 ${r.bazi.fourBranches.year}、月 ${r.bazi.fourBranches.month}、日 ${r.bazi.fourBranches.day}、時 ${r.bazi.fourBranches.hour}，日主為 ${r.bazi.dayMaster}。這些是命盤輸出，不是對未來對象的描述。\n\n`,
+    `【咸池查法】\n本報告採用年支、日支分別查四柱其他地支的口徑。登記來源為 SRC-030，證據等級是 S2 交叉參考，因此應視為具名查法，不是唯一流派結論。\n${references}\n命中只表示查表條件出現；未命中也不表示缺少關係機會。\n\n`,
+    `【未來五年對照】\n${years}\n以上只比較流年地支與兩項目標支，不代表關係機率、對象出現或婚期。\n\n`,
+    `【現實建議】\n${advice}\n把傳統符號當作核對假設、溝通、界線與可觀察行為的提示，不以本報告單獨決定重大關係、安全、法律、健康或金錢事項。\n\n`,
+  ] : [
+    `【命盘事实】\n输入时间为 ${r.bazi.inputSolar.year}-${r.bazi.inputSolar.month}-${r.bazi.inputSolar.day} ${String(r.bazi.inputSolar.hour).padStart(2, '0')}:${String(r.bazi.inputSolar.minute).padStart(2, '0')}，实际排盘时间为 ${r.bazi.effectiveSolar.year}-${r.bazi.effectiveSolar.month}-${r.bazi.effectiveSolar.day} ${String(r.bazi.effectiveSolar.hour).padStart(2, '0')}:${String(r.bazi.effectiveSolar.minute).padStart(2, '0')}。四柱地支为年 ${r.bazi.fourBranches.year}、月 ${r.bazi.fourBranches.month}、日 ${r.bazi.fourBranches.day}、时 ${r.bazi.fourBranches.hour}，日主为 ${r.bazi.dayMaster}。这些是命盘输出，不是对未来对象的描述。\n\n`,
+    `【咸池查法】\n本报告采用年支、日支分别查四柱其他地支的口径。登记来源为 SRC-030，证据等级是 S2 交叉参考，因此应视为具名查法，不是唯一流派结论。\n${references}\n命中只表示查表条件出现；未命中也不表示缺少关系机会。\n\n`,
+    `【未来五年对照】\n${years}\n以上只比较流年地支与两项目标支，不代表关系概率、对象出现或婚期。\n\n`,
+    `【现实建议】\n${advice}\n把传统符号当作核对假设、沟通、边界与可观察行为的提示，不以本报告单独决定重大关系、安全、法律、健康或金钱事项。\n\n`,
+  ];
+  for (const part of parts) {
     await new Promise((r) => setTimeout(r, 250));
     yield part;
   }

@@ -87,9 +87,9 @@ const PAGES: Record<string, PageSEO> = {
     path: "/daily",
   },
   yinyuan: {
-    title: "红线测算 · 你的正缘画像 AI 解读",
-    description: "你的正缘长什么样 · 何时相遇 · 如何把握。基于八字 + 五行 + 流年推算,AI 生成 4 段深度报告(姻缘画像/正缘特征/时间窗口/月老寄语)。海外华人的东方姻缘解读。",
-    keywords: ["红线测算", "姻缘", "正缘", "桃花", "八字合婚", "生肖配对", "红线", "月老", "脱单", "测算姻缘", "destined match", "red line reading", "Chinese astrology love"],
+    title: "姻缘关系参考 · 四柱咸池查法对照",
+    description: "按年支、日支对照四柱其他地支与未来五年流年地支,区分命盘事实、传统咸池约定与现实关系建议;不预测对象外貌、相遇时间或婚期。",
+    keywords: ["姻缘", "咸池", "桃花查法", "四柱", "关系参考", "传统文化", "Xianchi", "Four Pillars relationship"],
     path: "/yinyuan",
   },
   privacy: {

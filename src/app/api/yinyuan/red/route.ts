@@ -1,140 +1,263 @@
-// 红线测算 API — SSE 流式输出
-// POST /api/yinyuan/red
-// body: { year, month, day, hour, gender, birthPlace?, relationship?, focus?, question? }
-// 响应: text/event-stream
-//   event: meta    { payload: RedLineResult }      — 算好的结构化数据
-//   event: chunk   { chunk: "..." }                 — AI 流式文本
-//   event: done    { full: "..." }                  — 完成
-
-import { saveReading } from '@/lib/readings';
-import { calcRedLine } from '@/lib/yinyuan/red';
-import { callAIStream } from '@/lib/interpret/client';
-import { isAIEnabled } from '@/lib/interpret/client';
-import type { YinyuanInput } from '@/lib/yinyuan/types';
-import { requireApiUser } from '@/lib/server/security';
+import { NextRequest } from 'next/server';
+import { callAIStream, isAIEnabled } from '@/lib/interpret/client';
+import { getPreviewProgress, parseInterpretSections } from '@/lib/interpret/format';
 import { reserveAiEntitlement } from '@/lib/payment/entitlements';
+import { saveReading } from '@/lib/readings';
+import { requireApiUser } from '@/lib/server/security';
+import { calcRedLine, YINYUAN_METHOD_VERSION } from '@/lib/yinyuan/red';
+import type {
+  RelationshipFocus,
+  RelationshipStatus,
+  YinyuanInput,
+} from '@/lib/yinyuan/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function jsonError(error: string, status: number) {
-  return Response.json({ error }, { status });
+type SupportedLanguage = 'zh-CN' | 'zh-TW' | 'en';
+type MessageType = 'login' | 'invalid' | 'questionTooLong' | 'empty' | 'aborted' | 'failed';
+
+interface RequestBody {
+  year?: unknown;
+  month?: unknown;
+  day?: unknown;
+  hour?: unknown;
+  minute?: unknown;
+  gender?: unknown;
+  trueSolarTime?: unknown;
+  longitude?: unknown;
+  timeZone?: unknown;
+  standardMeridian?: unknown;
+  relationship?: unknown;
+  focus?: unknown;
+  question?: unknown;
+  language?: unknown;
 }
 
-function isInputError(e: unknown): boolean {
-  const message = e instanceof Error ? e.message : String(e);
-  return /year|month|day|hour|minute|日期|出生时间/.test(message);
+const RELATIONSHIPS = new Set<RelationshipStatus>(['single', 'dating', 'married', 'complicated']);
+const FOCUSES = new Set<RelationshipFocus>(['features', 'timing', 'how-to']);
+
+function normalizeLanguage(language: unknown): SupportedLanguage {
+  return language === 'en' || language === 'zh-TW' ? language : 'zh-CN';
 }
 
-export async function POST(req: Request) {
-  let body: Partial<YinyuanInput> & { language?: string };
+function message(language: SupportedLanguage, type: MessageType) {
+  if (language === 'en') {
+    if (type === 'login') return 'Please register or sign in first.';
+    if (type === 'invalid') return 'Please provide a valid birth date, clock time, gender, and location values.';
+    if (type === 'questionTooLong') return 'The question must be 200 characters or fewer.';
+    if (type === 'empty') return 'The AI returned no displayable content. Please try again.';
+    if (type === 'aborted') return 'The relationship report was cancelled. Please try again.';
+    return 'The relationship report failed. Please try again later.';
+  }
+  if (language === 'zh-TW') {
+    if (type === 'login') return '請先註冊或登入。';
+    if (type === 'invalid') return '請提供有效的出生日期、鐘點、性別與地點資料。';
+    if (type === 'questionTooLong') return '問題不能超過 200 字。';
+    if (type === 'empty') return 'AI 未返回可顯示內容，請重試。';
+    if (type === 'aborted') return '關係參考報告已取消，請重試。';
+    return '關係參考報告生成失敗，請稍後重試。';
+  }
+  if (type === 'login') return '请先注册或登录。';
+  if (type === 'invalid') return '请提供有效的出生日期、钟点、性别与地点数据。';
+  if (type === 'questionTooLong') return '问题不能超过 200 字。';
+  if (type === 'empty') return 'AI 未返回可显示内容，请重试。';
+  if (type === 'aborted') return '关系参考报告已取消，请重试。';
+  return '关系参考报告生成失败，请稍后重试。';
+}
+
+function defaultQuestion(language: SupportedLanguage) {
+  if (language === 'en') return 'How can I use this chart convention as a practical relationship reflection?';
+  if (language === 'zh-TW') return '如何把這項命盤查法用作現實關係中的自我核對？';
+  return '如何把这项命盘查法用作现实关系中的自我核对？';
+}
+
+function optionalFiniteNumber(value: unknown) {
+  if (value === undefined || value === null || value === '') return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+export async function POST(req: NextRequest) {
+  let body: RequestBody;
   try {
     body = await req.json();
   } catch {
-    return jsonError('Invalid JSON', 400);
+    return Response.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
+  const language = normalizeLanguage(body.language);
   const year = Number(body.year);
   const month = Number(body.month);
   const day = Number(body.day);
   const hour = Number(body.hour);
-  const { gender, birthPlace, relationship, focus } = body;
-  const question = typeof body.question === 'string' ? body.question.trim().slice(0, 500) : undefined;
+  const minute = body.minute === undefined ? 0 : Number(body.minute);
+  const gender = body.gender;
+  const longitude = optionalFiniteNumber(body.longitude);
+  const timeZone = optionalFiniteNumber(body.timeZone);
+  const standardMeridian = optionalFiniteNumber(body.standardMeridian);
+  const relationship = typeof body.relationship === 'string' && RELATIONSHIPS.has(body.relationship as RelationshipStatus)
+    ? body.relationship as RelationshipStatus
+    : undefined;
+  const focus = typeof body.focus === 'string' && FOCUSES.has(body.focus as RelationshipFocus)
+    ? body.focus as RelationshipFocus
+    : undefined;
+  const question = typeof body.question === 'string' ? body.question.trim() : '';
 
-  // 1. 基础校验
-  if (
-    ![year, month, day, hour].every(Number.isInteger) ||
-    (gender !== 'male' && gender !== 'female')
-  ) {
-    return jsonError('参数不完整: 需要 year/month/day/hour/gender', 400);
+  const coreValid = [year, month, day, hour, minute].every(Number.isInteger)
+    && year >= 1900 && year <= 2100
+    && month >= 1 && month <= 12
+    && day >= 1 && day <= 31
+    && hour >= 0 && hour <= 23
+    && minute >= 0 && minute <= 59
+    && (gender === 'male' || gender === 'female');
+  const locationValid = (longitude === undefined || (Number.isFinite(longitude) && longitude >= -180 && longitude <= 180))
+    && (timeZone === undefined || (Number.isFinite(timeZone) && timeZone >= -12 && timeZone <= 14))
+    && (standardMeridian === undefined || (Number.isFinite(standardMeridian) && standardMeridian >= -180 && standardMeridian <= 210));
+  const relationshipValid = body.relationship === undefined || body.relationship === '' || relationship !== undefined;
+  const focusValid = body.focus === undefined || body.focus === '' || focus !== undefined;
+
+  if (!coreValid || !locationValid || !relationshipValid || !focusValid) {
+    return Response.json({ error: message(language, 'invalid') }, { status: 400 });
   }
-  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 11) {
-    return jsonError('日期/时辰超出合理范围', 400);
+  if (question.length > 200) {
+    return Response.json({ error: message(language, 'questionTooLong') }, { status: 400 });
   }
 
   const auth = await requireApiUser();
-  if (auth.response) return auth.response;
-  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+  if (auth.response) {
+    if (auth.response.status === 401) {
+      return Response.json({ error: message(language, 'login') }, { status: 401 });
+    }
+    return auth.response;
+  }
+  if (!auth.user) return Response.json({ error: message(language, 'login') }, { status: 401 });
+  const userId = auth.user.id;
 
-  // 2. 算红线 (纯结构化,无 AI)
-  let redResult;
+  const input: YinyuanInput = {
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    gender,
+    trueSolarTime: body.trueSolarTime !== false,
+    longitude,
+    timeZone,
+    standardMeridian,
+    relationship,
+    focus,
+    question: question || undefined,
+  };
+
+  let result;
   try {
-    redResult = calcRedLine({ year, month, day, hour, gender, birthPlace, relationship, focus, question });
-  } catch (e) {
-    return new Response(JSON.stringify({ error: '排盘失败: ' + String(e instanceof Error ? e.message : e) }), {
-      status: isInputError(e) ? 400 : 500,
-      headers: { 'content-type': 'application/json' },
-    });
+    result = calcRedLine(input);
+  } catch (error) {
+    console.error('[yinyuan/red] invalid chart input:', error);
+    return Response.json({ error: message(language, 'invalid') }, { status: 400 });
   }
 
   const entitlement = await reserveAiEntitlement({
-    userId: auth.user.id,
+    userId,
     feature: 'yinyuan',
     charge: isAIEnabled(),
   });
   if (!entitlement.ok) return entitlement.response;
   const creditReservation = entitlement.reservation;
+  const reportQuestion = question || defaultQuestion(language);
 
-  // 3. 取登录态 (可选)
-  // 4. 写 readings (匿名限流也写 — 仅占位)
-  // 红线测算不需要先解读解锁流程,直接保存完整解读结果
-  // v1 暂不接付费墙,所有解读免费
-
-  // 5. 起 SSE
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
-      // 5.1 meta 事件 — 推结构化数据
-      const metaPayload = JSON.stringify({ result: redResult, aiEnabled: isAIEnabled() });
-      controller.enqueue(encoder.encode(`event: meta\ndata: ${metaPayload}\n\n`));
+      let closed = false;
+      const send = (event: string, data: Record<string, unknown>) => {
+        if (closed) return false;
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+          return true;
+        } catch {
+          closed = true;
+          return false;
+        }
+      };
+      const close = () => {
+        if (closed) return;
+        closed = true;
+        try {
+          controller.close();
+        } catch {
+          // The browser may already have cancelled the stream.
+        }
+      };
 
-      // 5.2 流式 AI 解读
-      try {
-        await callAIStream(
-          {
-            mode: 'yinyuan-red',
-            input: { year, month, day, hour, gender, birthPlace, relationship, focus, question },
-            result: redResult,
-            question,
-          },
-          {
-            onChunk: (chunk) => {
-              controller.enqueue(encoder.encode(`event: chunk\ndata: ${JSON.stringify({ chunk })}\n\n`));
-            },
-            onDone: async (text) => {
-              // 保存完整解读到 readings
-              try {
-                await saveReading({
-                  userId: auth.user?.id || null,
-                  kind: 'yinyuan',
-                  question: question || `${gender === 'male' ? '男' : '女'} · ${year}-${month}-${day} · 红线测算`,
-                  payload: {
-                    mode: 'red',
-                    input: { year, month, day, hour, gender, birthPlace, relationship, focus },
-                    result: redResult,
-                  },
-                  interpretation: text,
-                  interpretationMode: isAIEnabled() ? 'minimax' : 'mock',
-                });
-              } catch (e) {
-                console.error('[yinyuan/red] save reading failed:', e);
-              }
-              controller.enqueue(encoder.encode(`event: done\ndata: ${JSON.stringify({ full: text })}\n\n`));
-              controller.close();
-            },
-            onError: async (e) => {
-              await creditReservation.refund('ai_stream_error', { message: e.message });
-              controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`));
-              controller.close();
-            },
-          },
-          body.language
-        );
-      } catch (e) {
-        await creditReservation.refund('ai_stream_exception', { message: String(e) });
-        controller.enqueue(encoder.encode(`event: error\ndata: ${JSON.stringify({ message: String(e) })}\n\n`));
-        controller.close();
-      }
+      send('meta', {
+        result,
+        aiEnabled: isAIEnabled(),
+        methodVersion: YINYUAN_METHOD_VERSION,
+      });
+
+      let accumulated = '';
+      await callAIStream({
+        mode: 'yinyuan-red',
+        input,
+        result,
+        question: reportQuestion,
+      }, {
+        onChunk: (chunk) => {
+          accumulated += chunk;
+          send('chunk', {
+            chunk,
+            progress: getPreviewProgress(accumulated, 'yinyuan-red', language),
+            length: accumulated.length,
+          });
+        },
+        onDone: async (fullText) => {
+          if (!fullText.trim()) {
+            await creditReservation.refund('ai_empty_output');
+            send('error', { message: message(language, 'empty') });
+            close();
+            return;
+          }
+
+          const parsed = parseInterpretSections(fullText, 'yinyuan-red', language);
+          let readingId: string | null = null;
+          try {
+            const saved = await saveReading({
+              userId,
+              kind: 'yinyuan',
+              question: reportQuestion,
+              payload: {
+                methodVersion: YINYUAN_METHOD_VERSION,
+                input,
+                result,
+              },
+              interpretation: fullText,
+              interpretationMode: isAIEnabled() ? 'minimax' : 'mock',
+              ip: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
+              userAgent: req.headers.get('user-agent'),
+            });
+            readingId = saved.id;
+          } catch (error) {
+            console.error('[yinyuan/red] save reading failed:', error);
+          }
+
+          send('done', {
+            full: fullText,
+            sections: parsed.sections,
+            preview: parsed.preview,
+            readingId,
+          });
+          close();
+        },
+        onError: async (error) => {
+          await creditReservation.refund('ai_stream_error', { message: error.message });
+          send('error', {
+            message: message(language, error.name === 'AbortError' ? 'aborted' : 'failed'),
+          });
+          close();
+        },
+      }, language, req.signal);
     },
   });
 
@@ -142,6 +265,7 @@ export async function POST(req: Request) {
     headers: {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-cache, no-transform',
+      connection: 'keep-alive',
       'x-accel-buffering': 'no',
     },
   });

@@ -447,8 +447,7 @@ export function buildInterpretPrompt(ctx: InterpretContext, language?: string): 
   if (ctx.mode === 'naming') return applyLanguageGuard(buildNamingPrompt(ctx), language);
   if (ctx.mode === 'dream') return applyLanguageGuard(buildDreamPrompt(ctx, language), language);
   if (ctx.mode === 'yinyuan-red') {
-    // 红线测算 prompt 在独立文件 (lib/yinyuan/red-prompts.ts)
-    return applyLanguageGuard(buildRedPrompt(ctx), language);
+    return applyLanguageGuard(buildRedPrompt(ctx, language), language);
   }
   if (ctx.mode === 'fengshui-bazhai') {
     // 八宅命卦 prompt 在独立文件 (lib/fengshui/prompts.ts)
