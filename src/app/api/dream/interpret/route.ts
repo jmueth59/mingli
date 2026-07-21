@@ -25,7 +25,7 @@ interface RequestBody {
 }
 
 type SupportedLanguage = 'zh-CN' | 'zh-TW' | 'en';
-type MessageType = 'login' | 'missing' | 'tooLong' | 'notFound' | 'invalid' | 'empty' | 'aborted' | 'failed';
+type MessageType = 'login' | 'missing' | 'tooLong' | 'questionTooLong' | 'notFound' | 'invalid' | 'empty' | 'aborted' | 'failed';
 
 function normalizeLanguage(language: unknown): SupportedLanguage {
   return language === 'en' || language === 'zh-TW' ? language : 'zh-CN';
@@ -36,6 +36,7 @@ function message(language: SupportedLanguage, type: MessageType) {
     if (type === 'login') return 'Please register or sign in first.';
     if (type === 'missing') return 'Please describe your dream.';
     if (type === 'tooLong') return 'The dream description must be 1,000 characters or fewer.';
+    if (type === 'questionTooLong') return 'The question must be 200 characters or fewer.';
     if (type === 'notFound') return 'The saved dream reading does not exist or you do not have access.';
     if (type === 'invalid') return 'The saved dream reading could not be verified. Please start a new reading.';
     if (type === 'empty') return 'The AI returned no displayable content. Please try again.';
@@ -46,6 +47,7 @@ function message(language: SupportedLanguage, type: MessageType) {
     if (type === 'login') return '請先註冊或登入。';
     if (type === 'missing') return '請描述你的夢境。';
     if (type === 'tooLong') return '夢境描述不能超過 1000 字。';
+    if (type === 'questionTooLong') return '問題不能超過 200 字。';
     if (type === 'notFound') return '夢境記錄不存在或無權存取。';
     if (type === 'invalid') return '夢境記錄校驗失敗，請重新建立解讀。';
     if (type === 'empty') return 'AI 未返回可顯示內容，請重試。';
@@ -55,6 +57,7 @@ function message(language: SupportedLanguage, type: MessageType) {
   if (type === 'login') return '请先注册或登录。';
   if (type === 'missing') return '请描述你的梦境。';
   if (type === 'tooLong') return '梦境描述不能超过 1000 字。';
+  if (type === 'questionTooLong') return '问题不能超过 200 字。';
   if (type === 'notFound') return '梦境记录不存在或无权访问。';
   if (type === 'invalid') return '梦境记录校验失败，请重新建立解读。';
   if (type === 'empty') return 'AI 未返回可显示内容，请重试。';
@@ -108,12 +111,15 @@ export async function POST(req: NextRequest) {
     }
   } else {
     dreamText = typeof body.dreamText === 'string' ? body.dreamText.trim() : '';
-    question = typeof body.question === 'string' ? body.question.trim().slice(0, 200) : '';
+    question = typeof body.question === 'string' ? body.question.trim() : '';
     if (!dreamText) {
       return Response.json({ error: message(language, 'missing') }, { status: 400 });
     }
     if (dreamText.length > 1000) {
       return Response.json({ error: message(language, 'tooLong') }, { status: 400 });
+    }
+    if (question.length > 200) {
+      return Response.json({ error: message(language, 'questionTooLong') }, { status: 400 });
     }
     question ||= defaultQuestion(language);
     matches = matchDreamEntries(dreamText);
@@ -174,74 +180,81 @@ export async function POST(req: NextRequest) {
       });
 
       let acc = '';
-      await callAIStream(ctx, {
-        onChunk: (chunk) => {
-          acc += chunk;
-          send('chunk', {
-            chunk,
-            progress: getPreviewProgress(acc, 'dream', language),
-            length: acc.length,
-          });
-        },
-        onDone: async (fullText) => {
-          if (!fullText.trim()) {
-            await creditReservation.refund('ai_empty_output');
-            send('error', { message: message(language, 'empty') });
-            close();
-            return;
-          }
-
-          const parsed = parseInterpretSections(fullText, 'dream', language);
-          try {
-            if (readingId) {
-              await db.update(readingsTable)
-                .set({ interpretation: fullText, interpretationMode: isAIEnabled() ? 'minimax' : 'mock' })
-                .where(and(eq(readingsTable.id, readingId), eq(readingsTable.userId, userId)));
-            } else {
-              const saved = await saveReading({
-                userId,
-                kind: 'dream',
-                question: ctx.question,
-                payload: {
-                  libraryVersion: DREAM_LIBRARY_VERSION,
-                  dreamText: ctx.dreamText,
-                  motifIds: ctx.matchedEntries.map((entry) => entry.id),
-                },
-                interpretation: fullText,
-                interpretationMode: isAIEnabled() ? 'minimax' : 'mock',
-                ip: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
-                userAgent: req.headers.get('user-agent'),
-              });
-              readingId = saved.id;
+      try {
+        await callAIStream(ctx, {
+          onChunk: (chunk) => {
+            acc += chunk;
+            send('chunk', {
+              chunk,
+              progress: getPreviewProgress(acc, 'dream', language),
+              length: acc.length,
+            });
+          },
+          onDone: async (fullText) => {
+            if (!fullText.trim()) {
+              await creditReservation.refund('ai_empty_output');
+              send('error', { message: message(language, 'empty') });
+              close();
+              return;
             }
-          } catch (error) {
-            console.error('Save dream interpretation failed:', error);
-          }
 
-          send('done', {
-            full: fullText,
-            sections: parsed.sections,
-            preview: parsed.preview,
-            readingId,
-          });
-          close();
-        },
-        onError: async (error) => {
-          await creditReservation.refund('ai_stream_error', { message: error.message });
-          send('error', {
-            message: message(language, error.name === 'AbortError' ? 'aborted' : 'failed'),
-          });
-          close();
-        },
-      }, language, req.signal);
+            const parsed = parseInterpretSections(fullText, 'dream', language);
+            try {
+              if (readingId) {
+                await db.update(readingsTable)
+                  .set({ interpretation: fullText, interpretationMode: isAIEnabled() ? 'minimax' : 'mock' })
+                  .where(and(eq(readingsTable.id, readingId), eq(readingsTable.userId, userId)));
+              } else {
+                const saved = await saveReading({
+                  userId,
+                  kind: 'dream',
+                  question: ctx.question,
+                  payload: {
+                    libraryVersion: DREAM_LIBRARY_VERSION,
+                    dreamText: ctx.dreamText,
+                    motifIds: ctx.matchedEntries.map((entry) => entry.id),
+                  },
+                  interpretation: fullText,
+                  interpretationMode: isAIEnabled() ? 'minimax' : 'mock',
+                  ip: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
+                  userAgent: req.headers.get('user-agent'),
+                });
+                readingId = saved.id;
+              }
+            } catch (error) {
+              console.error('Save dream interpretation failed:', error);
+            }
+
+            send('done', {
+              full: fullText,
+              sections: parsed.sections,
+              preview: parsed.preview,
+              readingId,
+            });
+            close();
+          },
+          onError: async (error) => {
+            await creditReservation.refund('ai_stream_error', { message: error.message });
+            send('error', {
+              message: message(language, error.name === 'AbortError' ? 'aborted' : 'failed'),
+            });
+            close();
+          },
+        }, language, req.signal);
+      } catch (error) {
+        await creditReservation.refund('ai_stream_exception', { message: String(error) });
+        send('error', { message: message(language, 'failed') });
+        close();
+      }
     },
   });
 
   return new Response(stream, {
     headers: {
-      'content-type': 'text/event-stream',
+      'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-cache, no-transform',
       connection: 'keep-alive',
+      'x-accel-buffering': 'no',
     },
   });
 }

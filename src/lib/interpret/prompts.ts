@@ -420,7 +420,7 @@ function buildDreamPrompt(ctx: DreamContext, language?: string) {
       : '最终报告只使用简体中文，不夹杂英文标题或句子。';
 
   const user = `【用户描述的梦境】
-  ${ctx.dreamText.slice(0, 500)}
+${ctx.dreamText}
 
 【用户的问题】
 ${ctx.question}

@@ -37,14 +37,17 @@ function toContext(dreamText: string, question: string): DreamContext {
 }
 
 async function main() {
-  assertEqual('dream library version', DREAM_LIBRARY_VERSION, 'mingli-cultural-dream-v1');
+  assertEqual('dream library version', DREAM_LIBRARY_VERSION, 'mingli-cultural-dream-v2');
   assert(DREAM_LIST.length >= 24, 'dream motif library should have enough baseline entries');
   assert(DREAM_LIST.every((entry) => entry.id && entry.label && entry.labelEn), 'every motif should have stable localized identity');
   assert(DREAM_LIST.every((entry) => entry.keywords.length > 0), 'every motif should have keywords');
+  assert(DREAM_LIST.every((entry) => entry.keywordsEn.length > 0), 'every motif should have English keywords');
   assert(DREAM_LIST.every((entry) => entry.reflectionPrompts.length >= 2), 'every motif should include reflection prompts');
   assertEqual('dream IDs should be unique', new Set(DREAM_LIST.map((entry) => entry.id)).size, DREAM_LIST.length);
   const allKeywords = DREAM_LIST.flatMap((entry) => entry.keywords);
   assertEqual('dream keywords should be unique', new Set(allKeywords).size, allKeywords.length);
+  const allEnglishKeywords = DREAM_LIST.flatMap((entry) => entry.keywordsEn);
+  assertEqual('English dream keywords should be unique', new Set(allEnglishKeywords).size, allEnglishKeywords.length);
 
   const snakeBite = matchDreamEntries('昨晚梦见自己被蛇咬，后来遇到洪水。');
   assert(snakeBite.some((match) => match.entry.id === 'snake-bite'), 'specific snake-bite motif should match');
@@ -57,6 +60,18 @@ async function main() {
 
   const unknown = matchDreamEntries('梦到一串没有意义的符号在墙上移动。');
   assertEqual('unknown dream should return no motifs', unknown.length, 0);
+
+  const traditional = matchDreamEntries('夢見一條巨龍飛過，接著房子著火。');
+  assert(traditional.some((match) => match.entry.id === 'dragon'), 'traditional dragon motif should match');
+  assert(traditional.some((match) => match.entry.id === 'house-fire'), 'traditional house-fire motif should match');
+
+  const english = matchDreamEntries('A snake bit me and then I escaped a flood.');
+  assert(english.some((match) => match.entry.id === 'snake-bite'), 'English snake-bite motif should match');
+  assert(english.some((match) => match.entry.id === 'water'), 'English flood motif should match');
+  assert(!english.some((match) => match.entry.id === 'snake'), 'specific English snake-bite motif should suppress generic snake');
+
+  const falsePositive = matchDreamEntries('梦到坐火车去买水果和龙虾。');
+  assertEqual('common compound words should not trigger single-character motifs', falsePositive.length, 0);
 
   const ctx = toContext('梦见自己被蛇咬，但后来从洪水里游出来。', '这个梦和最近的事业选择有什么可核对的线索？');
   const simplifiedPrompt = buildInterpretPrompt(ctx, 'zh');
@@ -71,6 +86,9 @@ async function main() {
   assert(englishPrompt.user.includes('【Dream Details】'), 'English prompt should require English section headings');
   assert(!simplifiedPrompt.user.includes('[object Object]'), 'prompt must not serialize objects incorrectly');
   assert(!simplifiedPrompt.user.includes('undefined'), 'prompt must not leak undefined');
+  const longDreamTail = `前半段${'场景'.repeat(260)}结尾仍然在下雨`;
+  const longPrompt = buildInterpretPrompt(toContext(longDreamTail, '请梳理完整梦境。'), 'zh');
+  assert(longPrompt.user.includes('结尾仍然在下雨'), 'prompt must retain the full accepted dream description');
 
   const restored = restoreDreamReadingSnapshot(JSON.stringify({
     libraryVersion: DREAM_LIBRARY_VERSION,
@@ -110,6 +128,9 @@ async function main() {
       libraryCount: DREAM_LIST.length,
       stableUniqueIds: true,
       uniqueKeywords: true,
+      multilingualMatching: true,
+      compoundFalsePositiveSuppression: true,
+      fullDreamPrompt: true,
       specificMatchSuppression: true,
       multipleDistinctMotifs: true,
       canonicalStoredRestore: true,

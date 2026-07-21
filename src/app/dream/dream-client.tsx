@@ -72,39 +72,47 @@ export function DreamClient() {
       let acc = "";
       let terminalEventReceived = false;
 
+      const processEvent = (eventBlock: string) => {
+        const eventLines = eventBlock.split(/\r?\n/).map((line) => line.trimEnd());
+        const eventType = eventLines.find((line) => line.startsWith("event:"))?.slice(6).trim();
+        const dataLines = eventLines
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => line.slice(5).trimStart());
+        if (!eventType || dataLines.length === 0) return;
+        const payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
+
+        if (eventType === "meta") {
+          setMatched(Array.isArray(payload.motifs) ? payload.motifs as MatchedMotif[] : []);
+        } else if (eventType === "chunk") {
+          acc += typeof payload.chunk === "string" ? payload.chunk : "";
+          setInterpretation(acc);
+        } else if (eventType === "done") {
+          terminalEventReceived = true;
+          setInterpretation(typeof payload.full === "string" ? payload.full : acc);
+        } else if (eventType === "error") {
+          terminalEventReceived = true;
+          throw new Error(typeof payload.message === "string"
+            ? payload.message
+            : localizedText(lang, "梦境解读失败", "夢境解讀失敗", "Dream interpretation failed"));
+        }
+      };
+
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const events = buffer.split("\n\n");
+        if (value) buffer += decoder.decode(value, { stream: !done });
+        if (done) buffer += decoder.decode();
+        const events = buffer.split(/\r?\n\r?\n/);
         buffer = events.pop() || "";
-
-        for (const eventBlock of events) {
-          const eventLines = eventBlock.split("\n").map((line) => line.trimEnd());
-          const eventType = eventLines.find((line) => line.startsWith("event: "))?.slice(7).trim();
-          const dataLines = eventLines.filter((line) => line.startsWith("data: ")).map((line) => line.slice(6));
-          if (!eventType || dataLines.length === 0) continue;
-          const payload = JSON.parse(dataLines.join("\n"));
-
-          if (eventType === "meta") {
-            setMatched(Array.isArray(payload.motifs) ? payload.motifs : []);
-          } else if (eventType === "chunk") {
-            acc += typeof payload.chunk === "string" ? payload.chunk : "";
-            setInterpretation(acc);
-          } else if (eventType === "done") {
-            terminalEventReceived = true;
-            setInterpretation(payload.full || acc);
-          } else if (eventType === "error") {
-            terminalEventReceived = true;
-            throw new Error(payload.message);
-          }
-        }
+        for (const eventBlock of events) processEvent(eventBlock);
+        if (done) break;
       }
+      if (buffer.trim()) processEvent(buffer);
 
       if (!terminalEventReceived) {
         throw new Error(localizedText(lang, "解读连接提前中断，请重试。", "解讀連線提前中斷，請重試。", "The interpretation stream ended early. Please try again."));
       }
     } catch (caught) {
+      abortController.abort();
       setInterpretation("");
       const message = caught instanceof Error && caught.name === "AbortError"
         ? localizedText(lang, "梦境解读超时，请重试。", "夢境解讀超時，請重試。", "The interpretation timed out. Please try again.")
