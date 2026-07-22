@@ -75,15 +75,15 @@ const PAGES: Record<string, PageSEO> = {
     path: "/dream",
   },
   huangli: {
-    title: "今日黄历 · 宜忌查询",
-    description: "今日黄历查询 · 每日宜忌 + 12 时辰吉凶 + 冲煞 + 28 宿 + 彭祖百忌。基于传统老黄历算法,免费查询。",
-    keywords: ["黄历", "老黄历", "今日黄历", "宜忌", "时辰吉凶", "冲煞", "28 宿", "彭祖百忌", "胎神", "Chinese almanac", "huangli", "daily yi ji"],
+    title: "今日黄历 · 传统历法字段参考",
+    description: "查询 lunar-javascript 1.7.7 提供的宜忌、十二时辰、冲煞、二十八宿与彭祖百忌字段，仅作传统文化参考，不构成预测或现实建议。",
+    keywords: ["黄历", "传统历法", "今日黄历", "宜忌", "十二时辰", "冲煞", "二十八宿", "彭祖百忌", "Chinese almanac", "huangli"],
     path: "/huangli",
   },
   daily: {
     title: "今日一签 · 每日文化签诗",
     description: "每天从 50 支 mingli 文化签诗中固定抽取一支,提供免费的今日思考与文化娱乐参考。",
-    keywords: ["今日一签", "每日运势", "每日抽签", "今日运势", "每日一签", "今日抽签", "free daily fortune", "today's fortune"],
+    keywords: ["今日一签", "每日文化签诗", "每日反思", "每日一签", "文化娱乐", "daily reflection", "cultural verse"],
     path: "/daily",
   },
   yinyuan: {

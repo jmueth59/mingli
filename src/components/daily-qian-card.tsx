@@ -23,8 +23,8 @@ const CATEGORY_BADGE: Record<string, string> = {
 };
 
 const CATEGORY_EN: Record<string, string> = {
-  "上上": "Best", "上": "Great", "中上": "Good", "中": "Fair",
-  "中下": "Mixed", "下": "Low", "下下": "Worst",
+  "上上": "Strongly positive", "上": "Positive", "中上": "Mildly positive", "中": "Neutral",
+  "中下": "Mixed", "下": "Cautious", "下下": "Strongly cautious",
 };
 
 const CHINESE_DIGIT: Record<string, number> = {
@@ -61,13 +61,14 @@ function stickNumberLabel(value: string) {
 }
 
 function categoryGuidance(category: string, lang: ReturnType<typeof useLang>) {
-  const simplified = category.startsWith("上")
+  const positive = category.startsWith("上") || category === "中上";
+  const simplified = positive
     ? "签意分类偏积极，可作为检查推进条件的提示，但不代表结果必然有利。"
     : category.startsWith("中")
       ? "签意分类偏中性，重点是补足信息、校准节奏，而不是急于判断吉凶。"
       : "签意分类偏谨慎，适合先缩小风险和验证假设，不代表事情必然失败。";
   if (lang === "en") {
-    if (category.startsWith("上")) return "The editorial category is favorable, but it is not a guarantee of a favorable outcome.";
+    if (positive) return "The editorial category leans positive, but it does not guarantee a favorable outcome.";
     if (category.startsWith("中")) return "The editorial category is neutral. Use it to reflect on evidence and timing.";
     return "The editorial category is cautious. Use it to reduce risk and test assumptions first.";
   }
@@ -92,13 +93,13 @@ export function DailyQianCard({ qian, variant = "compact", dateStr }: Props) {
             </div>
             <div className="text-xs text-amber-300/60 mb-2">Stick #{stickNumberLabel(qian.number)}</div>
             <div className={`inline-block px-4 py-1 rounded-full text-sm font-semibold mb-6 ${badgeClass}`}>
-              {catLabel}
+              Editorial tone: {catLabel}
             </div>
             <div className="font-heading text-2xl md:text-3xl font-semibold text-amber-100 leading-relaxed">
               Daily Cultural Verse
             </div>
             <div className="text-xs text-amber-300/60 mt-4">
-              Original Chinese verse from the mingli cultural library
+              Original cultural content from the mingli editorial library
             </div>
           </div>
           <CardContent className="py-6 space-y-4">
