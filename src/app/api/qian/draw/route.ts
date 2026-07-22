@@ -9,19 +9,22 @@ import { createQianReadingSnapshot } from "@/lib/qian/reading";
 import { saveReading } from "@/lib/readings";
 import { requireApiUser } from "@/lib/server/security";
 
-function errorMessage(language: unknown, type: 'missing' | 'long' | 'failed') {
+function errorMessage(language: unknown, type: 'missing' | 'long' | 'auth' | 'failed') {
   if (language === 'en') {
     if (type === 'missing') return 'Please enter a question.';
     if (type === 'long') return 'The question must be 200 characters or fewer.';
+    if (type === 'auth') return 'Please sign up or sign in first.';
     return 'Unable to draw a fortune stick. Please try again.';
   }
   if (language === 'zh-TW') {
     if (type === 'missing') return '請先輸入問題。';
     if (type === 'long') return '問題不能超過 200 字。';
+    if (type === 'auth') return '請先註冊或登入。';
     return '抽籤失敗，請重試。';
   }
   if (type === 'missing') return '请先输入问题。';
   if (type === 'long') return '问题不能超过 200 字。';
+  if (type === 'auth') return '请先注册或登录。';
   return '抽签失败，请重试。';
 }
 
@@ -45,7 +48,12 @@ export async function POST(req: Request) {
     }
 
     const auth = await requireApiUser();
-    if (auth.response) return auth.response;
+    if (auth.response) {
+      if (auth.response.status === 401) {
+        return NextResponse.json({ error: errorMessage(body.language, 'auth') }, { status: 401 });
+      }
+      return auth.response;
+    }
 
     const qianId = randomInt(1, QIAN_LIST.length + 1);
     const result = createQianReadingSnapshot(qianId, question);
