@@ -22,17 +22,35 @@ interface RequestBody {
   language?: unknown;
 }
 
-function streamErrorMessage(language: string, type: 'empty' | 'aborted' | 'failed') {
+type SupportedLanguage = 'zh-CN' | 'zh-TW' | 'en';
+
+function normalizeLanguage(language: unknown): SupportedLanguage {
+  return language === 'en' || language === 'zh-TW' ? language : 'zh-CN';
+}
+
+function message(language: SupportedLanguage, type: 'missing' | 'auth' | 'notFound' | 'invalid' | 'empty' | 'aborted' | 'failed') {
   if (language === 'en') {
+    if (type === 'missing') return 'The saved hexagram reading is missing.';
+    if (type === 'auth') return 'Please sign up or sign in first.';
+    if (type === 'notFound') return 'The reading does not exist or you do not have access.';
+    if (type === 'invalid') return 'The saved reading could not be verified. Please cast again.';
     if (type === 'empty') return 'The AI returned no displayable content. Please try again.';
     if (type === 'aborted') return 'The AI reading was cancelled. Please try again.';
     return 'The AI reading failed. Please try again later.';
   }
   if (language === 'zh-TW') {
+    if (type === 'missing') return '缺少起卦記錄。';
+    if (type === 'auth') return '請先註冊或登入。';
+    if (type === 'notFound') return '起卦記錄不存在或無權存取。';
+    if (type === 'invalid') return '起卦記錄校驗失敗，請重新起卦。';
     if (type === 'empty') return 'AI 未返回可顯示內容，請重試。';
     if (type === 'aborted') return 'AI 解讀已取消，請重試。';
     return 'AI 解讀失敗，請稍後重試。';
   }
+  if (type === 'missing') return '缺少起卦记录。';
+  if (type === 'auth') return '请先注册或登录。';
+  if (type === 'notFound') return '起卦记录不存在或无权访问。';
+  if (type === 'invalid') return '起卦记录校验失败，请重新起卦。';
   if (type === 'empty') return 'AI 未返回可显示内容，请重试。';
   if (type === 'aborted') return 'AI 解读已取消，请重试。';
   return 'AI 解读失败，请稍后重试。';
@@ -49,23 +67,25 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  const language = normalizeLanguage(body.language);
   const readingId = typeof body.readingId === 'string' ? body.readingId.trim() : '';
   if (!readingId) {
-    return new Response(JSON.stringify({ error: '缺少起卦记录' }), {
-      status: 400,
-      headers: { 'content-type': 'application/json' },
-    });
+    return Response.json({ error: message(language, 'missing') }, { status: 400 });
   }
-  const language = body.language === 'en' || body.language === 'zh-TW' ? body.language : 'zh-CN';
 
   const auth = await requireApiUser();
-  if (auth.response) return auth.response;
-  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+  if (auth.response) {
+    if (auth.response.status === 401) {
+      return Response.json({ error: message(language, 'auth') }, { status: 401 });
+    }
+    return auth.response;
+  }
+  if (!auth.user) return Response.json({ error: message(language, 'auth') }, { status: 401 });
   const userId = auth.user.id;
 
   const row = await getReading(readingId, userId);
   if (!row || row.kind !== 'hexagram') {
-    return Response.json({ error: '起卦记录不存在或无权访问' }, { status: 404 });
+    return Response.json({ error: message(language, 'notFound') }, { status: 404 });
   }
 
   let reading;
@@ -73,7 +93,7 @@ export async function POST(req: NextRequest) {
     reading = restoreHexagramReadingSnapshot(row.payload, row.question);
   } catch (error) {
     console.error('Invalid stored hexagram reading:', error);
-    return Response.json({ error: '起卦记录校验失败，请重新起卦' }, { status: 422 });
+    return Response.json({ error: message(language, 'invalid') }, { status: 422 });
   }
 
   const sourceCitations = await findCorpusCitations({
@@ -95,6 +115,7 @@ export async function POST(req: NextRequest) {
     feature: 'hexagram',
     readingId,
     charge: isAIEnabled(),
+    language,
   });
   if (!entitlement.ok) return entitlement.response;
   const creditReservation = entitlement.reservation;
@@ -164,7 +185,7 @@ export async function POST(req: NextRequest) {
         onDone: async (fullText) => {
           if (!fullText.trim()) {
             await creditReservation.refund('ai_empty_output');
-            send('error', { message: streamErrorMessage(language, 'empty') });
+            send('error', { message: message(language, 'empty') });
             close();
             return;
           }
@@ -189,7 +210,7 @@ export async function POST(req: NextRequest) {
         },
         onError: async (e) => {
           await creditReservation.refund('ai_stream_error', { message: e.message });
-          send('error', { message: streamErrorMessage(language, e.name === 'AbortError' ? 'aborted' : 'failed') });
+          send('error', { message: message(language, e.name === 'AbortError' ? 'aborted' : 'failed') });
           close();
         },
       }, language, req.signal);

@@ -46,6 +46,10 @@ const DICT = {
   "common.coming": { zh: "即将上线", en: "Coming Soon" },
   "common.new": { zh: "新", en: "NEW" },
   "common.hot": { zh: "热门", en: "HOT" },
+  "common.aiCreditNotice": {
+    zh: "本次 AI 解读使用 1 次额度；Pro 会员不扣额度。",
+    en: "This AI reading uses 1 credit. Pro members are not charged.",
+  },
   "help.title": { zh: "需要帮助？联系我们", en: "Need help? Contact us" },
   "help.aria": { zh: "邮件联系我们", en: "Email us" },
 
@@ -174,11 +178,12 @@ const DICT = {
     en: "e.g. Should I switch jobs? / Continue this relationship?",
   },
   "page.hexagram.castBtn": { zh: "🙏 心诚则灵 · 起卦", en: "🙏 Cast Hexagram" },
-  "page.hexagram.aiBtn": { zh: "✨ AI 智能解读", en: "✨ AI Reading" },
+  "page.hexagram.aiBtn": { zh: "生成 AI 解读", en: "Generate AI Reading" },
   "page.hexagram.aiNote": {
-    zh: "AI 解读为中文 (英文 UI 暂不翻译解读内容)",
-    en: "AI readings are in Chinese. UI is bilingual but reading content is currently Chinese-only.",
+    zh: "起卦结果已保存。AI 解读需主动生成,使用 1 次额度;Pro 会员不扣额度。",
+    en: "Your cast is saved. Generating an AI reading uses 1 credit; Pro members are not charged.",
   },
+  "page.hexagram.retryAi": { zh: "基于本卦重新生成", en: "Retry This Reading" },
 
   "page.qian.title": { zh: "灵签", en: "Fortune Sticks" },
   "page.qian.subtitle": {

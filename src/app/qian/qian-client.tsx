@@ -302,9 +302,14 @@ export function QianClient() {
             <p className="text-xs leading-relaxed text-muted-foreground">{t(lang, "page.qian.libraryNote")}</p>
 
             {!interpretation && !interpretLoading && (
-              <Button onClick={interpret} className="w-full bg-brand text-brand-foreground hover:bg-brand/90" size="lg">
-                {t(lang, "page.qian.aiBtn")}
-              </Button>
+              <div className="space-y-2">
+                <Button onClick={interpret} className="w-full bg-brand text-brand-foreground hover:bg-brand/90" size="lg">
+                  {t(lang, "page.qian.aiBtn")}
+                </Button>
+                <p className="text-center text-xs text-muted-foreground">
+                  {t(lang, 'common.aiCreditNotice')}
+                </p>
+              </div>
             )}
 
             {interpretLoading && !interpretation && (

@@ -16,6 +16,7 @@ export async function requireAiEntitlement(input: {
   feature: string;
   readingId?: string | null;
   charge?: boolean;
+  language?: 'zh-CN' | 'zh-TW' | 'en';
 }): Promise<Response | null> {
   const result = await reserveAiEntitlement(input);
   if (result.ok) return null;
@@ -27,6 +28,7 @@ export async function reserveAiEntitlement(input: {
   feature: string;
   readingId?: string | null;
   charge?: boolean;
+  language?: 'zh-CN' | 'zh-TW' | 'en';
 }): Promise<AiEntitlementReservationResult> {
   if (input.charge === false) {
     return {
@@ -79,7 +81,11 @@ export async function reserveAiEntitlement(input: {
     ok: false,
     response: Response.json({
       error: 'subscription_required',
-      message: '免费 AI 解读次数已用完或已过期，请订阅后继续使用。',
+      message: input.language === 'en'
+        ? 'Your free AI credits are exhausted or expired. Subscribe to continue.'
+        : input.language === 'zh-TW'
+          ? '免費 AI 解讀額度已用完或已過期，請訂閱後繼續使用。'
+          : '免费 AI 解读次数已用完或已过期，请订阅后继续使用。',
       pricingUrl: '/pricing',
       creditsRemaining: result.status.creditsRemaining,
       creditsExpiresAt: result.status.creditsExpiresAt?.toISOString() || null,

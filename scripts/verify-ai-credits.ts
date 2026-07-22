@@ -44,8 +44,20 @@ async function main() {
     userId: freeUserId,
     feature: 'verify-credit',
     readingId: 'reading-2',
+    language: 'en',
   });
   assert(!exhausted.ok, 'free user with 0 credits should be blocked');
+  const exhaustedEnglish = await exhausted.response.json() as { message?: string };
+  assert(exhaustedEnglish.message?.startsWith('Your free AI credits'), 'exhausted response should respect English');
+  const exhaustedTraditional = await reserveAiEntitlement({
+    userId: freeUserId,
+    feature: 'verify-credit',
+    readingId: 'reading-3',
+    language: 'zh-TW',
+  });
+  assert(!exhaustedTraditional.ok, 'free user with 0 credits should remain blocked');
+  const exhaustedTraditionalBody = await exhaustedTraditional.response.json() as { message?: string };
+  assert(exhaustedTraditionalBody.message?.includes('額度已用完'), 'exhausted response should respect Traditional Chinese');
 
   await reservation.reservation.refund('verify_failure', { phase: 'first' });
   await reservation.reservation.refund('verify_failure', { phase: 'duplicate' });
@@ -177,6 +189,7 @@ async function main() {
     ok: true,
     checks: {
       reserveConsumesCredit: true,
+      localizedExhaustedResponse: true,
       refundRestoresOnce: true,
       concurrentLastCreditAtomic: true,
       activeSubscriptionUnlimited: true,

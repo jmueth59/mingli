@@ -75,13 +75,11 @@ export default function HexagramClient() {
       const r = await fetch("/api/hexagram/cast", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, language: lang }),
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || (lang === "en" ? "Failed to cast" : "起卦失败"));
       setResult(data);
-      // 自动开始 AI 解读
-      void startAI(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -98,7 +96,14 @@ export default function HexagramClient() {
       }));
       return;
     }
-    setAI((s) => ({ ...s, status: 'loading' }));
+    setAI({
+      status: 'loading',
+      text: '',
+      sections: {},
+      preview: {},
+      mode: null,
+      unlocked: false,
+    });
     const abortController = new AbortController();
     const timeout = window.setTimeout(() => abortController.abort(), AI_TIMEOUT_MS);
     try {
@@ -216,6 +221,7 @@ export default function HexagramClient() {
           <AIInterpretationDisplay
             ai={ai}
             lang={lang}
+            onStart={() => startAI(result)}
           />
         </div>
       )}
@@ -302,9 +308,15 @@ function HexagramDisplay({ hex, lang }: { hex: HexagramResult; lang: ReturnType<
   );
 }
 
-function AIInterpretationDisplay({ ai, lang }: { ai: AIState; lang: ReturnType<typeof useLang> }) {
-  if (ai.status === 'idle') return null;
-
+function AIInterpretationDisplay({
+  ai,
+  lang,
+  onStart,
+}: {
+  ai: AIState;
+  lang: ReturnType<typeof useLang>;
+  onStart: () => void;
+}) {
   return (
     <Card className="p-6 md:p-8 relative overflow-hidden">
       <div className="flex items-center justify-between mb-4">
@@ -317,6 +329,17 @@ function AIInterpretationDisplay({ ai, lang }: { ai: AIState; lang: ReturnType<t
           </span>
         )}
       </div>
+
+      {ai.status === 'idle' && (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            {t(lang, 'page.hexagram.aiNote')}
+          </p>
+          <Button onClick={onStart} className="w-full" size="lg">
+            {t(lang, 'page.hexagram.aiBtn')}
+          </Button>
+        </div>
+      )}
 
       {ai.status === 'loading' && (
         <div className="text-sm text-muted-foreground animate-pulse">
@@ -333,8 +356,13 @@ function AIInterpretationDisplay({ ai, lang }: { ai: AIState; lang: ReturnType<t
       )}
 
       {ai.status === 'error' && (
-        <div className="text-sm text-destructive">
-          {lang === 'en' ? 'Reading failed: ' : lang === 'zh-TW' ? '解讀失敗：' : '解读失败：'}{ai.error || (lang === 'en' ? 'Unknown error' : lang === 'zh-TW' ? '未知錯誤' : '未知错误')}
+        <div className="space-y-3">
+          <div className="text-sm text-destructive">
+            {lang === 'en' ? 'Reading failed: ' : lang === 'zh-TW' ? '解讀失敗：' : '解读失败：'}{ai.error || (lang === 'en' ? 'Unknown error' : lang === 'zh-TW' ? '未知錯誤' : '未知错误')}
+          </div>
+          <Button onClick={onStart} variant="outline" className="w-full">
+            {t(lang, 'page.hexagram.retryAi')}
+          </Button>
         </div>
       )}
     </Card>

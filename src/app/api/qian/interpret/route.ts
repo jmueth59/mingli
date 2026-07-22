@@ -26,9 +26,10 @@ function normalizeLanguage(language: unknown): SupportedLanguage {
   return language === 'en' || language === 'zh-TW' ? language : 'zh-CN';
 }
 
-function message(language: SupportedLanguage, type: 'missing' | 'notFound' | 'invalid' | 'empty' | 'aborted' | 'failed') {
+function message(language: SupportedLanguage, type: 'missing' | 'auth' | 'notFound' | 'invalid' | 'empty' | 'aborted' | 'failed') {
   if (language === 'en') {
     if (type === 'missing') return 'The saved fortune-stick reading is missing.';
+    if (type === 'auth') return 'Please sign up or sign in first.';
     if (type === 'notFound') return 'The reading does not exist or you do not have access.';
     if (type === 'invalid') return 'The saved reading could not be verified. Please draw again.';
     if (type === 'empty') return 'The AI returned no displayable content. Please try again.';
@@ -37,6 +38,7 @@ function message(language: SupportedLanguage, type: 'missing' | 'notFound' | 'in
   }
   if (language === 'zh-TW') {
     if (type === 'missing') return '缺少抽籤記錄。';
+    if (type === 'auth') return '請先註冊或登入。';
     if (type === 'notFound') return '抽籤記錄不存在或無權存取。';
     if (type === 'invalid') return '抽籤記錄校驗失敗，請重新抽籤。';
     if (type === 'empty') return 'AI 未返回可顯示內容，請重試。';
@@ -44,6 +46,7 @@ function message(language: SupportedLanguage, type: 'missing' | 'notFound' | 'in
     return 'AI 解籤失敗，請稍後重試。';
   }
   if (type === 'missing') return '缺少抽签记录。';
+  if (type === 'auth') return '请先注册或登录。';
   if (type === 'notFound') return '抽签记录不存在或无权访问。';
   if (type === 'invalid') return '抽签记录校验失败，请重新抽签。';
   if (type === 'empty') return 'AI 未返回可显示内容，请重试。';
@@ -66,8 +69,13 @@ export async function POST(req: NextRequest) {
   }
 
   const auth = await requireApiUser();
-  if (auth.response) return auth.response;
-  if (!auth.user) return Response.json({ error: '请先注册或登录' }, { status: 401 });
+  if (auth.response) {
+    if (auth.response.status === 401) {
+      return Response.json({ error: message(language, 'auth') }, { status: 401 });
+    }
+    return auth.response;
+  }
+  if (!auth.user) return Response.json({ error: message(language, 'auth') }, { status: 401 });
   const userId = auth.user.id;
 
   const row = await getReading(readingId, userId);
@@ -88,6 +96,7 @@ export async function POST(req: NextRequest) {
     feature: 'qian',
     readingId,
     charge: isAIEnabled(),
+    language,
   });
   if (!entitlement.ok) return entitlement.response;
   const creditReservation = entitlement.reservation;
