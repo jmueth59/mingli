@@ -2,7 +2,6 @@
 // P0: dynamic import 避免 Vercel 无 Turso env 时顶层 import 失败
 import { NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
-import { checkVerifyLockout, recordVerifyFailure, clearVerifyFailures } from '@/proxy';
 import { REFERRAL_COOKIE } from '@/lib/referrals';
 
 export async function POST(req: NextRequest) {
@@ -11,15 +10,6 @@ export async function POST(req: NextRequest) {
   const email = (body.email || '').trim().toLowerCase();
   const code = (body.code || '').trim();
 
-  // P1 #9 — 防验证码爆破
-  const lock = checkVerifyLockout(email);
-  if (lock.locked) {
-    return new Response(
-      JSON.stringify({ error: '该邮箱验证失败次数过多, 已暂时锁定', retryAfter: lock.retryAfter }),
-      { status: 429, headers: { 'content-type': 'application/json', 'retry-after': String(lock.retryAfter) } }
-    );
-  }
-
   // Dynamic import: Vercel 无 env 时不 crash
   try {
     const { verifyEmailOtp } = await import('@/lib/auth');
@@ -27,10 +17,8 @@ export async function POST(req: NextRequest) {
     const referralCode = cookieStore.get(REFERRAL_COOKIE)?.value || null;
     const result = await verifyEmailOtp(email, code, referralCode);
     if (!result.ok || !result.sessionId) {
-      recordVerifyFailure(email);  // P1 #9: 记录失败
       return jsonError(result.error || '登录失败', 400);
     }
-    clearVerifyFailures(email);  // P1 #9: 成功清零
 
     // 写 cookie
     cookieStore.set('mingli_session', result.sessionId, {

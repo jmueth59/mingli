@@ -141,11 +141,6 @@ export default function RootLayout({
                 url: `${SITE_URL}/pricing`,
                 availability: "https://schema.org/InStock",
               },
-              aggregateRating: {
-                "@type": "AggregateRating",
-                ratingValue: "4.8",
-                ratingCount: "120",
-              },
             }),
           }}
         />

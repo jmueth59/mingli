@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 
 import { db, ensureSchema } from '@/db';
 import { aiCreditEvents, subscriptions, users, webhookEvents } from '@/db/schema';
 
 export const SIGNUP_CREDITS = 3;
 export const CREDIT_TTL_DAYS = 30;
-const CANCELING_GRACE_DAYS = 3;
 
 export type CreditEventType =
   | 'signup_bonus'
@@ -29,6 +28,19 @@ export interface CreditStatus {
   subscriptionStatus: string | null;
   subscriptionCurrentPeriodEnd: Date | null;
   canUseAI: boolean;
+}
+
+async function withSqliteBusyRetry<T>(operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+      if (code !== 'SQLITE_BUSY' || attempt === 4) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 10 * (attempt + 1)));
+    }
+  }
+  throw new Error('Database retry exhausted');
 }
 
 export function signupCreditsExpireAt(now = new Date()): Date {
@@ -123,9 +135,14 @@ export async function expireCreditsIfDue(userId: string): Promise<void> {
   if (!user?.creditsExpiresAt || user.creditsRemaining <= 0) return;
   if (user.creditsExpiresAt > new Date()) return;
 
-  await db.update(users).set({
+  const [updated] = await withSqliteBusyRetry(() => db.update(users).set({
     creditsRemaining: 0,
-  }).where(eq(users.id, userId));
+  }).where(and(
+    eq(users.id, userId),
+    gt(users.creditsRemaining, 0),
+    lte(users.creditsExpiresAt, new Date()),
+  )).returning({ id: users.id }));
+  if (!updated) return;
   await logCreditEvent({
     userId,
     eventType: 'expired',
@@ -137,7 +154,6 @@ export async function expireCreditsIfDue(userId: string): Promise<void> {
 export async function getActiveSubscription(userId: string) {
   await ensureSchema();
   const now = new Date();
-  const graceEnd = new Date(now.getTime() - CANCELING_GRACE_DAYS * 24 * 60 * 60 * 1000);
 
   const [active] = await db.select().from(subscriptions)
     .where(and(
@@ -152,7 +168,7 @@ export async function getActiveSubscription(userId: string) {
     .where(and(
       eq(subscriptions.userId, userId),
       eq(subscriptions.status, 'canceling'),
-      gt(subscriptions.currentPeriodEnd, graceEnd)
+      gt(subscriptions.currentPeriodEnd, now)
     ))
     .limit(1);
   return canceling || null;
@@ -250,31 +266,43 @@ export async function upsertSubscriptionFromWaffo(input: {
   currency?: string;
   cancelAtPeriodEnd?: boolean;
   canceledAt?: Date | null;
+  eventAt?: Date | null;
   metadata?: Record<string, unknown> | null;
-}): Promise<{ subscriptionId: string }> {
+}): Promise<{ subscriptionId: string; applied: boolean }> {
   await ensureSchema();
   const now = new Date();
   const [existing] = await db.select().from(subscriptions)
     .where(eq(subscriptions.userId, input.userId))
     .limit(1);
 
+  if (existing?.waffoEventAt && input.eventAt && existing.waffoEventAt > input.eventAt) {
+    return { subscriptionId: existing.id, applied: false };
+  }
+
   const row = {
     waffoSubscriptionId: input.waffoSubscriptionId,
-    waffoCustomerId: input.waffoCustomerId || null,
+    waffoCustomerId: input.waffoCustomerId ?? existing?.waffoCustomerId ?? null,
     status: input.status,
-    currentPeriodStart: input.currentPeriodStart || null,
-    currentPeriodEnd: input.currentPeriodEnd || null,
-    amountCents: input.amountCents || 499,
-    currency: input.currency || 'USD',
+    currentPeriodStart: input.currentPeriodStart ?? existing?.currentPeriodStart ?? null,
+    currentPeriodEnd: input.currentPeriodEnd ?? existing?.currentPeriodEnd ?? null,
+    amountCents: input.amountCents ?? existing?.amountCents ?? 499,
+    currency: input.currency ?? existing?.currency ?? 'USD',
     cancelAtPeriodEnd: input.cancelAtPeriodEnd || input.status === 'canceling',
     updatedAt: now,
+    waffoEventAt: input.eventAt || existing?.waffoEventAt || null,
     canceledAt: input.canceledAt || null,
   };
 
   let subscriptionId: string;
   if (existing) {
     subscriptionId = existing.id;
-    await db.update(subscriptions).set(row).where(eq(subscriptions.id, existing.id));
+    const [updated] = await db.update(subscriptions).set(row).where(and(
+      eq(subscriptions.id, existing.id),
+      input.eventAt
+        ? or(isNull(subscriptions.waffoEventAt), lte(subscriptions.waffoEventAt, input.eventAt))
+        : sql`1 = 1`,
+    )).returning({ id: subscriptions.id });
+    if (!updated) return { subscriptionId, applied: false };
   } else {
     subscriptionId = randomUUID();
     await db.insert(subscriptions).values({
@@ -295,7 +323,7 @@ export async function upsertSubscriptionFromWaffo(input: {
     metadata: input.metadata || null,
   });
 
-  return { subscriptionId };
+  return { subscriptionId, applied: true };
 }
 
 export async function markWebhookProcessed(input: {
@@ -305,17 +333,21 @@ export async function markWebhookProcessed(input: {
   payload: unknown;
 }): Promise<boolean> {
   await ensureSchema();
-  const [existing] = await db.select({ id: webhookEvents.id }).from(webhookEvents)
-    .where(eq(webhookEvents.id, input.id))
-    .limit(1);
-  if (existing) return false;
-  await db.insert(webhookEvents).values({
+  const [inserted] = await withSqliteBusyRetry(() => db.insert(webhookEvents).values({
     id: input.id,
     provider: 'waffo',
     eventType: input.eventType,
     eventId: input.eventId || null,
     payload: JSON.stringify(input.payload),
     createdAt: new Date(),
-  });
-  return true;
+  }).onConflictDoNothing().returning({ id: webhookEvents.id }));
+  return Boolean(inserted);
+}
+
+export async function hasWebhookBeenProcessed(id: string): Promise<boolean> {
+  await ensureSchema();
+  const [existing] = await db.select({ id: webhookEvents.id }).from(webhookEvents)
+    .where(eq(webhookEvents.id, id))
+    .limit(1);
+  return Boolean(existing);
 }

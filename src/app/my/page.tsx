@@ -41,7 +41,27 @@ function summarize(kind: string, payload: string): string {
       return `${p.name || p.hexagramName || ''}`;
     }
     if (kind === 'ziwei') {
-      return `${p.lunarInfo?.yearInChinese || ''}年生 · 紫微命盘`;
+      const year = p.chartJson?.ziwei?.lunarInfo?.yearInChinese || p.lunarInfo?.yearInChinese || '';
+      const mode = p.mode === 'zonghe-long' ? '八字 × 紫微综合报告' : '紫微命盘';
+      return `${year ? `${year}年生 · ` : ''}${mode}`;
+    }
+    if (kind === 'bazi') {
+      return p.mode === 'bazi' ? '八字深度报告' : '八字命盘';
+    }
+    if (kind === 'qian') {
+      return p.qian?.title || p.title || p.poem?.title || '';
+    }
+    if (kind === 'naming') {
+      return p.surname ? `${p.surname}姓 · 姓名候选` : '姓名候选';
+    }
+    if (kind === 'dream') {
+      return String(p.dreamText || p.input?.dreamText || '').slice(0, 36);
+    }
+    if (kind === 'yinyuan') {
+      return '姻缘关系参考';
+    }
+    if (kind === 'fengshui') {
+      return '家居风水参考';
     }
     return '';
   } catch {

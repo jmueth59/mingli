@@ -1,7 +1,6 @@
 // POST /api/auth/email/request — 请求邮箱 OTP
 // P0: dynamic import 避免 Vercel 无 Turso env 时顶层 import 失败导致整个路由 500
 import { NextRequest } from 'next/server';
-import { rateLimitEmailOtp } from '@/proxy';
 
 export async function POST(req: NextRequest) {
   let body: { email?: string };
@@ -9,20 +8,20 @@ export async function POST(req: NextRequest) {
   const email = (body.email || '').trim().toLowerCase();
   if (!email) return jsonError('邮箱不能为空', 400);
 
-  // P1 #8 — 按 email 限流 (5/小时/email, 防同 email 暴力收件箱)
-  const limit = rateLimitEmailOtp(email);
-  if (!limit.ok) {
-    return new Response(
-      JSON.stringify({ error: '该邮箱请求过于频繁, 请稍后再试', retryAfter: limit.retryAfter }),
-      { status: 429, headers: { 'content-type': 'application/json', 'retry-after': String(limit.retryAfter) } }
-    );
-  }
-
   // Dynamic import: Vercel 无 env 时, 返 500 with clear message (不 crash)
   try {
     const { requestEmailOtp } = await import('@/lib/auth');
     const result = await requestEmailOtp(email);
-    if (!result.ok) return jsonError(result.error || '发送失败', 400);
+    if (!result.ok) {
+      const status = result.retryAfter ? 429 : 400;
+      return Response.json(
+        { error: result.error || '发送失败', retryAfter: result.retryAfter },
+        {
+          status,
+          headers: result.retryAfter ? { 'retry-after': String(result.retryAfter) } : undefined,
+        },
+      );
+    }
 
     // 生产环境绝不回传 OTP; 本地开发可保留调试体验。
     const showDevCode = process.env.NODE_ENV !== 'production' && process.env.EMAIL_OTP_DEBUG !== '0';

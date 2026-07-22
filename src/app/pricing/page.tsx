@@ -1,47 +1,53 @@
+"use client";
+
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SubscribeButton } from "@/components/subscribe-button";
+import { toTraditional, useLang } from "@/lib/i18n";
 
 export default function PricingPage() {
+  const lang = useLang();
+  const c = (zh: string, en: string) => lang === "en" ? en : lang === "zh-TW" ? toTraditional(zh) : zh;
+
   return (
     <main className="container mx-auto max-w-4xl px-4 py-10">
       <div className="mb-8">
         <p className="text-sm text-brand">Mingli Pro</p>
-        <h1 className="font-heading text-3xl text-foreground">订阅后无限使用 AI 解读</h1>
+        <h1 className="font-heading text-3xl text-foreground">{c("订阅后无限使用 AI 解读", "Unlimited AI readings with Pro")}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-          新用户可免费使用 3 次 AI 解读，有效期 30 天。额度用完或过期后，订阅 Pro 即可继续使用所有命理工具的 AI 解读。
+          {c("新用户可免费使用 3 次 AI 解读，有效期 30 天。额度用完或过期后，订阅 Pro 即可继续使用所有命理工具的 AI 解读。", "New users receive 3 AI credits valid for 30 days. Subscribe to Pro for unlimited AI readings across all tools.")}
         </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-[1.1fr_0.9fr]">
         <Card>
           <CardHeader>
-            <CardTitle className="font-heading text-2xl">Pro Monthly</CardTitle>
-            <CardDescription>适合持续使用周易、八字、紫微、起名、风水等工具</CardDescription>
+            <CardTitle className="font-heading text-2xl">{c("Pro 月卡", "Pro Monthly")}</CardTitle>
+            <CardDescription>{c("适合持续使用周易、八字、紫微、起名、风水等工具", "For ongoing use across I Ching, Ba Zi, Zi Wei, naming, feng shui, and more")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             <div>
               <span className="text-4xl font-semibold">$4.99</span>
-              <span className="ml-2 text-sm text-muted-foreground">/ month</span>
+              <span className="ml-2 text-sm text-muted-foreground">{c("/ 月", "/ month")}</span>
             </div>
             <ul className="space-y-2 text-sm text-muted-foreground">
-              <li>无限 AI 解读次数</li>
-              <li>保存起卦与解读历史</li>
-              <li>支持周易、灵签、八字、起名、解梦、姻缘、风水</li>
-              <li>按月计费，可在订阅管理入口取消续费</li>
-              <li>订阅支付由 Waffo Pancake 处理</li>
+              <li>{c("无限 AI 解读次数", "Unlimited AI readings")}</li>
+              <li>{c("保存排盘与解读历史", "Saved charts and reading history")}</li>
+              <li>{c("支持周易、灵签、紫微、八字、起名、解梦、姻缘、风水", "Includes I Ching, fortune sticks, Zi Wei, Ba Zi, naming, dreams, relationships, and feng shui")}</li>
+              <li>{c("按月计费，可在订阅管理入口取消续费", "Billed monthly; manage renewal from your subscription account")}</li>
+              <li>{c("订阅支付由 Waffo Pancake 处理", "Payments are processed by Waffo Pancake")}</li>
             </ul>
             <p className="text-xs leading-5 text-muted-foreground">
-              退款与订阅规则见{" "}
+              {c("退款与订阅规则见", "See our")} {" "}
               <Link className="underline transition-colors hover:text-jade" href="/terms">
-                服务条款
+                {c("服务条款", "Terms of Service")}
               </Link>
-              ，个人信息处理方式见{" "}
+              {c("，个人信息处理方式见", ", and review data handling in our")} {" "}
               <Link className="underline transition-colors hover:text-jade" href="/privacy">
-                隐私政策
+                {c("隐私政策", "Privacy Policy")}
               </Link>
-              。
+              {c("。", ".")}
             </p>
             <SubscribeButton />
           </CardContent>
@@ -49,21 +55,21 @@ export default function PricingPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="font-heading text-xl">Free</CardTitle>
-            <CardDescription>注册后自动获得</CardDescription>
+            <CardTitle className="font-heading text-xl">{c("免费方案", "Free")}</CardTitle>
+            <CardDescription>{c("注册后自动获得", "Granted automatically at registration")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             <div>
               <span className="text-4xl font-semibold">3</span>
-              <span className="ml-2 text-sm text-muted-foreground">AI credits</span>
+              <span className="ml-2 text-sm text-muted-foreground">{c("AI 额度", "AI credits")}</span>
             </div>
             <ul className="space-y-2 text-sm text-muted-foreground">
-              <li>30 天内有效</li>
-              <li>每次 AI 解读消耗 1 次</li>
-              <li>基础浏览和排盘不扣次数</li>
+              <li>{c("30 天内有效", "Valid for 30 days")}</li>
+              <li>{c("每次 AI 解读消耗 1 次", "Each AI reading uses 1 credit")}</li>
+              <li>{c("基础浏览和排盘不扣次数", "Browsing and chart calculation do not use credits")}</li>
             </ul>
             <Link href="/home">
-              <Button variant="outline">返回功能主页</Button>
+              <Button variant="outline">{c("返回功能主页", "Back to tools")}</Button>
             </Link>
           </CardContent>
         </Card>

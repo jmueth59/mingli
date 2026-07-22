@@ -61,7 +61,8 @@ export const readings = sqliteTable('readings', {
 export const otps = sqliteTable('otps', {
   id: text('id').primaryKey(),
   email: text('email').notNull(),
-  code: text('code').notNull(),                         // 6 位
+  code: text('code').notNull(),                         // HMAC digest; legacy rows may contain 6 digits
+  attempts: integer('attempts').notNull().default(0),
   expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
   consumed: integer('consumed', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
@@ -106,6 +107,7 @@ export const subscriptions = sqliteTable('subscriptions', {
   cancelAtPeriodEnd: integer('cancel_at_period_end', { mode: 'boolean' }).notNull().default(false),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
   updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+  waffoEventAt: integer('waffo_event_at', { mode: 'timestamp' }),
   canceledAt: integer('canceled_at', { mode: 'timestamp' }),
 }, (t) => ({
   userIdx: index('subscriptions_user_idx').on(t.userId),

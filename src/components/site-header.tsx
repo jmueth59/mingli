@@ -8,14 +8,19 @@ import { useAuth, type SessionUser } from "./auth-context";
 import { LangSwitcher } from "./lang-switcher";
 import { Button } from "./ui/button";
 import { MingliSealMark } from "./mingli-seal-mark";
-import { useLang, t, type Lang } from "@/lib/i18n";
+import { toTraditional, useLang, t, type Lang } from "@/lib/i18n";
+
+function localized(lang: Lang, zh: string, en: string) {
+  if (lang === "en") return en;
+  return lang === "zh-TW" ? toTraditional(zh) : zh;
+}
 
 function providerLabel(provider: string | undefined, hasEmail: boolean, lang: Lang) {
   if (provider === "google") return "Google";
   if (provider === "apple") return "Apple";
-  if (provider === "wechat") return lang === "en" ? "WeChat" : "微信";
-  if (provider === "email" || hasEmail) return lang === "en" ? "Email" : "邮箱";
-  return lang === "en" ? "Account" : "账号";
+  if (provider === "wechat") return localized(lang, "微信", "WeChat");
+  if (provider === "email" || hasEmail) return localized(lang, "邮箱", "Email");
+  return localized(lang, "账号", "Account");
 }
 
 interface CreditStatus {
@@ -145,17 +150,15 @@ function CreditBadge({ userId, lang }: { userId: string; lang: Lang }) {
   );
 }
 
-function displayName(user: SessionUser, lang: Lang) {
-  const raw = (user.nickname || user.email?.split("@")[0] || "").trim();
-  if (raw) return raw;
-  return lang === "en" ? "Friend" : "道友";
+function displayName(user: SessionUser) {
+  return (user.nickname || user.email?.split("@")[0] || "").trim();
 }
 
 function formatDate(value: string | null | undefined, lang: Lang) {
-  if (!value) return lang === "en" ? "Not active" : "未开通";
+  if (!value) return localized(lang, "未开通", "Not active");
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return lang === "en" ? "Not active" : "未开通";
-  return date.toLocaleDateString(lang === "en" ? "en-US" : "zh-CN", {
+  if (Number.isNaN(date.getTime())) return localized(lang, "未开通", "Not active");
+  return date.toLocaleDateString(lang === "en" ? "en-US" : lang === "zh-TW" ? "zh-TW" : "zh-CN", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -169,6 +172,7 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
   const [status, setStatus] = useState<CreditStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -214,31 +218,34 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
   }, [open]);
 
   const isPro = Boolean(status?.hasActiveSubscription);
-  const name = displayName(user, lang);
+  const name = displayName(user);
   const honorific = isPro
-    ? (lang === "en" ? "Patron" : "享友")
-    : (lang === "en" ? "Friend" : "问友");
+    ? localized(lang, "享友", "Patron")
+    : localized(lang, "问友", "Friend");
+  const accountName = name ? (lang === "en" ? `${honorific} ${name}` : `${honorific}${name}`) : honorific;
   const subscriptionLine = isPro
-    ? `${lang === "en" ? "Expires" : "到期"} ${formatDate(status?.subscriptionCurrentPeriodEnd, lang)}`
-    : (lang === "en" ? "Subscribe as Patron" : "订阅为享友");
+    ? `${localized(lang, "到期", "Expires")} ${formatDate(status?.subscriptionCurrentPeriodEnd, lang)}`
+    : localized(lang, "订阅为享友", "Subscribe as Patron");
 
   async function claimCheckin() {
     setBusy(true);
+    setActionError(null);
     try {
       const response = await fetch("/api/user/checkin", { method: "POST" });
-      const data = await response.json();
-      if (response.ok) {
-        setStatus((current) => current ? {
-          ...current,
-          creditsRemaining: data.creditsRemaining ?? current.creditsRemaining,
-          creditsExpiresAt: data.creditsExpiresAt ?? current.creditsExpiresAt,
-          dailyCheckin: {
-            checkedToday: true,
-            checkinDate: data.checkin?.checkinDate || current.dailyCheckin?.checkinDate || "",
-          },
-        } : current);
-        window.dispatchEvent(new Event("mingli:credits-updated"));
-      }
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || localized(lang, "签到失败，请重试", "Check-in failed. Please try again."));
+      setStatus((current) => current ? {
+        ...current,
+        creditsRemaining: data.creditsRemaining ?? current.creditsRemaining,
+        creditsExpiresAt: data.creditsExpiresAt ?? current.creditsExpiresAt,
+        dailyCheckin: {
+          checkedToday: true,
+          checkinDate: data.checkin?.checkinDate || current.dailyCheckin?.checkinDate || "",
+        },
+      } : current);
+      window.dispatchEvent(new Event("mingli:credits-updated"));
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : localized(lang, "签到失败，请重试", "Check-in failed. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -246,9 +253,15 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
 
   async function copyReferral() {
     if (!status?.referralUrl) return;
-    await navigator.clipboard?.writeText(status.referralUrl).catch(() => {});
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    setActionError(null);
+    try {
+      if (!navigator.clipboard) throw new Error(localized(lang, "浏览器不支持复制，请手动复制链接", "Copy is unavailable in this browser."));
+      await navigator.clipboard.writeText(status.referralUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : localized(lang, "复制失败，请重试", "Copy failed. Please try again."));
+    }
   }
 
   return (
@@ -260,7 +273,7 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
         aria-expanded={open}
         className="flex max-w-[172px] flex-col items-end rounded-lg border border-transparent px-1.5 py-1 text-right transition-all hover:border-jade/30 hover:bg-jade/18 hover:shadow-[0_0_24px_-14px_var(--jade)]"
       >
-        <span className="truncate text-sm tracking-[-0.01em] text-foreground">{honorific}{name}</span>
+        <span className="truncate text-sm tracking-[-0.01em] text-foreground">{accountName}</span>
         <span className="truncate text-[10px] text-muted-foreground tracking-[-0.01em]">{subscriptionLine}</span>
       </button>
 
@@ -270,18 +283,18 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
           className="absolute right-0 top-12 z-50 w-64 rounded-lg border border-border/50 bg-popover/95 p-3 text-sm text-popover-foreground shadow-[0_18px_60px_-32px_var(--jade)] backdrop-blur-md"
         >
           <div className="border-b border-border/45 pb-3">
-            <div className="font-heading text-base">{honorific}{name}</div>
+            <div className="font-heading text-base">{accountName}</div>
             <div className="mt-1 text-xs text-muted-foreground">{providerLabel(user.provider, Boolean(user.email), lang)}</div>
           </div>
 
           <div className="space-y-2 border-b border-border/45 py-3">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">{lang === "en" ? "Credits" : "可用额度"}</span>
-              <span className="text-jade">{isPro ? (lang === "en" ? "Unlimited" : "无限") : `${status?.creditsRemaining ?? "..."}`}</span>
+              <span className="text-muted-foreground">{localized(lang, "可用额度", "Credits")}</span>
+              <span className="text-jade">{isPro ? localized(lang, "无限", "Unlimited") : `${status?.creditsRemaining ?? "..."}`}</span>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">{lang === "en" ? "Monthly plan" : "月卡状态"}</span>
-              <span>{isPro ? formatDate(status?.subscriptionCurrentPeriodEnd, lang) : (lang === "en" ? "Inactive" : "未开通")}</span>
+              <span className="text-muted-foreground">{localized(lang, "月卡状态", "Monthly plan")}</span>
+              <span>{isPro ? formatDate(status?.subscriptionCurrentPeriodEnd, lang) : localized(lang, "未开通", "Inactive")}</span>
             </div>
             {!isPro && (
               <Link
@@ -289,7 +302,7 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
                 onClick={() => setOpen(false)}
                 className="flex h-8 items-center justify-center rounded-md border border-brand/35 bg-brand/10 text-xs text-brand transition-colors hover:bg-brand/15"
               >
-                {lang === "en" ? "Subscribe as Patron" : "订阅为享友"}
+                {localized(lang, "订阅为享友", "Subscribe as Patron")}
               </Link>
             )}
           </div>
@@ -301,7 +314,7 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
               disabled={busy || status?.dailyCheckin?.checkedToday}
               className="flex h-8 w-full items-center justify-between rounded-md border border-jade/30 px-2.5 text-xs text-jade transition-colors hover:bg-jade/10 disabled:cursor-not-allowed disabled:opacity-55"
             >
-              <span>{status?.dailyCheckin?.checkedToday ? (lang === "en" ? "Checked in today" : "今日已签到") : (lang === "en" ? "Daily check-in" : "每日签到")}</span>
+              <span>{status?.dailyCheckin?.checkedToday ? localized(lang, "今日已签到", "Checked in today") : localized(lang, "每日签到", "Daily check-in")}</span>
               <span>+1</span>
             </button>
             <button
@@ -309,9 +322,12 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
               onClick={copyReferral}
               className="flex h-8 w-full items-center justify-between rounded-md border border-border/50 px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
-              <span>{copied ? (lang === "en" ? "Copied" : "已复制") : (lang === "en" ? "Refer for 10 credits" : "推广得10credit")}</span>
+              <span>{copied
+                ? localized(lang, "已复制", "Copied")
+                : lang === "zh-TW" ? "推廣可得 10 額度" : localized(lang, "推广得 10 credits", "Refer for 10 credits")}</span>
               <span>{status?.referralCode || "..."}</span>
             </button>
+            {actionError && <p role="alert" className="text-xs leading-5 text-destructive">{actionError}</p>}
           </div>
 
           <button

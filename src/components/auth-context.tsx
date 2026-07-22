@@ -28,10 +28,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function refresh() {
     try {
       const r = await fetch("/api/auth/me", { cache: "no-store" });
+      if (!r.ok) throw new Error(`Session refresh failed (${r.status})`);
       const data = await r.json();
       setUser(data.user || null);
-    } catch {
-      setUser(null);
+    } catch (error) {
+      console.error("[auth] session refresh failed:", error);
     } finally {
       setLoading(false);
     }
@@ -48,7 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         login: (u) => setUser(u),
         logout: async () => {
-          await fetch("/api/auth/logout", { method: "POST" });
+          const response = await fetch("/api/auth/logout", { method: "POST" });
+          if (!response.ok) throw new Error(`Logout failed (${response.status})`);
           setUser(null);
         },
         refresh,

@@ -1,6 +1,8 @@
 import {
   Environment,
+  SubscriptionOrderStatus,
   WaffoPancake,
+  WebhookEventType,
   type WebhookEvent,
   type WebhookEventData,
 } from '@waffo/pancake-ts';
@@ -10,6 +12,7 @@ export const WAFFO_MONTHLY_AMOUNT_DISPLAY = '4.99';
 export const WAFFO_CURRENCY = 'USD';
 
 export type WaffoMode = 'test' | 'prod';
+export type SubscriptionStatus = 'active' | 'canceling' | 'canceled' | 'past_due';
 
 function siteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || 'https://mingli.dev').replace(/\/+$/, '');
@@ -78,6 +81,46 @@ export function webhookEnvironment(): `${Environment}` {
 
 export function isExpectedWaffoWebhook(event: WebhookEvent<WebhookEventData>): boolean {
   return event.mode === waffoMode() && event.storeId === process.env.WAFFO_STORE_ID;
+}
+
+function statusFromOrderStatus(value?: string): SubscriptionStatus | null {
+  const status = value?.trim().toLowerCase();
+  if (status === SubscriptionOrderStatus.Active) return 'active';
+  if (status === SubscriptionOrderStatus.Canceling) return 'canceling';
+  if (
+    status === SubscriptionOrderStatus.Canceled
+    || status === SubscriptionOrderStatus.Closed
+    || status === SubscriptionOrderStatus.Expired
+    || status === 'cancelled'
+  ) return 'canceled';
+  if (status === SubscriptionOrderStatus.PastDue || status === 'past-due') return 'past_due';
+  return null;
+}
+
+export function subscriptionStatusFromWebhook(
+  eventType: string,
+  orderStatus?: string,
+): SubscriptionStatus | null {
+  const reportedStatus = statusFromOrderStatus(orderStatus);
+
+  switch (eventType) {
+    case WebhookEventType.SubscriptionActivated:
+    case WebhookEventType.SubscriptionPaymentSucceeded:
+    case WebhookEventType.SubscriptionUncanceled:
+      return reportedStatus || 'active';
+    case WebhookEventType.SubscriptionCanceling:
+      return 'canceling';
+    case WebhookEventType.SubscriptionCanceled:
+      return 'canceled';
+    case WebhookEventType.SubscriptionPastDue:
+      return 'past_due';
+    case WebhookEventType.SubscriptionUpdated:
+      return reportedStatus;
+    case WebhookEventType.RefundSucceeded:
+      return reportedStatus === 'canceled' ? 'canceled' : null;
+    default:
+      return null;
+  }
 }
 
 export function userIdFromWebhook(data: WebhookEventData): string | null {

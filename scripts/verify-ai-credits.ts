@@ -114,6 +114,65 @@ async function main() {
   const expiredSubConsume = await consumeAiCredit({ userId: expiredSubUserId, metadata: { case: 'expired-subscription' } });
   assert(!expiredSubConsume.ok, 'expired active subscription row should not allow unlimited AI');
 
+  const cancelingFutureUserId = `credit-canceling-future-${randomUUID()}`;
+  await db.insert(users).values({
+    id: cancelingFutureUserId,
+    email: `${cancelingFutureUserId}@example.test`,
+    creditsRemaining: 0,
+    creditsExpiresAt: past,
+  });
+  await db.insert(subscriptions).values({
+    id: randomUUID(),
+    userId: cancelingFutureUserId,
+    waffoSubscriptionId: `sub-canceling-future-${randomUUID()}`,
+    status: 'canceling',
+    currentPeriodStart: new Date(),
+    currentPeriodEnd: future,
+    plan: 'monthly',
+    amountCents: 499,
+    currency: 'USD',
+  });
+  const cancelingFuture = await consumeAiCredit({ userId: cancelingFutureUserId, metadata: { case: 'canceling-future' } });
+  assert(cancelingFuture.ok && cancelingFuture.unlimited, 'canceling subscription remains active through its paid period');
+
+  const cancelingPastUserId = `credit-canceling-past-${randomUUID()}`;
+  await db.insert(users).values({
+    id: cancelingPastUserId,
+    email: `${cancelingPastUserId}@example.test`,
+    creditsRemaining: 0,
+    creditsExpiresAt: past,
+  });
+  await db.insert(subscriptions).values({
+    id: randomUUID(),
+    userId: cancelingPastUserId,
+    waffoSubscriptionId: `sub-canceling-past-${randomUUID()}`,
+    status: 'canceling',
+    currentPeriodStart: past,
+    currentPeriodEnd: new Date(Date.now() - 60_000),
+    plan: 'monthly',
+    amountCents: 499,
+    currency: 'USD',
+  });
+  const cancelingPast = await consumeAiCredit({ userId: cancelingPastUserId, metadata: { case: 'canceling-past' } });
+  assert(!cancelingPast.ok, 'canceling subscription stops at the paid period end without an extra grace window');
+
+  const expiredCreditUserId = `credit-expire-race-${randomUUID()}`;
+  await db.insert(users).values({
+    id: expiredCreditUserId,
+    email: `${expiredCreditUserId}@example.test`,
+    creditsRemaining: 7,
+    creditsExpiresAt: past,
+  });
+  await Promise.all([
+    getCreditStatus(expiredCreditUserId),
+    getCreditStatus(expiredCreditUserId),
+    getCreditStatus(expiredCreditUserId),
+  ]);
+  const expiryEvents = (await db.select().from(aiCreditEvents).where(eq(aiCreditEvents.userId, expiredCreditUserId)))
+    .filter((event) => event.eventType === 'expired');
+  assert(expiryEvents.length === 1, 'concurrent expiry checks should record one expiry event');
+  assert(expiryEvents[0].creditsDelta === -7, 'expiry event should record the credits actually removed');
+
   console.log(JSON.stringify({
     ok: true,
     checks: {
@@ -122,6 +181,8 @@ async function main() {
       concurrentLastCreditAtomic: true,
       activeSubscriptionUnlimited: true,
       expiredSubscriptionBlocked: true,
+      cancelingSubscriptionPeriodBoundary: true,
+      concurrentCreditExpiryLoggedOnce: true,
     },
   }, null, 2));
 }

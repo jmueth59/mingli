@@ -2,8 +2,8 @@
 // - 邮箱 OTP (Resend 发邮件,没 key 时控制台打印)
 // - 微信扫码 (Mock 模式,真实接入等拿到 key)
 
-import { randomUUID, randomBytes } from 'node:crypto';
-import { eq, and, gt, desc } from 'drizzle-orm';
+import { createHmac, randomUUID, randomBytes, timingSafeEqual } from 'node:crypto';
+import { eq, and, gt, gte, desc, count, lt, sql } from 'drizzle-orm';
 import { db, ensureSchema } from '@/db';
 import { users, sessions, otps } from '@/db/schema';
 import { grantSignupCredits, signupCreditsExpireAt, SIGNUP_CREDITS } from '@/lib/payment/credits';
@@ -12,6 +12,9 @@ import { attachReferralForNewUser, ensureReferralCode } from '@/lib/referrals';
 const SESSION_TTL_DAYS = 30;
 const OTP_TTL_MIN = 10;
 const OTP_LENGTH = 6;
+const OTP_REQUEST_LIMIT = 5;
+const OTP_REQUEST_WINDOW_MS = 60 * 60 * 1000;
+const OTP_VERIFY_LIMIT = 5;
 const DEFAULT_EMAIL_FROM = '问卦 mingli <noreply@mail.mingli.dev>';
 
 export type AuthProvider = 'email' | 'wechat' | 'google' | 'apple';
@@ -21,6 +24,7 @@ export interface AuthResult {
   userId?: string;
   sessionId?: string;
   error?: string;
+  retryAfter?: number;
   /** OTP 时返回,前端弹窗让用户输入 */
   devCode?: string;
 }
@@ -47,30 +51,80 @@ function generateSessionId(): string {
   return randomBytes(32).toString('base64url');
 }
 
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function otpSecret(): string {
+  const authSecret = process.env.AUTH_SECRET?.trim();
+  if (authSecret) return authSecret;
+
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (resendKey && resendKey !== 'mock') return resendKey;
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('AUTH_SECRET is not configured');
+  }
+  return 'mingli-local-development-otp-secret';
+}
+
+function otpDigest(email: string, code: string): string {
+  return `h1:${createHmac('sha256', otpSecret()).update(`${email}:${code}`).digest('base64url')}`;
+}
+
+function otpMatches(stored: string, email: string, code: string): boolean {
+  const candidate = stored.startsWith('h1:') ? otpDigest(email, code) : code;
+  const storedBuffer = Buffer.from(stored);
+  const candidateBuffer = Buffer.from(candidate);
+  return storedBuffer.length === candidateBuffer.length && timingSafeEqual(storedBuffer, candidateBuffer);
+}
+
 // --- 邮箱 OTP ---
 
 export async function requestEmailOtp(email: string): Promise<AuthResult> {
   await ensureSchema();
+  email = normalizeEmail(email);
   if (!email || !email.includes('@')) {
     return { ok: false, error: '邮箱格式不正确' };
+  }
+
+  const RESEND_KEY = process.env.RESEND_API_KEY;
+  const EMAIL_FROM = process.env.EMAIL_FROM || DEFAULT_EMAIL_FROM;
+  if (process.env.NODE_ENV === 'production' && (!RESEND_KEY || RESEND_KEY === 'mock')) {
+    return { ok: false, error: '邮箱服务未配置' };
   }
 
   const code = generateOtp();
   const id = randomUUID();
   const expiresAt = new Date(Date.now() + OTP_TTL_MIN * 60 * 1000);
 
-  await db.insert(otps).values({
-    id, email, code, expiresAt, consumed: false,
+  const stored = await db.transaction(async (tx) => {
+    const [recent] = await tx
+      .select({ value: count() })
+      .from(otps)
+      .where(and(eq(otps.email, email), gte(otps.createdAt, new Date(Date.now() - OTP_REQUEST_WINDOW_MS))));
+    if ((recent?.value || 0) >= OTP_REQUEST_LIMIT) return false;
+
+    await tx
+      .update(otps)
+      .set({ consumed: true })
+      .where(and(eq(otps.email, email), eq(otps.consumed, false)));
+    await tx.insert(otps).values({
+      id,
+      email,
+      code: otpDigest(email, code),
+      attempts: 0,
+      expiresAt,
+      consumed: false,
+    });
+    return true;
   });
+  if (!stored) {
+    return { ok: false, error: '该邮箱请求过于频繁, 请稍后再试', retryAfter: 60 * 60 };
+  }
 
   // 发邮件 (没 RESEND_API_KEY 时控制台打印,方便 dev 测试)
-  const RESEND_KEY = process.env.RESEND_API_KEY;
-  const EMAIL_FROM = process.env.EMAIL_FROM || DEFAULT_EMAIL_FROM;
   let devCode: string | undefined;
-
-  if (process.env.NODE_ENV === 'production' && (!RESEND_KEY || RESEND_KEY === 'mock')) {
-    return { ok: false, error: '邮箱服务未配置' };
-  }
 
   if (RESEND_KEY && RESEND_KEY !== 'mock') {
     try {
@@ -90,6 +144,7 @@ export async function requestEmailOtp(email: string): Promise<AuthResult> {
       if (!r.ok) {
         console.error('Resend error:', await r.text());
         if (process.env.NODE_ENV === 'production') {
+          await db.update(otps).set({ consumed: true }).where(eq(otps.id, id));
           return { ok: false, error: '邮件发送失败' };
         }
         devCode = code; // dev fallback
@@ -97,6 +152,7 @@ export async function requestEmailOtp(email: string): Promise<AuthResult> {
     } catch (e) {
       console.error('Resend send failed:', e);
       if (process.env.NODE_ENV === 'production') {
+        await db.update(otps).set({ consumed: true }).where(eq(otps.id, id));
         return { ok: false, error: '邮件发送失败' };
       }
       devCode = code;
@@ -111,11 +167,13 @@ export async function requestEmailOtp(email: string): Promise<AuthResult> {
 
 export async function verifyEmailOtp(email: string, code: string, referralCode?: string | null): Promise<AuthResult> {
   await ensureSchema();
-  if (!email || !code) {
-    return { ok: false, error: '邮箱和验证码不能为空' };
+  email = normalizeEmail(email);
+  code = code.trim();
+  if (!email || !/^\d{6}$/.test(code)) {
+    return { ok: false, error: '邮箱或验证码格式不正确' };
   }
 
-  // 找最新一条未过期未消费的 OTP
+  // 只验证最新一条有效 OTP；失败次数与消费状态都由数据库原子更新。
   const now = new Date();
   const [otp] = await db
     .select()
@@ -123,7 +181,6 @@ export async function verifyEmailOtp(email: string, code: string, referralCode?:
     .where(
       and(
         eq(otps.email, email),
-        eq(otps.code, code),
         eq(otps.consumed, false),
         gt(otps.expiresAt, now)
       )
@@ -131,12 +188,32 @@ export async function verifyEmailOtp(email: string, code: string, referralCode?:
     .orderBy(desc(otps.createdAt))
     .limit(1);
 
-  if (!otp) {
+  if (!otp || otp.attempts >= OTP_VERIFY_LIMIT) {
     return { ok: false, error: '验证码错误或已过期' };
   }
 
-  // 标记已用
-  await db.update(otps).set({ consumed: true }).where(eq(otps.id, otp.id));
+  if (!otpMatches(otp.code, email, code)) {
+    const [failed] = await db
+      .update(otps)
+      .set({ attempts: sql`${otps.attempts} + 1` })
+      .where(and(eq(otps.id, otp.id), eq(otps.consumed, false), lt(otps.attempts, OTP_VERIFY_LIMIT)))
+      .returning({ attempts: otps.attempts });
+    return {
+      ok: false,
+      error: failed?.attempts && failed.attempts >= OTP_VERIFY_LIMIT
+        ? '验证码错误次数过多, 请重新获取'
+        : '验证码错误或已过期',
+    };
+  }
+
+  const [consumed] = await db
+    .update(otps)
+    .set({ consumed: true })
+    .where(and(eq(otps.id, otp.id), eq(otps.consumed, false), lt(otps.attempts, OTP_VERIFY_LIMIT)))
+    .returning({ id: otps.id });
+  if (!consumed) {
+    return { ok: false, error: '验证码错误或已过期' };
+  }
 
   // 找或建用户
   let [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);

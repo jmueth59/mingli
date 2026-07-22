@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { WebhookEventType, type WebhookEventData } from '@waffo/pancake-ts';
+import type { WebhookEventData } from '@waffo/pancake-ts';
 
 import {
   centsFromDisplayAmount,
@@ -7,33 +7,15 @@ import {
   getWaffoClient,
   isExpectedWaffoWebhook,
   isWaffoConfigured,
+  subscriptionStatusFromWebhook,
   userIdFromWebhook,
   webhookEnvironment,
 } from '@/lib/payment/waffo';
-import { markWebhookProcessed, upsertSubscriptionFromWaffo } from '@/lib/payment/credits';
+import { hasWebhookBeenProcessed, markWebhookProcessed, upsertSubscriptionFromWaffo } from '@/lib/payment/credits';
 import { grantSubscriptionReferralReward } from '@/lib/referrals';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-function statusFromEvent(eventType: string): 'active' | 'canceling' | 'canceled' | 'past_due' | null {
-  switch (eventType) {
-    case WebhookEventType.SubscriptionActivated:
-    case WebhookEventType.SubscriptionPaymentSucceeded:
-    case WebhookEventType.SubscriptionUncanceled:
-    case WebhookEventType.SubscriptionUpdated:
-      return 'active';
-    case WebhookEventType.SubscriptionCanceling:
-      return 'canceling';
-    case WebhookEventType.SubscriptionCanceled:
-    case WebhookEventType.RefundSucceeded:
-      return 'canceled';
-    case WebhookEventType.SubscriptionPastDue:
-      return 'past_due';
-    default:
-      return null;
-  }
-}
 
 export async function POST(req: Request) {
   if (!isWaffoConfigured()) {
@@ -62,15 +44,14 @@ export async function POST(req: Request) {
     return new Response('Unexpected webhook source', { status: 400 });
   }
 
-  const isNew = await markWebhookProcessed({
-    id: event.id,
-    eventType: event.eventType,
-    eventId: event.eventId,
-    payload: event,
-  });
-  if (!isNew) return NextResponse.json({ received: true, duplicate: true });
+  if (await hasWebhookBeenProcessed(event.id)) {
+    return NextResponse.json({ received: true, duplicate: true });
+  }
 
-  const status = statusFromEvent(event.eventType);
+  const eventAt = dateFromIso(event.timestamp);
+  if (!eventAt) return new Response('Invalid event timestamp', { status: 400 });
+
+  const status = subscriptionStatusFromWebhook(event.eventType, event.data.orderStatus);
   const userId = userIdFromWebhook(event.data);
   if (status && userId) {
     const subscription = await upsertSubscriptionFromWaffo({
@@ -84,6 +65,7 @@ export async function POST(req: Request) {
       currency: event.data.currency || 'USD',
       cancelAtPeriodEnd: status === 'canceling',
       canceledAt: dateFromIso(event.data.canceledAt),
+      eventAt,
       metadata: {
         eventId: event.eventId,
         eventType: event.eventType,
@@ -92,7 +74,7 @@ export async function POST(req: Request) {
         productName: event.data.productName,
       },
     });
-    if (status === 'active') {
+    if (status === 'active' && subscription.applied) {
       await grantSubscriptionReferralReward({
         refereeUserId: userId,
         subscriptionId: subscription.subscriptionId,
@@ -110,5 +92,12 @@ export async function POST(req: Request) {
     });
   }
 
-  return NextResponse.json({ received: true });
+  const isNew = await markWebhookProcessed({
+    id: event.id,
+    eventType: event.eventType,
+    eventId: event.eventId,
+    payload: event,
+  });
+
+  return NextResponse.json({ received: true, duplicate: !isNew });
 }

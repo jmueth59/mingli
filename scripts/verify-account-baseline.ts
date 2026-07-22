@@ -19,10 +19,12 @@ function assertEqual(label: string, actual: unknown, expected: unknown) {
 
 async function main() {
   const { db, ensureSchema } = await import('../src/db');
-  const { aiCreditEvents, dailyCheckins, referrals, subscriptions, users } = await import('../src/db/schema');
+  const { aiCreditEvents, dailyCheckins, referrals, subscriptions, users, webhookEvents } = await import('../src/db/schema');
   const { eq } = await import('drizzle-orm');
   const { loginWithSocialProfile } = await import('../src/lib/auth');
-  const { getCreditStatus, upsertSubscriptionFromWaffo } = await import('../src/lib/payment/credits');
+  const { getCreditStatus, hasWebhookBeenProcessed, markWebhookProcessed, upsertSubscriptionFromWaffo } = await import('../src/lib/payment/credits');
+  const { subscriptionStatusFromWebhook } = await import('../src/lib/payment/waffo');
+  const { WebhookEventType } = await import('@waffo/pancake-ts');
   const { reserveAiEntitlement } = await import('../src/lib/payment/entitlements');
   const { claimDailyCheckin, ensureReferralCode, grantSubscriptionReferralReward } = await import('../src/lib/referrals');
 
@@ -215,6 +217,78 @@ async function main() {
   const subRows = await db.select().from(subscriptions).where(eq(subscriptions.userId, refereeId));
   assertEqual('one subscription row for referee', subRows.length, 1);
 
+  assertEqual(
+    'subscription.updated honors canceling order status',
+    subscriptionStatusFromWebhook(WebhookEventType.SubscriptionUpdated, 'canceling'),
+    'canceling',
+  );
+  assertEqual(
+    'subscription.updated without a known status is ignored',
+    subscriptionStatusFromWebhook(WebhookEventType.SubscriptionUpdated, 'unknown'),
+    null,
+  );
+  assertEqual(
+    'subscription.updated maps closed status to canceled',
+    subscriptionStatusFromWebhook(WebhookEventType.SubscriptionUpdated, 'closed'),
+    'canceled',
+  );
+  assertEqual(
+    'subscription.updated maps expired status to canceled',
+    subscriptionStatusFromWebhook(WebhookEventType.SubscriptionUpdated, 'expired'),
+    'canceled',
+  );
+  assertEqual(
+    'refund does not cancel an active subscription by default',
+    subscriptionStatusFromWebhook(WebhookEventType.RefundSucceeded, 'active'),
+    null,
+  );
+  assertEqual(
+    'refund may close a subscription only when Waffo reports canceled',
+    subscriptionStatusFromWebhook(WebhookEventType.RefundSucceeded, 'canceled'),
+    'canceled',
+  );
+
+  const orderedUserId = `ordered-webhook-${randomUUID()}`;
+  await db.insert(users).values({
+    id: orderedUserId,
+    email: `${orderedUserId}@example.test`,
+    creditsRemaining: 0,
+    creditsExpiresAt: future,
+  });
+  const recentEventAt = new Date(Date.now() + 10_000);
+  const oldEventAt = new Date(Date.now() - 10_000);
+  const orderedSubscriptionId = `sub-ordered-${randomUUID()}`;
+  const recentUpdate = await upsertSubscriptionFromWaffo({
+    userId: orderedUserId,
+    waffoSubscriptionId: orderedSubscriptionId,
+    status: 'canceled',
+    currentPeriodEnd: new Date(),
+    eventAt: recentEventAt,
+  });
+  const staleUpdate = await upsertSubscriptionFromWaffo({
+    userId: orderedUserId,
+    waffoSubscriptionId: `sub-ordered-stale-${randomUUID()}`,
+    status: 'active',
+    currentPeriodEnd: future,
+    eventAt: oldEventAt,
+  });
+  assert(recentUpdate.applied, 'new webhook state should be applied');
+  assert(!staleUpdate.applied, 'older webhook state should be ignored');
+  const [orderedSubscription] = await db.select().from(subscriptions).where(eq(subscriptions.userId, orderedUserId)).limit(1);
+  assertEqual('stale webhook cannot reactivate canceled subscription', orderedSubscription.status, 'canceled');
+  assertEqual('stale webhook cannot replace subscription id', orderedSubscription.waffoSubscriptionId, orderedSubscriptionId);
+
+  const webhookId = `webhook-${randomUUID()}`;
+  const webhookWrites = await Promise.all([
+    markWebhookProcessed({ id: webhookId, eventType: 'test', payload: { n: 1 } }),
+    markWebhookProcessed({ id: webhookId, eventType: 'test', payload: { n: 1 } }),
+    markWebhookProcessed({ id: webhookId, eventType: 'test', payload: { n: 1 } }),
+  ]);
+  assertEqual('concurrent webhook marking inserts once', webhookWrites.filter(Boolean).length, 1);
+  assert(await hasWebhookBeenProcessed(webhookId), 'processed webhook should be discoverable');
+  const processedRows = await db.select().from(webhookEvents).where(eq(webhookEvents.id, webhookId));
+  assertEqual('one webhook row stored', processedRows.length, 1);
+
   console.log(JSON.stringify({
     ok: true,
     checks: {
@@ -230,6 +304,9 @@ async function main() {
       activeSubscriptionUnlimited: true,
       exhaustedUserBlockedWithPricing: true,
       eventsLogged: true,
+      webhookStatusMapping: true,
+      staleWebhookIgnored: true,
+      concurrentWebhookDeduplication: true,
     },
   }, null, 2));
 }

@@ -2,13 +2,36 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
 import { db, ensureSchema } from '@/db';
-import { dailyCheckins, referrals, users } from '@/db/schema';
-import { grantCredits } from '@/lib/payment/credits';
+import { aiCreditEvents, dailyCheckins, referrals, users } from '@/db/schema';
+import { signupCreditsExpireAt } from '@/lib/payment/credits';
 
 export const REFERRAL_COOKIE = 'mingli_ref';
 export const REFERRAL_SIGNUP_CREDITS = 10;
 export const REFERRAL_SUBSCRIPTION_CREDITS = 20;
 export const DAILY_CHECKIN_CREDITS = 1;
+let mutationQueue: Promise<void> = Promise.resolve();
+
+async function withBusyRetry<T>(operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : '';
+      if (code !== 'SQLITE_BUSY' || attempt === 4) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 10 * (attempt + 1)));
+    }
+  }
+  throw new Error('Transaction retry exhausted');
+}
+
+async function withMutationLock<T>(operation: () => Promise<T>): Promise<T> {
+  const result = mutationQueue.then(
+    () => withBusyRetry(operation),
+    () => withBusyRetry(operation),
+  );
+  mutationQueue = result.then(() => undefined, () => undefined);
+  return result;
+}
 
 function normalizeReferralCode(value?: string | null): string | null {
   const code = (value || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
@@ -77,8 +100,8 @@ export async function attachReferralForNewUser(refereeUserId: string, rawCode?: 
   if (!referrer || referrer.id === refereeUserId) return;
 
   const now = new Date();
-  try {
-    await db.insert(referrals).values({
+  await withMutationLock(() => db.transaction(async (tx) => {
+    const [inserted] = await tx.insert(referrals).values({
       id: randomUUID(),
       referrerUserId: referrer.id,
       refereeUserId,
@@ -86,17 +109,42 @@ export async function attachReferralForNewUser(refereeUserId: string, rawCode?: 
       signupRewardedAt: now,
       subscriptionRewardedAt: null,
       createdAt: now,
-    });
-    await db.update(users).set({ referredByUserId: referrer.id }).where(eq(users.id, refereeUserId));
-    await grantCredits({
+    }).onConflictDoNothing().returning({ id: referrals.id });
+    if (!inserted) return;
+
+    const [linked] = await tx.update(users)
+      .set({ referredByUserId: referrer.id })
+      .where(and(eq(users.id, refereeUserId), isNull(users.referredByUserId)))
+      .returning({ id: users.id });
+    if (!linked) throw new Error('Referral user link could not be created');
+
+    const nextExpiry = signupCreditsExpireAt(now);
+    const [creditOwner] = await tx.select({ creditsExpiresAt: users.creditsExpiresAt })
+      .from(users)
+      .where(eq(users.id, referrer.id))
+      .limit(1);
+    const creditsExpiresAt = creditOwner?.creditsExpiresAt && creditOwner.creditsExpiresAt > nextExpiry
+      ? creditOwner.creditsExpiresAt
+      : nextExpiry;
+    await tx.update(users).set({
+      creditsRemaining: sql`${users.creditsRemaining} + ${REFERRAL_SIGNUP_CREDITS}`,
+      creditsExpiresAt,
+    }).where(eq(users.id, referrer.id));
+    await tx.insert(aiCreditEvents).values({
+      id: randomUUID(),
       userId: referrer.id,
-      credits: REFERRAL_SIGNUP_CREDITS,
       eventType: 'referral_signup_bonus',
-      metadata: { refereeUserId, referralCode },
+      creditsDelta: REFERRAL_SIGNUP_CREDITS,
+      readingId: null,
+      subscriptionId: null,
+      metadata: JSON.stringify({
+        refereeUserId,
+        referralCode,
+        creditsExpiresAt: creditsExpiresAt.toISOString(),
+      }),
+      createdAt: now,
     });
-  } catch (e) {
-    console.warn('[referral] attach failed or already exists:', e);
-  }
+  }));
 }
 
 export async function grantSubscriptionReferralReward(input: {
@@ -106,32 +154,48 @@ export async function grantSubscriptionReferralReward(input: {
 }): Promise<boolean> {
   await ensureSchema();
   const now = new Date();
-  const [referral] = await db.update(referrals)
-    .set({ subscriptionRewardedAt: now })
-    .where(and(
-      eq(referrals.refereeUserId, input.refereeUserId),
-      isNull(referrals.subscriptionRewardedAt),
-    ))
-    .returning({
-      referrerUserId: referrals.referrerUserId,
-      referralCode: referrals.referralCode,
+  return withMutationLock(() => db.transaction(async (tx) => {
+    const [referral] = await tx.update(referrals)
+      .set({ subscriptionRewardedAt: now })
+      .where(and(
+        eq(referrals.refereeUserId, input.refereeUserId),
+        isNull(referrals.subscriptionRewardedAt),
+      ))
+      .returning({
+        referrerUserId: referrals.referrerUserId,
+        referralCode: referrals.referralCode,
+      });
+    if (!referral) return false;
+
+    const nextExpiry = signupCreditsExpireAt(now);
+    const [creditOwner] = await tx.select({ creditsExpiresAt: users.creditsExpiresAt })
+      .from(users)
+      .where(eq(users.id, referral.referrerUserId))
+      .limit(1);
+    const creditsExpiresAt = creditOwner?.creditsExpiresAt && creditOwner.creditsExpiresAt > nextExpiry
+      ? creditOwner.creditsExpiresAt
+      : nextExpiry;
+    await tx.update(users).set({
+      creditsRemaining: sql`${users.creditsRemaining} + ${REFERRAL_SUBSCRIPTION_CREDITS}`,
+      creditsExpiresAt,
+    }).where(eq(users.id, referral.referrerUserId));
+    await tx.insert(aiCreditEvents).values({
+      id: randomUUID(),
+      userId: referral.referrerUserId,
+      eventType: 'referral_subscription_bonus',
+      creditsDelta: REFERRAL_SUBSCRIPTION_CREDITS,
+      readingId: null,
+      subscriptionId: input.subscriptionId,
+      metadata: JSON.stringify({
+        ...(input.metadata || {}),
+        refereeUserId: input.refereeUserId,
+        referralCode: referral.referralCode,
+        creditsExpiresAt: creditsExpiresAt.toISOString(),
+      }),
+      createdAt: now,
     });
-
-  if (!referral) return false;
-
-  await grantCredits({
-    userId: referral.referrerUserId,
-    credits: REFERRAL_SUBSCRIPTION_CREDITS,
-    eventType: 'referral_subscription_bonus',
-    subscriptionId: input.subscriptionId,
-    metadata: {
-      ...(input.metadata || {}),
-      refereeUserId: input.refereeUserId,
-      referralCode: referral.referralCode,
-    },
-  });
-
-  return true;
+    return true;
+  }));
 }
 
 export async function checkDailyCheckinStatus(userId: string): Promise<{
@@ -154,25 +218,42 @@ export async function claimDailyCheckin(userId: string): Promise<{
 }> {
   await ensureSchema();
   const checkinDate = todayInShanghai();
-  const id = randomUUID();
-  try {
-    await db.insert(dailyCheckins).values({
-      id,
+  const now = new Date();
+  return withMutationLock(() => db.transaction(async (tx) => {
+    const [inserted] = await tx.insert(dailyCheckins).values({
+      id: randomUUID(),
       userId,
       checkinDate,
       creditsGranted: DAILY_CHECKIN_CREDITS,
-      createdAt: new Date(),
+      createdAt: now,
+    }).onConflictDoNothing().returning({ id: dailyCheckins.id });
+    if (!inserted) {
+      return { ok: true, checkedToday: true, checkinDate, creditsGranted: 0 };
+    }
+
+    const nextExpiry = signupCreditsExpireAt(now);
+    const [creditOwner] = await tx.select({ creditsExpiresAt: users.creditsExpiresAt })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    const creditsExpiresAt = creditOwner?.creditsExpiresAt && creditOwner.creditsExpiresAt > nextExpiry
+      ? creditOwner.creditsExpiresAt
+      : nextExpiry;
+    await tx.update(users).set({
+      creditsRemaining: sql`${users.creditsRemaining} + ${DAILY_CHECKIN_CREDITS}`,
+      creditsExpiresAt,
+    }).where(eq(users.id, userId));
+    await tx.insert(aiCreditEvents).values({
+      id: randomUUID(),
+      userId,
+      eventType: 'daily_checkin',
+      creditsDelta: DAILY_CHECKIN_CREDITS,
+      readingId: null,
+      subscriptionId: null,
+      metadata: JSON.stringify({ checkinDate, creditsExpiresAt: creditsExpiresAt.toISOString() }),
+      createdAt: now,
     });
-  } catch {
-    return { ok: true, checkedToday: true, checkinDate, creditsGranted: 0 };
-  }
 
-  await grantCredits({
-    userId,
-    credits: DAILY_CHECKIN_CREDITS,
-    eventType: 'daily_checkin',
-    metadata: { checkinDate },
-  });
-
-  return { ok: true, checkedToday: true, checkinDate, creditsGranted: DAILY_CHECKIN_CREDITS };
+    return { ok: true, checkedToday: true, checkinDate, creditsGranted: DAILY_CHECKIN_CREDITS };
+  }));
 }

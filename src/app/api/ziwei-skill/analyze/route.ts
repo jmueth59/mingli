@@ -444,6 +444,39 @@ export async function POST(req: NextRequest) {
           stabilityReport = validateStability(facts, enrichment, ziweiMingStars, analysisFacts, mode);
         }
 
+        let readingId: string | null = null;
+        if (auth.user) {
+          try {
+            const { saveReading } = await import('@/lib/readings');
+            const title = body.question || (
+              body.language === 'en'
+                ? mode === 'bazi' ? 'Ba Zi deep report' : mode === 'ziwei' ? 'Zi Wei deep report' : 'Ba Zi × Zi Wei combined report'
+                : body.language === 'zh-TW'
+                  ? mode === 'bazi' ? '八字深度報告' : mode === 'ziwei' ? '紫微深度報告' : '八字 × 紫微綜合報告'
+                  : mode === 'bazi' ? '八字深度报告' : mode === 'ziwei' ? '紫微深度报告' : '八字 × 紫微综合报告'
+            );
+            const saved = await saveReading({
+              userId: auth.user.id,
+              kind: mode === 'bazi' ? 'bazi' : 'ziwei',
+              question: title,
+              payload: {
+                mode,
+                birth: normalizedBirth,
+                chartJson: prepare.chartJson,
+                analysisFacts,
+                language: body.language || 'zh',
+              },
+              interpretation: full,
+              interpretationMode: 'minimax',
+              ip: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
+              userAgent: req.headers.get('user-agent'),
+            });
+            readingId = saved.id;
+          } catch (error) {
+            console.error('[ziwei-skill] save reading failed:', error);
+          }
+        }
+
         controller.enqueue(encoder.encode(
           `event: chunk\ndata: ${JSON.stringify({ chunk: full, length: sentLength })}\n\n`
         ));
@@ -453,6 +486,7 @@ export async function POST(req: NextRequest) {
             aiEnabled: true,
             stability: stabilityReport,
             stabilityReport: stabilityReport ? formatStabilityReport(stabilityReport) : null,
+            readingId,
           })}\n\n`
         ));
         controller.close();

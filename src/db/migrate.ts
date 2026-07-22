@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS otps (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL,
   code TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
   expires_at INTEGER NOT NULL,
   consumed INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL DEFAULT (unixepoch())
@@ -89,6 +90,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
   cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL DEFAULT (unixepoch()),
   updated_at INTEGER NOT NULL DEFAULT (unixepoch()),
+  waffo_event_at INTEGER,
   canceled_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS subscriptions_user_idx ON subscriptions(user_id);
@@ -167,6 +169,8 @@ export async function ensureSchema() {
   await addColumnIfMissing('users', 'credits_expires_at', 'credits_expires_at INTEGER');
   await addColumnIfMissing('users', 'referral_code', 'referral_code TEXT');
   await addColumnIfMissing('users', 'referred_by_user_id', 'referred_by_user_id TEXT');
+  await addColumnIfMissing('otps', 'attempts', 'attempts INTEGER NOT NULL DEFAULT 0');
+  await addColumnIfMissing('subscriptions', 'waffo_event_at', 'waffo_event_at INTEGER');
   await client.execute('CREATE UNIQUE INDEX IF NOT EXISTS users_referral_code_unique_idx ON users(referral_code)');
   await client.execute('CREATE INDEX IF NOT EXISTS users_referral_code_idx ON users(referral_code)');
   await client.execute('CREATE INDEX IF NOT EXISTS users_referred_by_idx ON users(referred_by_user_id)');

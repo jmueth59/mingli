@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { useLang, t } from "@/lib/i18n";
+import { toTraditional, useLang, t, type Lang } from "@/lib/i18n";
 
 interface ReadingItem {
   id: string;
@@ -27,15 +27,21 @@ export function MyClient({ user, readings: initial }: Props) {
   const [selected, setSelected] = useState<ReadingItem | null>(null);
   const [detail, setDetail] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const c = (zh: string, en: string) => lang === "en" ? en : lang === "zh-TW" ? toTraditional(zh) : zh;
 
   async function openDetail(item: ReadingItem) {
     setSelected(item);
     setDetail(null);
+    setDetailError(null);
     setLoading(true);
     try {
       const r = await fetch(`/api/readings/${item.id}`);
       const data = await r.json();
       if (r.ok) setDetail(data);
+      else setDetailError(data.error || c("无法读取这条记录", "Unable to load this reading"));
+    } catch {
+      setDetailError(c("无法读取这条记录", "Unable to load this reading"));
     } finally {
       setLoading(false);
     }
@@ -47,15 +53,18 @@ export function MyClient({ user, readings: initial }: Props) {
         <div>
           <h1 className="font-heading text-3xl">{t(lang, "page.my.title")}</h1>
           <p className="text-sm text-muted-foreground">
-            {user.nickname || user.email} · 共 {readings.length} 条
+            {user.nickname || user.email} · {c(`共 ${readings.length} 条`, `${readings.length} readings`)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/hexagram"><Button variant="outline" size="sm">周易</Button></Link>
-          <Link href="/qian"><Button variant="outline" size="sm">灵签</Button></Link>
-          <Link href="/ziwei"><Button variant="outline" size="sm">紫微</Button></Link>
-          <Link href="/bazi"><Button variant="outline" size="sm">八字</Button></Link>
-          <Link href="/naming"><Button variant="outline" size="sm">起名</Button></Link>
+          <Link href="/hexagram"><Button variant="outline" size="sm">{kindLabel("hexagram", lang)}</Button></Link>
+          <Link href="/qian"><Button variant="outline" size="sm">{kindLabel("qian", lang)}</Button></Link>
+          <Link href="/ziwei"><Button variant="outline" size="sm">{kindLabel("ziwei", lang)}</Button></Link>
+          <Link href="/bazi"><Button variant="outline" size="sm">{kindLabel("bazi", lang)}</Button></Link>
+          <Link href="/naming"><Button variant="outline" size="sm">{kindLabel("naming", lang)}</Button></Link>
+          <Link href="/yinyuan"><Button variant="outline" size="sm">{kindLabel("yinyuan", lang)}</Button></Link>
+          <Link href="/fengshui"><Button variant="outline" size="sm">{kindLabel("fengshui", lang)}</Button></Link>
+          <Link href="/dream"><Button variant="outline" size="sm">{kindLabel("dream", lang)}</Button></Link>
         </div>
       </div>
 
@@ -69,29 +78,31 @@ export function MyClient({ user, readings: initial }: Props) {
       ) : (
         <div className="grid gap-4">
           {readings.map((r) => (
-            <Card key={r.id} className="hover:border-brand/50 transition-colors cursor-pointer" onClick={() => openDetail(r)}>
-              <CardHeader>
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs px-2 py-0.5 rounded-full bg-brand/15 text-brand">
-                        {r.kind === 'hexagram' ? '周易' : '紫微'}
-                      </span>
-                      {r.unlocked ? (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-green-500/15 text-green-500">{t(lang, "page.my.unlocked")}</span>
-                      ) : r.hasInterpretation ? (
-                        <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/15 text-yellow-500">{t(lang, "page.my.locked")}</span>
-                      ) : null}
+            <button key={r.id} type="button" className="w-full text-left" onClick={() => openDetail(r)}>
+              <Card className="transition-colors hover:border-brand/50">
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-brand/15 text-brand">
+                          {kindLabel(r.kind, lang)}
+                        </span>
+                        {r.hasInterpretation ? (
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-green-500/15 text-green-500">{t(lang, "page.my.hasReading")}</span>
+                        ) : (
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-yellow-500/15 text-yellow-500">{t(lang, "page.my.locked")}</span>
+                        )}
+                      </div>
+                      <CardTitle className="text-base truncate">{recordText(r.summary || r.question, lang)}</CardTitle>
+                      <CardDescription className="line-clamp-1 mt-1">{recordText(r.question, lang)}</CardDescription>
                     </div>
-                    <CardTitle className="text-base truncate">{r.summary || r.question}</CardTitle>
-                    <CardDescription className="line-clamp-1 mt-1">{r.question}</CardDescription>
+                    <div className="text-xs text-muted-foreground whitespace-nowrap">
+                      {new Date(r.createdAt).toLocaleDateString(lang === "en" ? "en-US" : lang === "zh-TW" ? "zh-TW" : "zh-CN")}
+                    </div>
                   </div>
-                  <div className="text-xs text-muted-foreground whitespace-nowrap">
-                    {new Date(r.createdAt).toLocaleDateString('zh-CN')}
-                  </div>
-                </div>
-              </CardHeader>
-            </Card>
+                </CardHeader>
+              </Card>
+            </button>
           ))}
         </div>
       )}
@@ -102,14 +113,19 @@ export function MyClient({ user, readings: initial }: Props) {
             <div className="p-6 border-b border-border/40 flex items-start justify-between gap-4">
               <div className="flex-1 min-w-0">
                 <span className="text-xs px-2 py-0.5 rounded-full bg-brand/15 text-brand mb-2 inline-block">
-                  {selected.kind === 'hexagram' ? '周易' : '紫微'}
+                  {kindLabel(selected.kind, lang)}
                 </span>
-                <h3 className="font-heading text-lg font-semibold truncate">{selected.question}</h3>
+                <h3 className="font-heading text-lg font-semibold truncate">{recordText(selected.question, lang)}</h3>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {new Date(selected.createdAt).toLocaleString('zh-CN')}
+                  {new Date(selected.createdAt).toLocaleString(lang === "en" ? "en-US" : lang === "zh-TW" ? "zh-TW" : "zh-CN")}
                 </p>
               </div>
-              <button onClick={() => setSelected(null)} className="text-muted-foreground hover:text-foreground text-2xl leading-none">×</button>
+              <button
+                type="button"
+                aria-label={c("关闭", "Close")}
+                onClick={() => setSelected(null)}
+                className="text-muted-foreground hover:text-foreground text-2xl leading-none"
+              >×</button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6">
@@ -121,18 +137,18 @@ export function MyClient({ user, readings: initial }: Props) {
                     <>
                       {detail.payload?.guaci && (
                         <div>
-                          <div className="text-xs text-muted-foreground mb-1">卦辞</div>
-                          <div className="font-serif">{detail.payload.guaci}</div>
+                          <div className="text-xs text-muted-foreground mb-1">{c("卦辞", "Hexagram text")}</div>
+                          <div className="font-serif">{recordText(detail.payload.guaci, lang)}</div>
                         </div>
                       )}
                       {detail.payload?.yaoci && detail.payload.yaoci.length > 0 && (
                         <div>
-                          <div className="text-xs text-muted-foreground mb-2">爻辞</div>
+                          <div className="text-xs text-muted-foreground mb-2">{c("爻辞", "Line texts")}</div>
                           <div className="space-y-1">
                             {detail.payload.yaoci.map((y: any, i: number) => (
                               <div key={i} className="text-xs">
-                                <span className="text-muted-foreground mr-2">第{y.position + 1}爻:</span>
-                                {y.text}
+                                <span className="text-muted-foreground mr-2">{c(`第 ${y.position + 1} 爻：`, `Line ${y.position + 1}:`)}</span>
+                                {recordText(y.text, lang)}
                               </div>
                             ))}
                           </div>
@@ -142,13 +158,15 @@ export function MyClient({ user, readings: initial }: Props) {
                   )}
                   {detail.interpretation && (
                     <div>
-                      <div className="text-xs text-muted-foreground mb-2">AI 解读</div>
+                      <div className="text-xs text-muted-foreground mb-2">{c("AI 解读", "AI reading")}</div>
                       <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap font-serif">
-                        {detail.interpretation}
+                        {recordText(detail.interpretation, lang)}
                       </div>
                     </div>
                   )}
                 </div>
+              ) : detailError ? (
+                <div className="text-center py-8 text-destructive">{detailError}</div>
               ) : (
                 <div className="text-center py-8 text-muted-foreground">{t(lang, "common.error")}</div>
               )}
@@ -157,9 +175,9 @@ export function MyClient({ user, readings: initial }: Props) {
             {detail && !detail.interpretation && (
               <div className="p-4 border-t border-border/40 bg-muted/30">
                 <div className="flex items-center justify-between gap-4">
-                  <p className="text-xs text-muted-foreground">这条记录还没有 AI 解读。</p>
+                  <p className="text-xs text-muted-foreground">{c("这条记录还没有 AI 解读。", "This record does not have an AI reading yet.")}</p>
                   <Link href="/pricing">
-                    <Button size="sm" variant="outline">查看订阅</Button>
+                    <Button size="sm" variant="outline">{c("查看订阅", "View subscription")}</Button>
                   </Link>
                 </div>
               </div>
@@ -169,4 +187,24 @@ export function MyClient({ user, readings: initial }: Props) {
       )}
     </div>
   );
+}
+
+function kindLabel(kind: string, lang: Lang) {
+  const labels: Record<string, { zh: string; en: string }> = {
+    hexagram: { zh: "周易", en: "I Ching" },
+    qian: { zh: "灵签", en: "Fortune Stick" },
+    ziwei: { zh: "紫微", en: "Zi Wei" },
+    bazi: { zh: "八字", en: "Ba Zi" },
+    naming: { zh: "起名", en: "Naming" },
+    yinyuan: { zh: "姻缘", en: "Relationship" },
+    fengshui: { zh: "风水", en: "Feng Shui" },
+    dream: { zh: "解梦", en: "Dream" },
+  };
+  const label = labels[kind] || { zh: "解读", en: "Reading" };
+  return lang === "en" ? label.en : lang === "zh-TW" ? toTraditional(label.zh) : label.zh;
+}
+
+function recordText(value: unknown, lang: Lang) {
+  const text = typeof value === "string" ? value : String(value || "");
+  return lang === "zh-TW" ? toTraditional(text) : text;
 }
