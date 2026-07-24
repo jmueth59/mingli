@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { InviteCollabButton } from "@/components/naming-collab/invite-button";
 import { loadCachedBirthProfile, saveCachedBirthProfile } from "@/lib/birth-profile-cache";
 import { getNamingSections, parseInterpretSections, type SectionKey } from "@/lib/interpret/format";
 import { toTraditional, useLang } from "@/lib/i18n";
@@ -540,6 +541,31 @@ export function NamingClient() {
               </Card>
             ))}
           </div>
+
+          <InviteCollabButton
+            loggedIn={Boolean(user)}
+            birth={{
+              surname: form.surname.trim(),
+              gender: form.gender,
+              year: Number(form.year),
+              month: Number(form.month),
+              day: Number(form.day),
+              hour: Number(form.hour),
+              minute: Number(form.minute),
+              longitude: resolveBirthLocation(location)?.longitude ?? null,
+              trueSolarTime: Boolean(location.longitudeDegrees.trim()),
+            }}
+            onAuthRequired={() =>
+              setError(
+                localized(
+                  lang,
+                  "邀请家人需要先登录 mingli。",
+                  "邀請家人需要先登入 mingli。",
+                  "Sign in to invite family members.",
+                ),
+              )
+            }
+          />
 
           {!interpretLoading && !sections && (
             <Button onClick={interpret} className="mb-4 w-full bg-brand text-brand-foreground" size="lg">

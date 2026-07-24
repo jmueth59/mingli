@@ -167,6 +167,74 @@ export const webhookEvents = sqliteTable('webhook_events', {
   eventTypeIdx: index('webhook_events_event_type_idx').on(t.eventType),
 }));
 
+// D1: 起名协作 session (Multiplayer AI)
+// 一个 session = 一次完整起名协作
+// owner = 付费发起人, members = 4-6 个家庭协作者
+// status: 'open' (可加入) | 'locked' (锁定候选, 禁止新成员) | 'decided' (定了名字) | 'expired'
+// visibility: 'private' (仅邀请) | 'unlisted' (有链接可进) | 'public' (脱敏分享)
+export const namingSessions = sqliteTable('naming_sessions', {
+  id: text('id').primaryKey(),                          // uuid v7
+  ownerUserId: text('owner_user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  // 起名核心输入 (owner 才能看 raw, 其他成员看脱敏版)
+  surname: text('surname').notNull(),                   // 姓
+  gender: text('gender').notNull(),                     // 'male' | 'female'
+  birthYear: integer('birth_year').notNull(),
+  birthMonth: integer('birth_month').notNull(),
+  birthDay: integer('birth_day').notNull(),
+  birthHour: integer('birth_hour').notNull(),
+  birthMinute: integer('birth_minute').notNull().default(0),
+  longitude: text('longitude'),                         // 真太阳时
+  trueSolarTime: integer('true_solar_time', { mode: 'boolean' }).notNull().default(false),
+  // AI 输出 (candidates JSON)
+  candidates: text('candidates'),                       // SuggestNames 输出的 JSON
+  // 协作状态
+  inviteCode: text('invite_code').notNull().unique(),  // 6 位邀请码, 用于微信扫码
+  visibility: text('visibility').notNull().default('private'), // 'private' | 'unlisted' | 'public'
+  status: text('status').notNull().default('open'),     // 'open' | 'locked' | 'decided' | 'expired'
+  decidedName: text('decided_name'),                    // 锁定后的最终名字
+  expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+  updatedAt: integer('updated_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+}, (t) => ({
+  ownerIdx: index('naming_sessions_owner_idx').on(t.ownerUserId),
+  inviteIdx: uniqueIndex('naming_sessions_invite_idx').on(t.inviteCode),
+  statusIdx: index('naming_sessions_status_idx').on(t.status),
+}));
+
+// session 成员
+// role: 'owner' | 'editor' (可触发 AI) | 'voter' (可投票) | 'viewer' (只读)
+// displayLabel: 用户自由标注 (父亲/母亲/奶奶), 不需要注册账号也能加入
+// guestUserId: 未登录访客 = null; 已登录用户 = 关联 user.id
+export const namingSessionMembers = sqliteTable('naming_session_members', {
+  id: text('id').primaryKey(),
+  sessionId: text('session_id').notNull().references(() => namingSessions.id, { onDelete: 'cascade' }),
+  guestUserId: text('guest_user_id').references(() => users.id, { onDelete: 'set null' }), // null = 匿名访客
+  guestNickname: text('guest_nickname').notNull(),       // 必填, 例 "父亲"、"母亲"、"奶奶"
+  guestAvatarSeed: text('guest_avatar_seed').notNull(),  // 头像随机种子 (生成头像用, 不存 PII)
+  role: text('role').notNull().default('voter'),         // 'owner' | 'editor' | 'voter' | 'viewer'
+  joinedAt: integer('joined_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+  lastSeenAt: integer('last_seen_at', { mode: 'timestamp' }),
+}, (t) => ({
+  sessionIdx: index('naming_session_members_session_idx').on(t.sessionId),
+  guestIdx: index('naming_session_members_guest_idx').on(t.guestUserId),
+  sessionGuestIdx: uniqueIndex('naming_session_members_session_guest_idx').on(t.sessionId, t.guestNickname),
+}));
+
+// 投票记录 (一人一票, 可改投)
+// candidateIndex: candidates[] 里的 index
+export const namingSessionVotes = sqliteTable('naming_session_votes', {
+  id: text('id').primaryKey(),
+  sessionId: text('session_id').notNull().references(() => namingSessions.id, { onDelete: 'cascade' }),
+  memberId: text('member_id').notNull().references(() => namingSessionMembers.id, { onDelete: 'cascade' }),
+  candidateIndex: integer('candidate_index').notNull(),
+  comment: text('comment'),                              // 投这个的简短理由
+  createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
+}, (t) => ({
+  sessionIdx: index('naming_session_votes_session_idx').on(t.sessionId),
+  memberIdx: index('naming_session_votes_member_idx').on(t.memberId),
+  sessionMemberIdx: uniqueIndex('naming_session_votes_session_member_idx').on(t.sessionId, t.memberId),
+}));
+
 export type User = typeof users.$inferSelect;
 export type Reading = typeof readings.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
@@ -175,3 +243,6 @@ export type Subscription = typeof subscriptions.$inferSelect;
 export type AiCreditEvent = typeof aiCreditEvents.$inferSelect;
 export type Referral = typeof referrals.$inferSelect;
 export type DailyCheckin = typeof dailyCheckins.$inferSelect;
+export type NamingSession = typeof namingSessions.$inferSelect;
+export type NamingSessionMember = typeof namingSessionMembers.$inferSelect;
+export type NamingSessionVote = typeof namingSessionVotes.$inferSelect;

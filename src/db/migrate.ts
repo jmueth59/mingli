@@ -144,6 +144,56 @@ CREATE TABLE IF NOT EXISTS webhook_events (
 );
 CREATE INDEX IF NOT EXISTS webhook_events_provider_idx ON webhook_events(provider);
 CREATE INDEX IF NOT EXISTS webhook_events_event_type_idx ON webhook_events(event_type);
+
+CREATE TABLE IF NOT EXISTS naming_sessions (
+  id TEXT PRIMARY KEY,
+  owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  surname TEXT NOT NULL,
+  gender TEXT NOT NULL,
+  birth_year INTEGER NOT NULL,
+  birth_month INTEGER NOT NULL,
+  birth_day INTEGER NOT NULL,
+  birth_hour INTEGER NOT NULL,
+  birth_minute INTEGER NOT NULL DEFAULT 0,
+  longitude TEXT,
+  true_solar_time INTEGER NOT NULL DEFAULT 0,
+  candidates TEXT,
+  invite_code TEXT NOT NULL UNIQUE,
+  visibility TEXT NOT NULL DEFAULT 'private',
+  status TEXT NOT NULL DEFAULT 'open',
+  decided_name TEXT,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch()),
+  updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE INDEX IF NOT EXISTS naming_sessions_owner_idx ON naming_sessions(owner_user_id);
+CREATE INDEX IF NOT EXISTS naming_sessions_status_idx ON naming_sessions(status);
+
+CREATE TABLE IF NOT EXISTS naming_session_members (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES naming_sessions(id) ON DELETE CASCADE,
+  guest_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  guest_nickname TEXT NOT NULL,
+  guest_avatar_seed TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'voter',
+  joined_at INTEGER NOT NULL DEFAULT (unixepoch()),
+  last_seen_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS naming_session_members_session_idx ON naming_session_members(session_id);
+CREATE INDEX IF NOT EXISTS naming_session_members_guest_idx ON naming_session_members(guest_user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS naming_session_members_session_guest_idx ON naming_session_members(session_id, guest_nickname);
+
+CREATE TABLE IF NOT EXISTS naming_session_votes (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES naming_sessions(id) ON DELETE CASCADE,
+  member_id TEXT NOT NULL REFERENCES naming_session_members(id) ON DELETE CASCADE,
+  candidate_index INTEGER NOT NULL,
+  comment TEXT,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE INDEX IF NOT EXISTS naming_session_votes_session_idx ON naming_session_votes(session_id);
+CREATE INDEX IF NOT EXISTS naming_session_votes_member_idx ON naming_session_votes(member_id);
+CREATE UNIQUE INDEX IF NOT EXISTS naming_session_votes_session_member_idx ON naming_session_votes(session_id, member_id);
 `;
 
 let initialized = false;
