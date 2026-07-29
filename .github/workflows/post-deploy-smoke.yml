@@ -1,26 +1,37 @@
 name: post-deploy-smoke
 
-# Anonymous prod smoke after every push to main.
+# Anonymous prod smoke after Vercel marks a production deployment successful.
 # Verifies the gates that don't require an auth session — see scripts/prod-smoke.sh.
 # For full correctness (bazi pillars, late-Zi, credit decrement) we still need
 # a test user fixture, see HANDOVER-CODEX-2026-07-04-BAZI-CREDITS-DEPLOY.md.
 
 on:
-  push:
-    branches: [main]
+  deployment_status:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
-  group: prod-smoke
+  group: prod-smoke-${{ github.event.deployment.sha || github.sha }}
   cancel-in-progress: false
 
 jobs:
   smoke:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.deployment_status.state == 'success' &&
+        github.event.deployment.environment == 'Production' &&
+        github.event.deployment.creator.login == 'vercel[bot]'
+      )
     name: prod smoke (anon)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
 
       - name: Run anonymous prod smoke against mingli.dev
         env:
