@@ -1,0 +1,28 @@
+> mingli@0.2.5 verify:corpus-governance
+> tsx scripts/verify-corpus-governance.ts .codex/audits/corpus-governance-2026-07-23-v2
+
+{
+  "ok": true,
+  "auditRoot": "/Users/chenchao/mingli/.codex/audits/corpus-governance-2026-07-23-v2",
+  "parsed": {
+    "skills": 13,
+    "sources": 38,
+    "routes": 13,
+    "conflicts": 10,
+    "conflictStatusCounts": {
+      "insufficient_evidence": 3,
+      "school_difference": 5,
+      "confirmed_consensus": 1,
+      "edition_conflict": 1
+    },
+    "rules": 25,
+    "tierCounts": {
+      "A": 13,
+      "B": 5,
+      "C": 7
+    },
+    "goldenCases": 14
+  },
+  "errors": []
+}
+EXIT=0

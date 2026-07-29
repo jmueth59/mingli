@@ -1,0 +1,11 @@
+conflict_id	topic	module	position_a	source_ids_a	position_b	source_ids_b	school_or_edition_difference	current_mingli_behavior	status	notes
+CONFLICT-001	三刑：寅巳申 vs 巳申寅	bazi/ziwei/dlr	大六壬"寅巳申刑" + "六甲日伏吟三传寅巳申"	SRC-040	八字/紫微 三刑"寅巳申"	(未直接验证，需交叉八字原典)	六壬 vs 八字	未在八字/紫微模块启用，CONFLICT-001 待 bazi 原典 cross_verify	insufficient_evidence	大六壬"寅巳申"是三传刑，与八字三刑不是同一验证对象
+CONFLICT-002	两支是否可以直接判定为"半刑"	bazi/ziwei	mingli 不区分全刑/半刑	SRC-S0-001	沈孝瞻/穷通宝鉴等可能区分全刑与半刑	(未验证，待考据原典)	modern_convention vs traditional	mingli 输出中未区分	insufficient_evidence	需 cross_verify 至少 1 个独立八字原典
+CONFLICT-003	六合与合化的区别、巳申合化方向	bazi	mingli 只识别六合（不区分合化方向）	SRC-S0-001	子平真诠 等传统原典区分六合/合化，且巳申合化水方向需特定条件	(未验证)	modern_convention vs traditional	mingli 输出"巳申合"但不标记化气方向	insufficient_evidence	需 cross_verify 子平真诠或渊海子平
+CONFLICT-004	早子时、晚子时与换日口径	bazi/ziwei	mingli 用 hour 0-1 之间为早子时/晚子时分歧点	SRC-S0-001	不同派系对 23:00-00:59 处理不同（早子时换日/不换日）	SRC-S0-001	school_difference	mingli 之前修复了 hour/timeIndex bug（algorithm.ts:74），但是否换日仍按统一规则	school_difference	需要 UI 标注流派选择，不算法层决定
+CONFLICT-005	真太阳时是否参与八字和紫微排盘	bazi/ziwei	mingli 紫微路径应用 true solar time	SRC-S0-001	八字传统派不应用真太阳时	(未直接验证)	modern_convention vs traditional	mingli 紫微路径用，bazi 路径未确认	school_difference	需要 UI 标注 + 用户可选
+CONFLICT-006	格局取月令本气、透干、中气、余气的优先顺序	bazi	mingli `judgeGeJu` 取月支本气 + 透干	SRC-030	渊海子平等传统原典有详细优先规则	(未验证)	modern_convention vs traditional	mingli 启发式（劫财格 vs PDF 伤官生财格 学术分歧）	school_difference	mingli 子平派劫财 vs 民间派伤官生财
+CONFLICT-007	调候用神与旺衰喜用神是否可以直接等同	bazi	mingli 输出 tiaoHouYongShen 和 strongestWuXing 但分开	SRC-030	邵伟华明确"调候"与"扶抑"是两个原则	SRC-030	school_difference	已有分歧记录，frontend 分别显示	confirmed_consensus	需 UI 区分调候 vs 喜用神
+CONFLICT-008	父母六亲的十神取象口径	bazi	mingli 按"年柱/月柱/日柱/时柱"取六亲	SRC-030	不同派系以日柱为主，其他为辅	(未直接验证)	modern_convention vs traditional	mingli 按四柱对应六亲	school_difference	需 UI 标注流派
+CONFLICT-009	大运起运岁数与起止年份口径	bazi	mingli `current_mingli_behavior` 用 lunar-javascript 库的起运算法	SRC-S0-001	不同派系起运年龄算法不同（顺排/逆排 + 折算到生日）	(待考据)	modern_convention vs traditional	mingli 与 PDF 对 1980-10-23 早子时男 起运年龄不一致（PDF 5 岁，mingli 7 岁）	school_difference	需 UI 标注流派
+CONFLICT-010	紫微四化、闰月、晚子时的流派差异	ziwei	mingli 用 yiqi-core 自研算法	SRC-081	紫微全书/飞星策天 不同版本四化表可能不同	SRC-081	edition_conflict	mingli 紫微四化与 iztro 一致（spot check）	edition_conflict	mingli 用十天干四化标准表，与主流原典一致

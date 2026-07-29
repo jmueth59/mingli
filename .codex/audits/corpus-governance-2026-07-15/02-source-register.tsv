@@ -1,7 +1,7 @@
 source_id	skill_id	title	author	edition_or_version	approximate_date	source_type	school	copyright_status	ocr_status	grade	allowed_use	known_problems	local_path
 SRC-001	liuyao-quanshu-corpus	阐奥歌章	古佚	通元妙论附篇	元末明初	古代汇编	六爻全书派	public_domain	spot_checked	S1	short_quote_only	部分 OCR 字误已校对	/Users/chenchao/.hermes/profiles/gui/skills/liuyao-quanshu-corpus/references/阐奥歌章.txt
 SRC-002	liuyao-quanshu-corpus	天玄赋	古佚	单卷	宋	古代单篇	六爻全书派	public_domain	spot_checked	S1	short_quote_only	vertical-traditional OCR	/Users/chenchao/.hermes/profiles/gui/skills/liuyao-quanshu-corpus/references/天玄赋.txt
-SRC-003	liuyao-quanshu-corpus	黄金策	刘伯温（传）	三卷	明	古代汇编	六爻全书派	public_domain	spot_checked	S1	short_quote_only	vertical-traditional OCR	/Users/chenchao/.hermes/profiles/gui/skills/liuyao-quanshu-corpus/references/黄金策.txt
+SRC-003	liuyao-quanshu-corpus	黄金策	刘伯温（传）	三卷	明	古代汇编	六爻全书派	public_domain	spot_checked	S1	short_quote_only	嵌入附录诸篇.txt 1-190 行；生产按整文件登记为 SRC-006，SRC-003 暂不可独立引用	/Users/chenchao/.hermes/profiles/gui/skills/liuyao-quanshu-corpus/references/附录诸篇.txt
 SRC-004	liuyao-quanshu-corpus	通元妙论	古佚	单卷	宋	古代单篇	六爻全书派	public_domain	spot_checked	S1	short_quote_only	vertical-traditional OCR	/Users/chenchao/.hermes/profiles/gui/skills/liuyao-quanshu-corpus/references/通元妙论.txt
 SRC-005	liuyao-quanshu-corpus	启蒙节要	古佚	单卷	明	古代单篇	六爻全书派	public_domain	spot_checked	S1	short_quote_only	vertical-traditional OCR	/Users/chenchao/.hermes/profiles/gui/skills/liuyao-quanshu-corpus/references/启蒙节要.txt
 SRC-006	liuyao-quanshu-corpus	附录诸篇	古佚	汇编	明清	古代汇编	六爻全书派	public_domain	spot_checked	S1	short_quote_only	铁翼凤凰 2010 编注已过滤	/Users/chenchao/.hermes/profiles/gui/skills/liuyao-quanshu-corpus/references/附录诸篇.txt

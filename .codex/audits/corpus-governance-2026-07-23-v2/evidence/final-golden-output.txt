@@ -1,0 +1,12 @@
+
+> mingli@0.2.5 verify:golden
+> tsx scripts/verify-golden-promotion-gate.ts
+
+{
+  "ok": true,
+  "candidatesPath": "/Users/chenchao/mingli/.codex/audits/corpus-governance-2026-07-23-v2/08-golden-case-candidates.jsonl",
+  "candidateCount": 14,
+  "promotedCount": 0,
+  "policy": "no candidate is approved as a production golden case"
+}
+EXIT=0

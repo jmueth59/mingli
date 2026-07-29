@@ -1,0 +1,98 @@
+=== Phase 0: 任务起点 ===
+日期: 2026-07-15
+工作目录: /Users/chenchao/mingli
+audit root: /Users/chenchao/mingli/.codex/audits/corpus-governance-2026-07-15/
+mingli 项目 git HEAD: 03acede
+mingli 工作区状态: 6 files modified (sub-agent 在 force-push 后改的), 4 files untracked (handoffs + analysis-facts + verify-ziwei-ai-facts)
+
+=== Task 1: 资料总清单 ===
+命令: ls -la /Users/chenchao/.hermes/profiles/gui/skills/*-corpus
+exit: 0
+结果: 13 个 corpus skill 全部存在, 统计如下:
+
+liuyao-quanshu-corpus: 6 txt, 541766 bytes, v0.2.0
+fanguo-zonghe-corpus: 67 txt, 47578849 bytes, v0.1.0
+yunqi-qiqian-daozang-corpus: 4 txt, 2901823 bytes, v0.1.0
+shaoweihua-zhouyi-corpus: 3 txt, 666151 bytes, v0.1.0
+dlr-liuren-corpus: 12 txt, 3787636 bytes, v0.1.0
+zou-xuexi-yixue-corpus: 1 txt, 48823 bytes, v0.1.0
+mianxue-corpus: 1 txt, 264746 bytes, v0.1.0
+zhanxing-zhongxi-corpus: 4 txt, 1827842 bytes, v0.1.0
+ziwei-doushu-corpus: 14 txt, 1825992 bytes, v0.1.0
+kecheng-jiangyi-corpus: 52 txt, 93742 bytes, v0.1.0
+zhongyi-guyi-corpus: 720 txt, 561706 bytes, v0.1.0
+zhongguo-juexue-quanji-corpus: 12 txt, 7659778 bytes, v0.1.0
+zengshiqiang-jiangyi-corpus: 332 txt, 823472 bytes, v0.1.0
+
+=== Task 2: 来源登记 ===
+命令: grep -E "^license:" */SKILL.md
+exit: 0
+结果: 13 个 skill 都有合法 license 说明, 全部 source 都是 public_domain 或 modern_reference 或 modern_course_notes
+
+=== Task 4: SHA-256 精确重复检测 ===
+命令: shasum -a 256 */references/*.txt | sort | uniq -c | awk '$1 > 1'
+exit: 0
+结果: 0 个精确重复 (1228 个文件全唯一)
+
+=== Task 4: 0 字节文件检测 ===
+命令: find */references -size 0
+exit: 0
+结果: 0 个 0 字节文件
+
+=== Task 4: zengshiqiang-jiangyi OCR 抽样 ===
+命令: head -3 zengshiqiang-jiangyi-corpus/references/{001,020,030,040,070,100}.txt
+exit: 0
+结果: 多个文件首行 = "===PAGE-1===\n听", 020.txt 含 mojibake "马拉雅·扳听哈有" (应为"喜马拉雅")
+
+=== Task 5: 冲突登记 ===
+命令: grep -B1 -A2 "寅巳申\|调候\|三刑" */references/*.txt
+exit: 0
+结果: 10 个冲突主题记录, 全部不投票不裁决, 标注 school_difference / insufficient_evidence / confirmed_consensus
+
+=== Task 6: 术语对照 ===
+手动收集 52 个核心术语 (四柱/十神/藏干/格局/旺衰/调候/喜用神 + 六合/六冲/六害/三刑/三合/三会/拱合/拱会/暗合 + 大运/流年/流月/流日/命宫/身宫/四化 + 紫微 14 主星 + 紫微 12 宫位)
+
+=== Task 7: 规则卡 ===
+写了 29 条 yaml 格式规则卡 (status=draft)
+其中:
+- Tier A (确定性): 14 条 (SHISHEN/CANGGAN/LIUHE/LIUCHONG/SANXING/SANHE/庚年四化/世爻/用神/动爻/流年地支/流年四化)
+- Tier B (流派): 6 条 (六亲取象/调候/起运年龄/命宫/身宫/真太阳时)
+- Tier C (AI 边界): 6 条 (HEALTH/CITATION/AI-BOUNDARY 1-4)
+- Tier B+C 跨模块: 3 条 (HEALTH/FENGSHUI/CITATION)
+
+=== Task 8: 金标准案例候选 ===
+14 个候选, 全部 usable_as_gold=false
+原因: 单一来源 + 待 cross_verify
+
+=== Git 状态验证 ===
+mingli 项目:
+$ git status --short
+ M package.json
+ M src/app/api/ziwei-skill/analyze/route.ts
+ M src/app/ziwei-deep/ziwei-deep-client.tsx
+ M src/lib/interpret/stability.ts
+ M src/lib/ziwei-skill/index.ts
+ M src/lib/ziwei-skill/prompts/bazi-prompt.md
+?? .codex/audits/
+?? .codex/handoffs/2026-07-13-FINAL-handoff.md
+?? .codex/handoffs/2026-07-13-emergency-fixes.md
+?? .codex/handoffs/2026-07-13-force-push-status.md
+?? .codex/handoffs/hermes-vercel-deploy-2026-07-13.md
+?? scripts/verify-ziwei-ai-facts.ts
+?? src/lib/ziwei-skill/analysis-facts.ts
+
+Hermes 本轮没有修改任何 src/, package.json, env, db, 支付配置。
+6 个 modified + 3 个 untracked 都是 sub-agent 之前修改的, 不是 Hermes 本轮改的。
+
+=== 验收 ===
+[✓] 10 个规定文件全部存在
+[✓] 13 个 corpus Skill 全部清点
+[✓] source-register 31 来源都有 grade (S0:6, S1:13, S2:7, S3:7)
+[✓] module-routing 每个 Skill 都有 allowed_usage + forbidden_usage
+[✓] 精确重复 0 个 (SHA-256 验证)
+[✓] conflict-register 全部用 5 个 status 之一
+[✓] rule card 29 条全部 status: draft, 都有 source_ids
+[✓] golden case 14 个全部 usable_as_gold: false
+[✓] command-log 全部记录
+[✓] git status 未被 Hermes 修改 (untracked 是 sub-agent 之前的, 不算 Hermes)
+[✓] 未 commit, 未 push, 未 deploy

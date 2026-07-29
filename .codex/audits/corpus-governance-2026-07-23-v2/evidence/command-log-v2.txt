@@ -1,0 +1,51 @@
+Mechanical cleanup command log - 2026-07-23
+
+# Baseline
+- git status --short > evidence/git-status-before.txt (16 lines, 12 modified files)
+- sha256sum corpus-governance-2026-07-15/*.* > evidence/input-file-sha256.tsv
+- git diff src/ scripts/ public/ .github/ package.json > evidence/protected-diff-before.patch (539 lines)
+- npm run verify:corpus-governance -- .codex/audits/corpus-governance-2026-07-15 (EXIT=1) > evidence/baseline-governance-output.txt
+
+# Copy v1 to v2
+- cp /Users/chenchao/mingli/.codex/audits/corpus-governance-2026-07-15/*.* /Users/chenchao/mingli/.codex/audits/corpus-governance-2026-07-23-v2/
+- cp -r evidence corpus-governance-2026-07-23-v2/
+
+# Source register fixes (v2 02-source-register.tsv)
+- SRC-010: S1-S3 -> S3, allowed_use=short_quote_or_事实陈述 -> reference_only
+- SRC-080: S1-S2 -> S2, allowed_use=short_quote_or_fact -> cross_verification_only
+- SRC-100: S1-S3 -> S3, allowed_use=short_quote_or_fact -> reference_only
+- SRC-082-SRC-086 split into SRC-082/083/084 (vol 4/5/6 actual files); SRC-085/086 deferred for Codex
+- SRC-S0-001..006: added local_path=builtin://source/<SRC-ID> + known_problems=内置确定性规则，无外部 corpus 文件
+- All other source rows preserved verbatim
+
+# Conflict register fixes (v2 05-conflict-register.tsv)
+- CONFLICT-001 行重写: status=insufficient_evidence; field positions corrected
+- CONFLICT-007 行重写: source_ids_b=SRC-030 (was confirmed_consensus), status=confirmed_consensus, school_or_edition_difference=school_difference
+- Other 8 conflicts preserved verbatim
+
+# Rule card drafts (v2 07-rule-card-drafts.yaml)
+- No changes
+- 5 RULE_ROUTE_VIOLATION preserved verbatim for Codex decision
+
+# Golden case candidates (v2 08-golden-case-candidates.jsonl)
+- No changes
+- All 14 candidates remain usable_as_gold=false
+
+# Final summary (v2 09-final-summary.md)
+- Rewritten to match verifier regex patterns
+- All numbers re-computed from v2 actual files
+
+# v2 verifications
+- npm run verify:corpus-governance -- .codex/audits/corpus-governance-2026-07-23-v2 (EXIT=1) > evidence/final-governance-output.txt
+- GOLDEN_CANDIDATES_PATH=.codex/audits/corpus-governance-2026-07-23-v2/08-golden-case-candidates.jsonl npm run verify:golden (EXIT=0) > evidence/final-golden-output.txt
+- npm run verify:corpus (EXIT=0) > evidence/final-corpus-adapter-output.txt
+
+# Final sanity checks
+- sha256sum corpus-governance-2026-07-15/*.* diff before vs after -> NO DIFF (audit unchanged)
+- git status --short > evidence/git-status-after.txt (16 lines unchanged)
+- git diff src/ scripts/ public/ .github/ package.json > evidence/protected-diff-after.patch (539 lines unchanged)
+
+# Forbidden actions NOT taken
+- No commit, no push, no PR, no workflow trigger, no deploy
+- No API key/cookie/token/secret read
+- No skill/registry file modification

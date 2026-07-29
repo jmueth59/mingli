@@ -1,0 +1,53 @@
+term_id	module	simplified_cn	traditional_cn	preferred_english	alternative_english	definition_cn	source_ids	notes
+TM-001	bazi	四柱	四柱	four_pillars	four_destiny	年柱/月柱/日柱/时柱	SRC-030	八字核心术语
+TM-002	bazi	十神	十神	ten_gods	ten_stars	比肩/劫财/食神/伤官/偏财/正财/七杀/正官/偏印/正印	SRC-030	以日干为基准派生
+TM-003	bazi	藏干	藏干	hidden_stems	hidden_gan	地支所藏天干（本气/中气/余气）	SRC-S0-001, SRC-030	每支 1-3 个藏干
+TM-004	bazi	格局	格局	structure	geju	主格（如劫财格/食神格/正官格等）	SRC-030	mingli 启发式判定
+TM-005	bazi	旺衰	旺衰	prosperity_strength	dayun_strength	日主在月令及整体四柱中的强弱	SRC-030	S0 权重启发式
+TM-006	bazi	调候	調候	seasonal_adjustment	season_balance	以寒暖燥湿调节日主五行	SRC-030	mingli TIAO_HOU 表
+TM-007	bazi	喜用神	喜用神	favorable_god	useful_god	命局所需五行/十神	SRC-030	调候与扶抑两个原则
+TM-008	bazi	六合	六合	six_combinations	liuhe	子丑/寅亥/卯戌/辰酉/巳申/午未 合	SRC-S0-001, SRC-040	合化条件见 CONFLICT-003
+TM-009	bazi	六冲	六冲	six_clashes	liuchong	子午/卯酉/寅申/巳亥/丑未/辰戌 冲	SRC-S0-001, SRC-040	无合化争议
+TM-010	bazi	六害	六害	six_harms	liuhai	子未/丑午/寅巳/卯辰/申亥/酉戌 害	SRC-S0-001	与合冲不同
+TM-011	bazi	三刑	三刑	three_punishments	sanxing	寅巳申/丑戌未/子卯 刑 + 辰午酉亥 自刑	SRC-S0-001, SRC-040	详见 CONFLICT-001
+TM-012	bazi	三合	三合	three_combinations	sanhe	亥卯未木/寅午戌火/巳酉丑金	SRC-S0-001	地支三合局
+TM-013	bazi	三会	三會	three_meetings	sanhui	亥子丑水/寅卯辰木/巳午未火/申酉戌金	SRC-S0-001	地支三会方
+TM-014	bazi	拱合	拱合	embracing_combination	gonghe	亥未拱木/申辰拱水/酉丑拱金/寅戌拱火	SRC-S0-001	半三合
+TM-015	bazi	拱会	拱會	embracing_meeting	gonghui	亥子拱水/申酉拱金/寅卯拱木/巳午拱火	SRC-S0-001	半三会
+TM-016	bazi	暗合	暗合	hidden_combination	anhe	两组三合余支暗合	SRC-030	较少用
+TM-017	bazi	大运	大運	major_luck_cycle	dayun	十年一运	SRC-S0-001	mingli 9 步大运
+TM-018	bazi	流年	流年	annual_cycle	liunian	当年干支	SRC-S0-001	mingli 9 大运 × 10 流年 = 80 样本
+TM-019	bazi	流月	流月	monthly_cycle	liuyue	当月干支	(无独立来源)	S0 推论
+TM-020	bazi	流日	流日	daily_cycle	liuri	当日干支	(无独立来源)	S0 推论
+TM-021	ziwei	命宫	命宮	life_palace	minggong	紫微十二宫之首	SRC-081,SRC-080	地支序号因排盘不同
+TM-022	ziwei	身宫	身宮	body_palace	shengong	紫微十二宫之一	SRC-080	起运法见 CONFLICT-004
+TM-023	ziwei	四化	四化	four_transformations	sihua	化禄/化权/化科/化忌	SRC-S0-006 (S0)	十天干对应四化
+TM-024	ziwei	化禄	化祿	transformation_lu	hualu	四化之一	SRC-S0-006	十天干表
+TM-025	ziwei	化权	化權	transformation_quan	huaquan	四化之一	SRC-S0-006	十天干表
+TM-026	ziwei	化科	化科	transformation_ke	huake	四化之一	SRC-S0-006	十天干表
+TM-027	ziwei	化忌	化忌	transformation_ji	huaji	四化之一	SRC-S0-006	十天干表
+TM-028	ziwei	财帛宫	財帛宮	wealth_palace	caibogong	紫微十二宫之一	SRC-080	简体"财帛宫"
+TM-029	ziwei	官禄宫	官祿宮	career_palace	guanlugong	紫微十二宫之一	SRC-080	简体"官禄宫"
+TM-030	ziwei	疾厄宫	疾厄宮	health_palace	jiegong	紫微十二宫之一	SRC-080	简体"疾厄宫"
+TM-031	ziwei	福德宫	福德宮	fortune_palace	fudegong	紫微十二宫之一	SRC-080	简体"福德宫"
+TM-032	ziwei	迁移宫	遷移宮	travel_palace	qianyigong	紫微十二宫之一	SRC-080	简体"迁移宫"
+TM-033	ziwei	交友宫	交友宮	friends_palace	jiaoyougong	紫微十二宫之一	SRC-080	简体"交友宫"
+TM-034	ziwei	兄弟宫	兄弟宮	siblings_palace	xiongdigong	紫微十二宫之一	SRC-080	简体"兄弟宫"
+TM-035	ziwei	子女宫	子女宮	children_palace	zinvgong	紫微十二宫之一	SRC-080	简体"子女宫"
+TM-036	ziwei	田宅宫	田宅宮	property_palace	tianzhigong	紫微十二宫之一	SRC-080	简体"田宅宫"
+TM-037	ziwei	父母宫	父母宮	parents_palace	fumugong	紫微十二宫之一	SRC-080	简体"父母宫"
+TM-038	ziwei	左辅	左輔	left_assistant	zuofu	紫微甲级辅星	SRC-081	繁简对照常见
+TM-039	ziwei	右弼	右弼	right_assistant	youbi	紫微甲级辅星	SRC-081	繁简对照常见
+TM-040	ziwei	天魁	天鉞	heavenly_noble	tiankui	紫微甲级吉星	SRC-081	繁简对照常见
+TM-041	ziwei	禄存	祿存	fortune_storage	lucun	紫微吉星	SRC-081	繁简对照常见
+TM-042	ziwei	擎羊	擎羊	ram_stone	qingyang	紫微煞星	SRC-081	繁简对照常见
+TM-043	ziwei	陀罗	陀羅	ringed_planet	tuoluo	紫微煞星	SRC-081	繁简对照常见
+TM-044	ziwei	铃星	鈴星	bell_star	lingxing	紫微煞星	SRC-081	繁简对照常见
+TM-045	ziwei	火星	火星	mars_star	huoxing	紫微煞星	SRC-081	繁简对照常见
+TM-046	ziwei	地空	地空	earth_void	dikong	紫微煞星	SRC-081	繁简对照常见
+TM-047	ziwei	地劫	地劫	earth_robbery	dijie	紫微煞星	SRC-081	繁简对照常见
+TM-048	ziwei	天同	天同	heavenly_harmony	tiantong	紫微十四主星之一	SRC-S0-006	庚年化忌
+TM-049	ziwei	天梁	天梁	heavenly_beam	tianliang	紫微十四主星之一	SRC-S0-006	壬年化禄
+TM-050	ziwei	贪狼	貪狼	greedy_wolf	tanlang	紫微十四主星之一	SRC-S0-006	戊年化禄
+TM-051	ziwei	巨门	巨門	giant_door	jumen	紫微十四主星之一	SRC-S0-006	丁年化忌
+TM-052	ziwei	廉贞	廉貞	pure_virtue	lianzhen	紫微十四主星之一	SRC-S0-006	甲年化禄

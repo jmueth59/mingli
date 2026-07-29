@@ -1,0 +1,8 @@
+decision_id	target	decision	evidence	state
+BAZI-LIUHE-001	07-rule-card-drafts.yaml	改用 SRC-030 并移除相邻限制	邵伟华四柱预测学入门第625行附近直接列出六对六合	resolved_draft
+BAZI-LIUCHONG-001	07-rule-card-drafts.yaml	改用 SRC-030	邵伟华四柱预测学入门第662行附近直接列出六对六冲	resolved_draft
+BAZI-SANXING-001	07-rule-card-drafts.yaml	改用 SRC-030 并限定为对应关系	邵伟华四柱预测学入门第679行附近列出相刑与自刑；作用条件仍有流派差异	resolved_draft
+ZIWEI-TRUESOLAR-001	07-rule-card-drafts.yaml	从 corpus 术理规则卡移除	紫微 corpus 未找到直接依据；该项属于产品算法约定	resolved_removed
+FENGSHUI-001	07-rule-card-drafts.yaml	从 corpus 术理规则卡移除	内容属于产品安全边界；SRC-120 被 policy 封禁且 SRC-040 不属于风水	resolved_removed
+SRC-085	02-source-register.tsv	不创建来源记录	现有馆藏文件名明确标记 v.1-6；旧卷4-8复合登记缺乏依据	resolved_not_created
+SRC-086	02-source-register.tsv	不创建来源记录	现有馆藏文件名明确标记 v.1-6；旧卷4-8复合登记缺乏依据	resolved_not_created

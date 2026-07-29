@@ -1,0 +1,14 @@
+skill_id	skill_path	skill_version	reference_file_count	reference_total_bytes	pdf_count	txt_count	other_file_count	has_index	has_test_cases	has_self_test	last_modified	notes
+liuyao-quanshu-corpus	/Users/chenchao/.hermes/profiles/gui/skills/liuyao-quanshu-corpus	0.2.0	6	541766	0	6	1	yes	no	yes	Jul  8 21:32:40 2026	六爻全书 + 通元妙论/天玄赋/黄金策 等 6 卷；public_domain
+fanguo-zonghe-corpus	/Users/chenchao/.hermes/profiles/gui/skills/fanguo-zonghe-corpus	0.1.0	67	47578849	0	67	0	no	no	yes	Jul  8 21:32:40 2026	泛国学 67 本混合；诗词/诸子/戏曲/其他；mixed copyright
+yunqi-qiqian-daozang-corpus	/Users/chenchao/.hermes/profiles/gui/skills/yunqi-qiqian-daozang-corpus	0.1.0	4	2901823	0	4	0	no	no	yes	Jul  8 21:32:40 2026	云笈七签 4 卷（道藏）；public_domain；含道家短语密布内容
+shaoweihua-zhouyi-corpus	/Users/chenchao/.hermes/profiles/gui/skills/shaoweihua-zhouyi-corpus	0.1.0	3	666151	0	3	0	no	no	yes	Jul  8 21:32:40 2026	邵伟华《四柱预测学入门》；modern_reference；含穷通宝鉴引用
+dlr-liuren-corpus	/Users/chenchao/.hermes/profiles/gui/skills/dlr-liuren-corpus	0.1.0	12	3787636	0	12	0	no	no	yes	Jul  8 21:32:40 2026	大六壬 12 卷；public_domain；mingli 尚未产品化
+zou-xuexi-yixue-corpus	/Users/chenchao/.hermes/profiles/gui/skills/zou-xuexi-yixue-corpus	0.1.0	1	48823	0	1	0	no	no	yes	Jul  8 21:32:40 2026	邹学熹易学《藏外道书目录》单本；public_domain
+mianxue-corpus	/Users/chenchao/.hermes/profiles/gui/skills/mianxue-corpus	0.1.0	1	264746	0	1	0	no	no	yes	Jul  8 21:32:40 2026	天下第一相书；public_domain；含弯引号特殊标点
+zhanxing-zhongxi-corpus	/Users/chenchao/.hermes/profiles/gui/skills/zhanxing-zhongxi-corpus	0.1.0	4	1827842	0	4	0	no	no	yes	Jul  8 21:32:40 2026	占星学（秦瑞生）+ 4 本现代讲义；mixed
+ziwei-doushu-corpus	/Users/chenchao/.hermes/profiles/gui/skills/ziwei-doushu-corpus	0.1.0	14	1825992	0	14	0	no	no	yes	Jul  8 21:32:40 2026	紫微斗数 14 本（飞星/三合/河洛）；mixed
+kecheng-jiangyi-corpus	/Users/chenchao/.hermes/profiles/gui/skills/kecheng-jiangyi-corpus	0.1.0	52	93742	0	52	0	no	no	yes	Jul  8 21:32:40 2026	命理课程讲义 52 本（含曾仕强/倪海厦等）；modern_course_notes；曾仕强重复 332 条
+zhongyi-guyi-corpus	/Users/chenchao/.hermes/profiles/gui/skills/zhongyi-guyi-corpus	0.1.0	720	561706	0	720	0	no	no	yes	Jul  8 21:32:40 2026	中医古籍 720 张 OCR；mixed copyright；待医学校对
+zhongguo-juexue-quanji-corpus	/Users/chenchao/.hermes/profiles/gui/skills/zhongguo-juexue-quanji-corpus	0.1.0	12	7659778	0	12	0	no	no	yes	Jul  8 21:32:40 2026	中国绝学全集 12 本（1986 方外人主编）；modern_reference；mixed copyright
+zengshiqiang-jiangyi-corpus	/Users/chenchao/.hermes/profiles/gui/skills/zengshiqiang-jiangyi-corpus	0.1.0	332	823472	0	332	0	no	no	yes	Jul  8 21:32:40 2026	曾仕强讲易 332 条；modern_course_notes；与 kecheng-jiangyi 重复

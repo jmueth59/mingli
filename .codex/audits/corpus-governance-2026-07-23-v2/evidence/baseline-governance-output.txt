@@ -1,0 +1,169 @@
+
+> mingli@0.2.5 verify:corpus-governance
+> tsx scripts/verify-corpus-governance.ts .codex/audits/corpus-governance-2026-07-15
+
+{
+  "ok": false,
+  "auditRoot": "/Users/chenchao/mingli/.codex/audits/corpus-governance-2026-07-15",
+  "parsed": {
+    "skills": 13,
+    "sources": 36,
+    "routes": 13,
+    "conflicts": 10,
+    "conflictStatusCounts": {
+      "insufficient_evidence": 2,
+      "school_difference": 6,
+      "edition_conflict": 1
+    },
+    "rules": 27,
+    "tierCounts": {
+      "A": 13,
+      "B": 7,
+      "C": 7
+    },
+    "goldenCases": 14
+  },
+  "errors": [
+    {
+      "code": "TSV_WIDTH",
+      "file": "02-source-register.tsv",
+      "message": "第 33 行应为 14 列，实际 13 列"
+    },
+    {
+      "code": "TSV_WIDTH",
+      "file": "02-source-register.tsv",
+      "message": "第 34 行应为 14 列，实际 13 列"
+    },
+    {
+      "code": "TSV_WIDTH",
+      "file": "02-source-register.tsv",
+      "message": "第 35 行应为 14 列，实际 13 列"
+    },
+    {
+      "code": "TSV_WIDTH",
+      "file": "02-source-register.tsv",
+      "message": "第 36 行应为 14 列，实际 13 列"
+    },
+    {
+      "code": "TSV_WIDTH",
+      "file": "05-conflict-register.tsv",
+      "message": "第 2 行应为 11 列，实际 10 列"
+    },
+    {
+      "code": "SOURCE_GRADE",
+      "file": "02-source-register.tsv",
+      "message": "第 8 行 grade=S1-S3 不是 S0-S4 单值"
+    },
+    {
+      "code": "SOURCE_GRADE",
+      "file": "02-source-register.tsv",
+      "message": "第 25 行 grade=S1-S2 不是 S0-S4 单值"
+    },
+    {
+      "code": "SOURCE_COMPOUND_ID",
+      "file": "02-source-register.tsv",
+      "message": "第 27 行使用复合 source_id=SRC-082-SRC-086"
+    },
+    {
+      "code": "SOURCE_GRADE",
+      "file": "02-source-register.tsv",
+      "message": "第 29 行 grade=S1-S3 不是 S0-S4 单值"
+    },
+    {
+      "code": "SOURCE_PATH",
+      "file": "02-source-register.tsv",
+      "message": "第 33 行 source_id=SRC-S0-002 缺少 local_path"
+    },
+    {
+      "code": "SOURCE_PATH",
+      "file": "02-source-register.tsv",
+      "message": "第 34 行 source_id=SRC-S0-003 缺少 local_path"
+    },
+    {
+      "code": "SOURCE_PATH",
+      "file": "02-source-register.tsv",
+      "message": "第 35 行 source_id=SRC-S0-004 缺少 local_path"
+    },
+    {
+      "code": "SOURCE_PATH",
+      "file": "02-source-register.tsv",
+      "message": "第 36 行 source_id=SRC-S0-005 缺少 local_path"
+    },
+    {
+      "code": "CONFLICT_STATUS",
+      "file": "05-conflict-register.tsv",
+      "message": "第 2 行 status=大六壬\"寅巳申\"是三传刑，与八字三刑不同 非法"
+    },
+    {
+      "code": "CONFLICT_SOURCE_FIELD",
+      "file": "05-conflict-register.tsv",
+      "message": "第 8 行 source_ids_b=confirmed_consensus 不是来源 ID 或缺证标记"
+    },
+    {
+      "code": "RULE_ROUTE_VIOLATION",
+      "file": "07-rule-card-drafts.yaml",
+      "message": "BAZI-LIUHE-001 的 bazi 规则越权引用 SRC-040/dlr-liuren-corpus"
+    },
+    {
+      "code": "RULE_ROUTE_VIOLATION",
+      "file": "07-rule-card-drafts.yaml",
+      "message": "BAZI-LIUCHONG-001 的 bazi 规则越权引用 SRC-040/dlr-liuren-corpus"
+    },
+    {
+      "code": "RULE_ROUTE_VIOLATION",
+      "file": "07-rule-card-drafts.yaml",
+      "message": "BAZI-SANXING-001 的 bazi 规则越权引用 SRC-040/dlr-liuren-corpus"
+    },
+    {
+      "code": "RULE_ROUTE_VIOLATION",
+      "file": "07-rule-card-drafts.yaml",
+      "message": "ZIWEI-TRUESOLAR-001 的 ziwei 规则越权引用 SRC-030/shaoweihua-zhouyi-corpus"
+    },
+    {
+      "code": "RULE_ROUTE_VIOLATION",
+      "file": "07-rule-card-drafts.yaml",
+      "message": "FENGSHUI-001 的 fengshui 规则越权引用 SRC-120/zengshiqiang-jiangyi-corpus"
+    },
+    {
+      "code": "SUMMARY_COUNT",
+      "file": "09-final-summary.md",
+      "message": "规则卡 汇总为 29，实际解析为 27"
+    },
+    {
+      "code": "SUMMARY_COUNT",
+      "file": "09-final-summary.md",
+      "message": "来源 汇总为 29，实际解析为 36"
+    },
+    {
+      "code": "SUMMARY_COUNT",
+      "file": "09-final-summary.md",
+      "message": "Tier A 汇总为 14，实际解析为 13"
+    },
+    {
+      "code": "SUMMARY_COUNT",
+      "file": "09-final-summary.md",
+      "message": "Tier B 汇总为 6，实际解析为 7"
+    },
+    {
+      "code": "SUMMARY_COUNT",
+      "file": "09-final-summary.md",
+      "message": "Tier C 汇总为 6，实际解析为 7"
+    },
+    {
+      "code": "SUMMARY_COUNT",
+      "file": "09-final-summary.md",
+      "message": "冲突状态 confirmed_consensus 汇总为 1，实际解析为 0"
+    },
+    {
+      "code": "SUMMARY_COUNT",
+      "file": "09-final-summary.md",
+      "message": "冲突状态 school_difference 汇总为 5，实际解析为 6"
+    },
+    {
+      "code": "SUMMARY_COUNT",
+      "file": "09-final-summary.md",
+      "message": "冲突状态 insufficient_evidence 汇总为 3，实际解析为 2"
+    }
+  ]
+}
+EXIT=1

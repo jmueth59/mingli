@@ -1,0 +1,46 @@
+file-counts.txt
+=================
+13 个 corpus skill 全部 inventory 完成
+总 reference 文件数: 1228 (.txt)
+总 reference 字节数: ~67MB (67000000+)
+
+按 skill 分布:
+liuyao-quanshu-corpus:    6 文件
+fanguo-zonghe-corpus:    67 文件
+yunqi-qiqian-daozang:     4 文件
+shaoweihua-zhouyi:        3 文件
+dlr-liuren-corpus:       12 文件
+zou-xuexi-yixue:          1 文件
+mianxue-corpus:           1 文件
+zhanxing-zhongxi:         4 文件
+ziwei-doushu-corpus:     14 文件
+kecheng-jiangyi:         52 文件
+zhongyi-guyi:           720 文件 (中医古籍扫描 OCR)
+zhongguo-juexue-quanji:  12 文件
+zengshiqiang-jiangyi:   332 文件
+                        ---
+                       1228 文件
+
+按 source grade 分布:
+S0: 6 (数学/历法/确定性映射)
+S1: 13 (公版古籍 + spot_checked)
+S2: 7 (现代注本 + catalog_reference)
+S3: 7 (现代讲义 + course_notes)
+S4: 0 (无匿名 PDF/论坛文章)
+
+按 copyright 分布:
+public_domain: 14 (公版古籍)
+modern_reference: 11 (现代注本)
+course_notes: 3 (现代讲义)
+mixed: 3 (fanguo/zhanxing/zhanxing-zhongxi 中有混合)
+
+按 OCR 状态:
+spot_checked: 多数
+verified: 5 (飞星策天木版本/邵伟华四柱预测学入门/相书/占星学/曾仕强)
+ocr_error: 2 (云笈七签 道藏 hanCount 太短/相书 弯引号)
+mojibake: 2 (zengshiqiang-jiangyi ASR-OCR + 020.txt)
+bad_segmentation: 2 (zengshiqiang-jiangyi 按音频片段切分)
+
+0 字节文件: 0
+精确重复 (SHA-256): 0
+可疑重复: 1 (kecheng-jiangyi vs zengshiqiang-jiangyi 大量内容重复)

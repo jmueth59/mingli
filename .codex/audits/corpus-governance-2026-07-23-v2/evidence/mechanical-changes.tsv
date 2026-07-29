@@ -1,0 +1,13 @@
+file	row	original_value	new_value	evidence	requires_codex_review
+02-source-register.tsv	8	SRC-010 grade=S1-S3 allowed_use=short_quote_or_事实陈述	grade=S3 allowed_use=reference_only	交接6.2.2要求混合聚合来源采用保守等级	false
+02-source-register.tsv	25	SRC-080 grade=S1-S2 allowed_use=short_quote_or_fact	grade=S2 allowed_use=cross_verification_only	交接6.2.2要求混合聚合来源采用保守等级	false
+02-source-register.tsv	29	SRC-100 grade=S1-S3 allowed_use=short_quote_or_fact	grade=S3 allowed_use=reference_only	交接6.2.2要求混合聚合来源采用保守等级	false
+02-source-register.tsv	27	SRC-082-SRC-086复合ID	SRC-082卷4、SRC-083卷5、SRC-084卷6	实际只存在卷4至卷6对应文件；不猜测卷7和卷8	false
+02-source-register.tsv	32	SRC-S0-001缺local_path	增加builtin://source/SRC-S0-001	内置规则不执行文件存在性检查	false
+02-source-register.tsv	33	SRC-S0-002缺local_path	增加builtin://source/SRC-S0-002	内置规则不执行文件存在性检查	false
+02-source-register.tsv	34	SRC-S0-003缺local_path	增加builtin://source/SRC-S0-003	内置规则不执行文件存在性检查	false
+02-source-register.tsv	35	SRC-S0-004缺local_path	增加builtin://source/SRC-S0-004	内置规则不执行文件存在性检查	false
+02-source-register.tsv	36	SRC-S0-005缺local_path	增加builtin://source/SRC-S0-005	内置规则不执行文件存在性检查	false
+02-source-register.tsv	37	SRC-S0-006缺local_path	增加builtin://source/SRC-S0-006	内置规则不执行文件存在性检查	false
+05-conflict-register.tsv	2	CONFLICT-001字段错位	恢复11列且status=insufficient_evidence	治理验证器字段错误与原始证据	false
+05-conflict-register.tsv	8	CONFLICT-007字段错位	恢复11列且status=confirmed_consensus	治理验证器字段错误与原始证据	false

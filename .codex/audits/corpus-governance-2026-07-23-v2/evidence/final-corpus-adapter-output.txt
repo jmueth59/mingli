@@ -1,0 +1,43 @@
+
+> mingli@0.2.5 verify:corpus
+> tsx scripts/verify-corpus-adapter.ts
+
+{
+  "ok": true,
+  "corpusRoot": "/Users/chenchao/.hermes/profiles/gui/skills",
+  "skills": 13,
+  "smokeCases": 19,
+  "skippedSmokeCases": [
+    "zengshiqiang-jiangyi-corpus:乾",
+    "dlr-liuren-corpus:天盘",
+    "mianxue-corpus:夫妻宫",
+    "zhanxing-zhongxi-corpus:天蝎"
+  ],
+  "hexagramCitationCount": 1,
+  "productionRoutes": {
+    "bazi": [
+      "shaoweihua-zhouyi-corpus"
+    ],
+    "ziwei": [
+      "ziwei-doushu-corpus"
+    ]
+  },
+  "results": {
+    "liuyao-quanshu-corpus:绝处逢生": 1,
+    "liuyao-quanshu-corpus:回头克": 1,
+    "shaoweihua-zhouyi-corpus:用神": 1,
+    "yunqi-qiqian-daozang-corpus:道藏": 1,
+    "ziwei-doushu-corpus:化禄": 1,
+    "zhongguo-juexue-quanji-corpus:命宫": 1,
+    "kecheng-jiangyi-corpus:风水": 1,
+    "yunqi-qiqian-daozang-corpus:八卦": 1,
+    "fanguo-zonghe-corpus:签文": 0,
+    "fanguo-zonghe-corpus:XxxNotARealDreamTerm": 0,
+    "fanguo-zonghe-corpus:诗经": 1,
+    "liuyao-quanshu-corpus:区块链": 0,
+    "shaoweihua-zhouyi-corpus:Python": 0,
+    "ziwei-doushu-corpus:machine learning": 0,
+    "any:XxxNotARealTerm123": 0
+  }
+}
+EXIT=0
