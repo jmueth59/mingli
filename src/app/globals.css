@@ -52,6 +52,9 @@
 /* mingli v0.2 visual system — cosmic black + bronze gold + jade AI glow.
    Vermilion is reserved for the seal mark and semantic warnings, not primary CTA. */
 :root {
+  --font-zh-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-zh-serif: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", serif;
+  --font-zh-display: "Kaiti SC", "STKaiti", "KaiTi", var(--font-zh-serif);
   --brand: oklch(0.72 0.11 82);
   --brand-foreground: oklch(0.12 0.01 60);
   --jade: oklch(0.78 0.13 178);

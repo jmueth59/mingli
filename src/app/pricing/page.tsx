@@ -16,7 +16,7 @@ export default function PricingPage() {
         <p className="text-sm text-brand">Mingli Pro</p>
         <h1 className="font-heading text-3xl text-foreground">{c("订阅后无限使用 AI 解读", "Unlimited AI readings with Pro")}</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-          {c("新用户可免费使用 3 次 AI 解读，有效期 30 天。额度用完或过期后，订阅 Pro 即可继续使用所有命理工具的 AI 解读。", "New users receive 3 AI credits valid for 30 days. Subscribe to Pro for unlimited AI readings across all tools.")}
+          {c("新用户可免费使用 5 次 AI 解读，有效期 30 天。额度用完或过期后，订阅 Pro 即可继续使用所有命理工具的 AI 解读。", "New users receive 5 AI credits valid for 30 days. Subscribe to Pro for unlimited AI readings across all tools.")}
         </p>
       </div>
 
@@ -60,12 +60,13 @@ export default function PricingPage() {
           </CardHeader>
           <CardContent className="space-y-5">
             <div>
-              <span className="text-4xl font-semibold">3</span>
+              <span className="text-4xl font-semibold">5</span>
               <span className="ml-2 text-sm text-muted-foreground">{c("AI 额度", "AI credits")}</span>
             </div>
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li>{c("30 天内有效", "Valid for 30 days")}</li>
               <li>{c("每次 AI 解读消耗 1 次", "Each AI reading uses 1 credit")}</li>
+              <li>{c("每日签到增加 2 次额度", "Daily check-in adds 2 credits")}</li>
               <li>{c("基础浏览和排盘不扣次数", "Browsing and chart calculation do not use credits")}</li>
             </ul>
             <Link href="/home">

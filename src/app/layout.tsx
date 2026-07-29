@@ -1,34 +1,20 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Noto_Sans_SC, Noto_Serif_SC, ZCOOL_XiaoWei } from "next/font/google";
+import localFont from "next/font/local";
 import { AppChrome } from "@/components/app-chrome";
 import "./globals.css";
 
-const geistSans = Geist({
+const geistSans = localFont({
+  src: "./fonts/geist-latin.woff2",
   variable: "--font-geist-sans",
-  subsets: ["latin"],
+  display: "swap",
+  weight: "100 900",
 });
 
-const geistMono = Geist_Mono({
+const geistMono = localFont({
+  src: "./fonts/geist-mono-latin.woff2",
   variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const zhSerif = Noto_Serif_SC({
-  variable: "--font-zh-serif",
-  subsets: ["latin"],
-  weight: ["500", "700"],
-});
-
-const zhSans = Noto_Sans_SC({
-  variable: "--font-zh-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-});
-
-const zhDisplay = ZCOOL_XiaoWei({
-  variable: "--font-zh-display",
-  subsets: ["latin"],
-  weight: "400",
+  display: "swap",
+  weight: "100 900",
 });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://mingli.dev";
@@ -118,7 +104,7 @@ export default function RootLayout({
   return (
     <html
       lang="zh-CN"
-      className={`${geistSans.variable} ${geistMono.variable} ${zhSans.variable} ${zhSerif.variable} ${zhDisplay.variable} dark h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
       <head>
         {/* JSON-LD: SoftwareApplication */}

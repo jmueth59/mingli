@@ -40,7 +40,7 @@ export default function TermsPage() {
 
       <h2 className="mt-8 font-heading text-xl">4. 收费标准与计费周期</h2>
       <ul className="list-disc space-y-2 pl-6 text-sm text-foreground/85">
-        <li>新注册用户通常可获得 3 个 AI credit，有效期以页面展示为准。基础浏览、基础排盘和公开页面不消耗 credit。</li>
+        <li>新注册用户通常可获得 5 个 AI credit，有效期以页面展示为准；每日签到通常增加 2 个 credit。基础浏览、基础排盘和公开页面不消耗 credit。</li>
         <li>未订阅用户使用 AI 深度解读时，通常每次消耗 1 个 AI credit，具体扣费提示以页面展示为准。</li>
         <li>Pro Monthly 当前价格为 USD 4.99 / 月。订阅有效期内，支持的 AI 解读功能不再按次扣除 credit。</li>
         <li>订阅为按月计费，账单周期、币种、税费、支付方式和最终金额以支付页面展示及支付服务商确认为准。</li>

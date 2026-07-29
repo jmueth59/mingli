@@ -43,7 +43,13 @@ export async function POST(req: NextRequest) {
   const creditReservation = entitlement.reservation;
 
   const b = body.bazi;
-  const question = (body.question || '').trim().slice(0, 500) || '请分析我的四柱命盘';
+  const language = body.language === 'en' || body.language === 'zh-TW' ? body.language : 'zh-CN';
+  const defaultQuestion = language === 'en'
+    ? 'Please review my Four Pillars chart.'
+    : language === 'zh-TW'
+      ? '請分析我的四柱命盤'
+      : '请分析我的四柱命盘';
+  const question = (body.question || '').trim().slice(0, 500) || defaultQuestion;
   const sourceCitations = await findCorpusCitations({
     module: 'bazi',
     queries: buildBaziCorpusQueries({
@@ -99,7 +105,7 @@ export async function POST(req: NextRequest) {
       await callAIStream(ctx, {
         onChunk: (chunk) => {
           acc += chunk;
-          const progress = getPreviewProgress(acc, 'bazi');
+          const progress = getPreviewProgress(acc, 'bazi', language);
           controller.enqueue(
             encoder.encode(
               `event: chunk\ndata: ${JSON.stringify({ chunk, progress, length: acc.length })}\n\n`
@@ -107,7 +113,7 @@ export async function POST(req: NextRequest) {
           );
         },
         onDone: async (fullText) => {
-          const parsed = parseInterpretSections(fullText, 'bazi');
+          const parsed = parseInterpretSections(fullText, 'bazi', language);
           try {
             if (readingId) {
               const { db } = await import('@/db');
@@ -154,7 +160,7 @@ export async function POST(req: NextRequest) {
           );
           controller.close();
         },
-      }, body.language);
+      }, language);
     },
   });
 

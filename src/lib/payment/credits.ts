@@ -4,7 +4,7 @@ import { and, eq, gt, isNull, lte, or, sql } from 'drizzle-orm';
 import { db, ensureSchema } from '@/db';
 import { aiCreditEvents, subscriptions, users, webhookEvents } from '@/db/schema';
 
-export const SIGNUP_CREDITS = 3;
+export const SIGNUP_CREDITS = 5;
 export const CREDIT_TTL_DAYS = 30;
 
 export type CreditEventType =

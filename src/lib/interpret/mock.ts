@@ -1,7 +1,8 @@
 // 显式 MINIMAX_API_KEY=mock 时使用的本地流式解读。
 // 周易模式只读取服务端重建的本卦、动爻与变卦事实。
 
-import type { InterpretContext, QianContext, DreamContext } from './prompts';
+import type { BaziContext, InterpretContext, QianContext, DreamContext } from './prompts';
+import { getBaziSections } from './format';
 
 /** 异步生成器:逐 token 输出 (mock 用整段推,模拟流式) */
 export async function* mockInterpretStream(
@@ -152,133 +153,98 @@ async function* streamChunks(full: string): AsyncGenerator<string, void, void> {
   }
 }
 
-// 八字 mock
-export async function* mockBaziStream(ctx: import('./prompts').BaziContext): AsyncGenerator<string, void, void> {
+const STEM_EN: Record<string, string> = {
+  甲: 'Jia', 乙: 'Yi', 丙: 'Bing', 丁: 'Ding', 戊: 'Wu',
+  己: 'Ji', 庚: 'Geng', 辛: 'Xin', 壬: 'Ren', 癸: 'Gui',
+};
+
+const BRANCH_EN: Record<string, string> = {
+  子: 'Zi', 丑: 'Chou', 寅: 'Yin', 卯: 'Mao', 辰: 'Chen', 巳: 'Si',
+  午: 'Wu', 未: 'Wei', 申: 'Shen', 酉: 'You', 戌: 'Xu', 亥: 'Hai',
+};
+
+const ELEMENT_EN: Record<string, string> = {
+  木: 'Wood', 火: 'Fire', 土: 'Earth', 金: 'Metal', 水: 'Water',
+};
+
+function romanizeGanzhi(value?: string) {
+  if (!value) return 'not recorded';
+  return Array.from(value).map((char) => STEM_EN[char] || BRANCH_EN[char] || '').filter(Boolean).join('-') || 'not recorded';
+}
+
+function englishBaziValue(value?: string) {
+  if (!value) return 'not recorded';
+  return value
+    .replace(/木/g, 'Wood')
+    .replace(/火/g, 'Fire')
+    .replace(/土/g, 'Earth')
+    .replace(/金/g, 'Metal')
+    .replace(/水/g, 'Water')
+    .replace(/克/g, 'controlling relation')
+    .replace(/生/g, 'generating relation')
+    .replace(/比劫/g, 'peer relation')
+    .replace(/泄/g, 'output relation')
+    .replace(/顺势/g, 'seasonal alignment');
+}
+
+function traditionalBaziValue(value?: string) {
+  if (!value) return '未標註';
+  const replacements: Record<string, string> = {
+    伤: '傷', 财: '財', 杀: '殺', 阴: '陰', 阳: '陽', 顺: '順', 势: '勢',
+    发: '發', 气: '氣', 强: '強', 补: '補', 应: '應', 对: '對', 里: '裡',
+  };
+  return Array.from(value).map((char) => replacements[char] || char).join('');
+}
+
+export function buildMockBaziText(ctx: BaziContext, language?: string): string {
   const pillars = ctx.fourPillars;
-  const overview = `【命盘直读】
-你的四柱: ${pillars.year.ganzhi} / ${pillars.month.ganzhi} / ${pillars.day.ganzhi} / ${pillars.hour.ganzhi}
+  const [overview, master, targeted, action] = getBaziSections(language).map((section) => section.title);
 
-日主: ${ctx.dayMaster}(${ctx.dayMasterElement}) · 强弱: ${ctx.strongWeak}
+  if (language === 'en') {
+    const strength = ctx.strongWeak === '旺' ? 'strong' : ctx.strongWeak === '弱' ? 'weak' : 'balanced';
+    return `${overview}
+The server-calculated Four Pillars are ${romanizeGanzhi(pillars.year.ganzhi)}, ${romanizeGanzhi(pillars.month.ganzhi)}, ${romanizeGanzhi(pillars.day.ganzhi)}, and ${romanizeGanzhi(pillars.hour.ganzhi)}. The Day Master is ${STEM_EN[ctx.dayMaster] || 'the recorded stem'} (${ELEMENT_EN[ctx.dayMasterElement] || 'element not recorded'}), and the current calculator classifies its strength as ${strength}.
 
-十神配置:
-- 年柱 ${pillars.year.ganzhi}: ${pillars.year.mainStar} (主星)
-- 月柱 ${pillars.month.ganzhi}: ${pillars.month.mainStar} (主星)
-- 日柱 ${pillars.day.ganzhi}: 日主
-- 时柱 ${pillars.hour.ganzhi}: ${pillars.hour.mainStar} (主星)
+${master}
+The calculator records the useful-element result as ${englishBaziValue(ctx.useGod)}, the favorable result as ${englishBaziValue(ctx.likeGod)}, and the unfavorable result as ${englishBaziValue(ctx.avoidGod)}. These labels follow Mingli's current balancing heuristic; they are not a universal conclusion shared by every Ba Zi school.
 
-月令是"令" — 你生在 ${pillars.month.zhi} 月,这个月支的主气(${pillars.month.hiddenStars[0]?.gan || pillars.month.zhi})对你的日主是${baziRelation(ctx.dayMasterElement, pillars.month.zhi)}。
+${targeted}
+The submitted question should be compared with the chart facts above and with the user's actual circumstances. The available deterministic fields do not establish a specific event, date, health condition, relationship outcome, or financial result.${ctx.currentYear ? ` The current-year context is ${ctx.currentYear.year}, recorded as ${romanizeGanzhi(ctx.currentYear.ganzhi)}.` : ''}
 
-`;
-
-  const master = `【格局分析】
-你的格局核心在日主 ${ctx.dayMaster}(${ctx.dayMasterElement}) ${ctx.strongWeak}。
-
-${ctx.strongWeak === '旺' ? `日主偏旺,需要官杀/食伤/财星来平衡。` : ctx.strongWeak === '弱' ? `日主偏弱,需要印星/比劫来帮扶。` : `日主中和,需要看月令配合顺势。`}
-
-用神: ${ctx.useGod}
-喜神: ${ctx.likeGod}
-忌神: ${ctx.avoidGod}
-
-这句话的意思是:你这一生"顺不顺",主要看你有没有补到用神。补到了,做什么都顺;补不到,做再多也累。
-
-${pillars.day.hiddenStars.length > 1 ? `日支藏干有 ${pillars.day.hiddenStars.length} 个,说明你内心有"暗面" — 别人看不见的纠结。` : `日支藏干单一,性格比较纯粹。`}
-
-`;
-
-  const targeted = `【针对你的问题】
-你的问题:"${ctx.question || '我的命运如何'}"。
-
-把这个具体问题放进你的四柱框架里看:${baziTargetedHint(ctx)}。
-
-${(ctx.currentYear?.ganzhi) || '本年'}的流年对你的日主是${baziCurrentYear(ctx)}。这个影响主要落在 "${ctx.currentYear?.zhi || ''}" 所在的宫位上 — 工作/感情/身体,看你的问题对应哪一宫。
-
-`;
-
-  const action = `【行动建议】
-- 颜色:多穿 ${baziColor(ctx.useGod)} 系列
-- 方位:日常往 ${baziDirection(ctx.useGod)} 方向多走
-- 数字: ${baziNumber(ctx.useGod)} 适合你
-- 时间: 每天 ${baziHour(ctx.dayMasterElement)} 时段效率最高
-
-接下来 3 个月:
-- 宜:${baziYI(ctx)}
-- 忌:${baziJI(ctx)}
-
-${ctx.strongWeak === '弱' ? '你命里"借力"比"独立"重要 — 找一两个真心信得过的朋友/导师,关键决定多听他们意见。' : '你命里"主动"比"等待"重要 — 等是等不到的,机会要自己创造。'}
-
-`;
-
-  const full = overview + master + targeted + action;
-  yield* streamChunks(full);
-}
-
-function baziRelation(dayEl: string, monthZhi: string): string {
-  const monthEl = { '子': '水', '丑': '土', '寅': '木', '卯': '木', '辰': '土', '巳': '火', '午': '火', '未': '土', '申': '金', '酉': '金', '戌': '土', '亥': '水' }[monthZhi] || '';
-  const sheng: Record<string, string> = { '木': '水', '火': '木', '土': '火', '金': '土', '水': '金' };
-  const ke: Record<string, string> = { '木': '金', '火': '水', '土': '木', '金': '火', '水': '土' };
-  if (sheng[monthEl] === dayEl) return '相生(月令生你,得令)';
-  if (ke[monthEl] === dayEl) return '相克(月令克你,失令)';
-  if (sheng[dayEl] === monthEl) return '泄气(你生月令,耗你)';
-  if (monthEl === dayEl) return '比和(同五行,帮身)';
-  return '中平';
-}
-
-function baziTargetedHint(ctx: import('./prompts').BaziContext): string {
-  const q = ctx.question || '';
-  if (/财|钱|业|工|工作/.test(q)) {
-    return `从财星角度看,你的 ${ctx.fourPillars.year.ganzhi} 年柱(代表早运/出身)和 ${ctx.fourPillars.hour.ganzhi} 时柱(代表晚运/结果)是看财运的关键`;
+${action}
+Use the chart as a structured reflection aid: identify the real-world evidence relevant to the question, separate reversible from irreversible choices, and test one low-risk step before making a major commitment. Medical, legal, financial, and relationship decisions require current evidence and qualified professional advice.`;
   }
-  if (/婚|恋|感情|对/.test(q)) {
-    return `从夫妻宫(即日支 ${ctx.fourPillars.day.zhi})看,你的感情模式比较${ctx.fourPillars.day.zhi === '子' || ctx.fourPillars.day.zhi === '午' ? '热烈' : '内敛'}`;
+
+  if (language === 'zh-TW') {
+    return `${overview}
+服務端排出的四柱為 ${pillars.year.ganzhi}、${pillars.month.ganzhi}、${pillars.day.ganzhi}、${pillars.hour.ganzhi}。日主為 ${ctx.dayMaster}（${ctx.dayMasterElement}），本站目前算法判定旺衰為 ${ctx.strongWeak}。
+
+${master}
+算法記錄的用神為 ${traditionalBaziValue(ctx.useGod)}，喜神為 ${traditionalBaziValue(ctx.likeGod)}，忌神為 ${traditionalBaziValue(ctx.avoidGod)}。這些結果採用本站目前的平衡口徑，不代表所有八字流派都會得出相同結論。
+
+${targeted}
+本次所問應與上述命盤事實及當事人的現實處境一併核對。現有確定性欄位不足以推出特定事件、日期、健康狀況、關係結果或財務結果。${ctx.currentYear ? `目前年份依據為 ${ctx.currentYear.year} 年（${ctx.currentYear.ganzhi}）。` : ''}
+
+${action}
+可把命盤當作整理問題的參考框架：先列出與問題直接相關的現實證據，區分可撤回與不可撤回的選擇，再以低風險的小步驟驗證。涉及醫療、法律、財務或重大關係決定時，應以最新資料與專業意見為準。`;
   }
-  if (/健|病|身/.test(q)) {
-    return `从日主 ${ctx.dayMaster} 看,你的身体 ${ctx.dayMasterElement === '金' ? '呼吸系统/皮肤' : ctx.dayMasterElement === '木' ? '肝胆/情绪' : ctx.dayMasterElement === '水' ? '肾/泌尿' : ctx.dayMasterElement === '火' ? '心脏/眼' : '脾胃/消化'}是关注重点`;
-  }
-  return `你的问题落在"${(ctx.useGod ?? '中和').replace(/[()]/g, '')}"的方向 — 用神越强,事越顺;用神越弱,事越拖`;
+
+  return `${overview}
+服务端排出的四柱为 ${pillars.year.ganzhi}、${pillars.month.ganzhi}、${pillars.day.ganzhi}、${pillars.hour.ganzhi}。日主为 ${ctx.dayMaster}（${ctx.dayMasterElement}），本站当前算法判定旺衰为 ${ctx.strongWeak}。
+
+${master}
+算法记录的用神为 ${ctx.useGod}，喜神为 ${ctx.likeGod || '未标注'}，忌神为 ${ctx.avoidGod || '未标注'}。这些结果采用本站当前的平衡口径，不代表所有八字流派都会得出相同结论。
+
+${targeted}
+本次所问应与上述命盘事实及当事人的现实处境一并核对。现有确定性字段不足以推出特定事件、日期、健康状况、关系结果或财务结果。${ctx.currentYear ? `当前年份依据为 ${ctx.currentYear.year} 年（${ctx.currentYear.ganzhi}）。` : ''}
+
+${action}
+可以把命盘当作整理问题的参考框架：先列出与问题直接相关的现实证据，区分可撤回与不可撤回的选择，再用低风险的小步骤验证。涉及医疗、法律、财务或重大关系决定时，应以最新资料和专业意见为准。`;
 }
 
-function baziCurrentYear(ctx: import('./prompts').BaziContext): string {
-  const gan = ctx.currentYear?.gan || '';
-  const sheng: Record<string, string> = { '木': '水', '火': '木', '土': '火', '金': '土', '水': '金' };
-  const ke: Record<string, string> = { '木': '金', '火': '水', '土': '木', '金': '火', '水': '土' };
-  const yearEl = { '甲': '木','乙': '木','丙': '火','丁': '火','戊': '土','己': '土','庚': '金','辛': '金','壬': '水','癸': '水' }[gan] || '';
-  if (sheng[yearEl] === ctx.dayMasterElement) return '生扶日主(吉)';
-  if (ke[yearEl] === ctx.dayMasterElement) return '克制日主(慎)';
-  if (sheng[ctx.dayMasterElement] === yearEl) return '日主泄气(耗)';
-  if (yearEl === ctx.dayMasterElement) return '比和(稳)';
-  return '中平';
-}
-
-function baziColor(useGod: string): string {
-  if (useGod.includes('木')) return '绿色、青色';
-  if (useGod.includes('火')) return '红色、紫色';
-  if (useGod.includes('土')) return '黄色、棕色';
-  if (useGod.includes('金')) return '白色、银色';
-  return '黑色、蓝色';
-}
-function baziDirection(useGod: string): string {
-  if (useGod.includes('木')) return '东方';
-  if (useGod.includes('火')) return '南方';
-  if (useGod.includes('土')) return '中央/本地';
-  if (useGod.includes('金')) return '西方';
-  return '北方';
-}
-function baziNumber(useGod: string): string {
-  if (useGod.includes('木')) return '3, 8';
-  if (useGod.includes('火')) return '2, 7';
-  if (useGod.includes('土')) return '5, 10';
-  if (useGod.includes('金')) return '4, 9';
-  return '1, 6';
-}
-function baziHour(el: string): string {
-  const m: Record<string, string> = { '木': '5-7 (卯时)', '火': '11-13 (午时)', '土': '7-9 或 13-15', '金': '15-17 (申时)', '水': '23-1 (子时)' };
-  return m[el] || '正午';
-}
-function baziYI(ctx: import('./prompts').BaziContext): string {
-  return ctx.strongWeak === '弱' ? '借助长辈/朋友的资源,不要单打独斗' : '主动出击,开创性项目';
-}
-function baziJI(ctx: import('./prompts').BaziContext): string {
-  return ctx.strongWeak === '弱' ? '避免高风险投机、避免独自决策' : '避免与强者正面冲突';
+// 八字 mock
+export async function* mockBaziStream(ctx: BaziContext, language?: string): AsyncGenerator<string, void, void> {
+  yield* streamChunks(buildMockBaziText(ctx, language));
 }
 
 const TRADITIONAL_NAME_CHARS: Record<string, string> = {

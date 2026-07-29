@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS users (
   nickname TEXT,
   avatar_url TEXT,
   locale TEXT DEFAULT 'zh-CN',
-  credits_remaining INTEGER NOT NULL DEFAULT 3,
+  credits_remaining INTEGER NOT NULL DEFAULT 5,
   credits_expires_at INTEGER,
   referral_code TEXT UNIQUE,
   referred_by_user_id TEXT,
@@ -128,7 +128,7 @@ CREATE TABLE IF NOT EXISTS daily_checkins (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   checkin_date TEXT NOT NULL,
-  credits_granted INTEGER NOT NULL DEFAULT 1,
+  credits_granted INTEGER NOT NULL DEFAULT 2,
   created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 CREATE UNIQUE INDEX IF NOT EXISTS daily_checkins_user_date_idx ON daily_checkins(user_id, checkin_date);
@@ -215,7 +215,7 @@ export async function ensureSchema() {
   for (const stmt of SCHEMA.split(';').map((s) => s.trim()).filter(Boolean)) {
     await client.execute(stmt);
   }
-  await addColumnIfMissing('users', 'credits_remaining', 'credits_remaining INTEGER NOT NULL DEFAULT 3');
+  await addColumnIfMissing('users', 'credits_remaining', 'credits_remaining INTEGER NOT NULL DEFAULT 5');
   await addColumnIfMissing('users', 'credits_expires_at', 'credits_expires_at INTEGER');
   await addColumnIfMissing('users', 'referral_code', 'referral_code TEXT');
   await addColumnIfMissing('users', 'referred_by_user_id', 'referred_by_user_id TEXT');

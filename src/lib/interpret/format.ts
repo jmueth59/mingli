@@ -53,6 +53,20 @@ export const BAZI_SECTIONS = [
   { key: 'action', title: '【行动建议】', label: '行动建议' },
 ] as const;
 
+const BAZI_SECTIONS_TRADITIONAL = [
+  { key: 'overview', title: '【命盤直讀】', label: '命盤直讀' },
+  { key: 'master', title: '【格局分析】', label: '格局分析' },
+  { key: 'targeted', title: '【針對你的問題】', label: '針對你的問題' },
+  { key: 'action', title: '【行動建議】', label: '行動建議' },
+] as const;
+
+const BAZI_SECTIONS_ENGLISH = [
+  { key: 'overview', title: '【Chart Overview】', label: 'Chart Overview' },
+  { key: 'master', title: '【Pattern Analysis】', label: 'Pattern Analysis' },
+  { key: 'targeted', title: '【Your Question】', label: 'Your Question' },
+  { key: 'action', title: '【Practical Guidance】', label: 'Practical Guidance' },
+] as const;
+
 export const NAMING_SECTIONS = [
   { key: 'overview', title: '【八字事实】', label: '八字事实' },
   { key: 'master', title: '【候选方法】', label: '候选方法' },
@@ -138,6 +152,12 @@ export function getQianSections(language?: string): readonly SectionDef[] {
   return QIAN_SECTIONS;
 }
 
+export function getBaziSections(language?: string): readonly SectionDef[] {
+  if (language === 'en') return BAZI_SECTIONS_ENGLISH;
+  if (language === 'zh-TW') return BAZI_SECTIONS_TRADITIONAL;
+  return BAZI_SECTIONS;
+}
+
 export function getDreamSections(language?: string): readonly SectionDef[] {
   if (language === 'en') return DREAM_SECTIONS_ENGLISH;
   if (language === 'zh-TW') return DREAM_SECTIONS_TRADITIONAL;
@@ -158,7 +178,7 @@ export function getYinyuanSections(language?: string): readonly SectionDef[] {
 
 export function getSectionsForMode(mode: Mode, language?: string): readonly SectionDef[] {
   if (mode === 'qian') return getQianSections(language);
-  if (mode === 'bazi') return BAZI_SECTIONS;
+  if (mode === 'bazi') return getBaziSections(language);
   if (mode === 'naming') return getNamingSections(language);
   if (mode === 'dream') return getDreamSections(language);
   if (mode === 'yinyuan-red') return getYinyuanSections(language);

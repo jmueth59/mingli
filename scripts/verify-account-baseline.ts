@@ -48,7 +48,7 @@ async function main() {
   await db.insert(users).values({
     id: codeRaceUserId,
     email: `${codeRaceUserId}@example.test`,
-    creditsRemaining: 3,
+    creditsRemaining: 5,
     creditsExpiresAt: future,
   });
   const codeRaceResults = await Promise.all([
@@ -61,7 +61,7 @@ async function main() {
   assertEqual('stored referral code matches concurrent callers', codeRaceUser.referralCode, codeRaceResults[0]);
 
   let referrerStatus = await getCreditStatus(referrerId);
-  assertEqual('new registered referrer credits', referrerStatus.creditsRemaining, 3);
+  assertEqual('new registered referrer credits', referrerStatus.creditsRemaining, 5);
   assert(referrerStatus.creditsExpiresAt && referrerStatus.creditsExpiresAt > new Date(), 'signup credits should have future expiry');
 
   const refereeProviderId = `google-referee-${randomUUID()}`;
@@ -82,7 +82,7 @@ async function main() {
   assert(referralRow.signupRewardedAt, 'signup referral should be marked rewarded');
 
   referrerStatus = await getCreditStatus(referrerId);
-  assertEqual('referrer gets 10 signup credits', referrerStatus.creditsRemaining, 13);
+  assertEqual('referrer gets 10 signup credits', referrerStatus.creditsRemaining, 15);
 
   const duplicateLogin = await loginWithSocialProfile({
     provider: 'google',
@@ -93,15 +93,15 @@ async function main() {
   }, referrerCode);
   assert(duplicateLogin.ok && duplicateLogin.userId === refereeId, 'same social account should log into existing referee');
   referrerStatus = await getCreditStatus(referrerId);
-  assertEqual('duplicate login does not grant referral credits again', referrerStatus.creditsRemaining, 13);
+  assertEqual('duplicate login does not grant referral credits again', referrerStatus.creditsRemaining, 15);
 
   const beforeCheckin = await getCreditStatus(refereeId);
   const firstCheckin = await claimDailyCheckin(refereeId);
   const secondCheckin = await claimDailyCheckin(refereeId);
   const afterCheckin = await getCreditStatus(refereeId);
-  assertEqual('first checkin grants one credit', firstCheckin.creditsGranted, 1);
+  assertEqual('first checkin grants two credits', firstCheckin.creditsGranted, 2);
   assertEqual('duplicate same-day checkin grants zero', secondCheckin.creditsGranted, 0);
-  assertEqual('daily checkin increments by one only', afterCheckin.creditsRemaining, beforeCheckin.creditsRemaining + 1);
+  assertEqual('daily checkin increments by two only', afterCheckin.creditsRemaining, beforeCheckin.creditsRemaining + 2);
   const checkinRows = await db.select().from(dailyCheckins).where(eq(dailyCheckins.userId, refereeId));
   assertEqual('only one daily checkin row per day', checkinRows.length, 1);
 
@@ -109,7 +109,7 @@ async function main() {
   await db.insert(users).values({
     id: checkinRaceUserId,
     email: `${checkinRaceUserId}@example.test`,
-    creditsRemaining: 3,
+    creditsRemaining: 5,
     creditsExpiresAt: future,
   });
   const checkinRace = await Promise.all([
@@ -117,7 +117,7 @@ async function main() {
     claimDailyCheckin(checkinRaceUserId),
     claimDailyCheckin(checkinRaceUserId),
   ]);
-  assertEqual('concurrent checkin grants once', checkinRace.reduce((sum, item) => sum + item.creditsGranted, 0), 1);
+  assertEqual('concurrent checkin grants once', checkinRace.reduce((sum, item) => sum + item.creditsGranted, 0), 2);
   const checkinRaceRows = await db.select().from(dailyCheckins).where(eq(dailyCheckins.userId, checkinRaceUserId));
   assertEqual('concurrent checkin creates one row', checkinRaceRows.length, 1);
 
@@ -144,7 +144,7 @@ async function main() {
   assert(rewarded, 'first subscription referral reward should be granted');
   assert(!rewardedAgain, 'duplicate subscription referral reward should be blocked');
   referrerStatus = await getCreditStatus(referrerId);
-  assertEqual('referrer gets one 20-credit subscription bonus', referrerStatus.creditsRemaining, 33);
+  assertEqual('referrer gets one 20-credit subscription bonus', referrerStatus.creditsRemaining, 35);
 
   const concurrentRefereeLogin = await loginWithSocialProfile({
     provider: 'google',
@@ -179,7 +179,7 @@ async function main() {
   ]);
   assertEqual('concurrent subscription referral reward grants once', concurrentRewards.filter(Boolean).length, 1);
   referrerStatus = await getCreditStatus(referrerId);
-  assertEqual('referrer gets one concurrent 20-credit subscription bonus', referrerStatus.creditsRemaining, 63);
+  assertEqual('referrer gets one concurrent 20-credit subscription bonus', referrerStatus.creditsRemaining, 65);
 
   const beforeUnlimited = await getCreditStatus(refereeId);
   const unlimited = await reserveAiEntitlement({
@@ -295,7 +295,7 @@ async function main() {
       signupCredits: true,
       concurrentReferralCodeGeneration: true,
       referralSignupBonus: {
-        referrerCreditsAfterSignupReward: 13,
+        referrerCreditsAfterSignupReward: 15,
       },
       dailyCheckinSingleGrant: true,
       concurrentDailyCheckinSingleGrant: true,

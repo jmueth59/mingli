@@ -315,7 +315,7 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
               className="flex h-8 w-full items-center justify-between rounded-md border border-jade/30 px-2.5 text-xs text-jade transition-colors hover:bg-jade/10 disabled:cursor-not-allowed disabled:opacity-55"
             >
               <span>{status?.dailyCheckin?.checkedToday ? localized(lang, "今日已签到", "Checked in today") : localized(lang, "每日签到", "Daily check-in")}</span>
-              <span>+1</span>
+              <span>+2</span>
             </button>
             <button
               type="button"

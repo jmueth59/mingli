@@ -8,7 +8,7 @@ import { signupCreditsExpireAt } from '@/lib/payment/credits';
 export const REFERRAL_COOKIE = 'mingli_ref';
 export const REFERRAL_SIGNUP_CREDITS = 10;
 export const REFERRAL_SUBSCRIPTION_CREDITS = 20;
-export const DAILY_CHECKIN_CREDITS = 1;
+export const DAILY_CHECKIN_CREDITS = 2;
 let mutationQueue: Promise<void> = Promise.resolve();
 
 async function withBusyRetry<T>(operation: () => Promise<T>): Promise<T> {

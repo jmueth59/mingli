@@ -176,12 +176,16 @@ naming_true_solar="$(post_body "$BASE/api/naming/suggest" '{"surname":"赵","yea
 }
 assert "Naming true-solar adjusted hour" "$(json_get "$naming_true_solar" "solar.hour")" "0"
 assert "Naming true-solar adjusted minute" "$(json_get "$naming_true_solar" "solar.minute")" "3"
-assert "Naming true-solar dayMaster matches Bazi" "$(json_get "$naming_true_solar" "dayMaster")" "甲"
-assert "Naming true-solar useGod matches Bazi" "$(json_get "$naming_true_solar" "useGod")" "金 (克)"
+assert "Naming true-solar dayMaster matches Bazi" "$(json_get "$naming_true_solar" "bazi.dayMaster")" "甲"
+assert "Naming true-solar useGod matches Bazi" "$(json_get "$naming_true_solar" "bazi.useGod")" "金 (克)"
 assert "Naming true-solar longitude correction" "$(json_get "$naming_true_solar" "timeAdjustment.longitudeCorrectionMinutes")" "-63.72"
 
-assert "Naming true-solar missing longitude returns 400" \
-  "$(post_status "$BASE/api/naming/suggest" '{"surname":"赵","year":2024,"month":1,"day":1,"hour":1,"minute":10,"gender":"male","trueSolarTime":true}')" "400"
+naming_default_location="$(post_body "$BASE/api/naming/suggest" '{"surname":"赵","year":2024,"month":1,"day":1,"hour":1,"minute":10,"gender":"male","trueSolarTime":true,"question":"smoke naming default longitude"}')" || {
+  echo "POST /api/naming/suggest default-longitude failed" >&2
+  exit 1
+}
+assert "Naming true-solar defaults to the product longitude" \
+  "$(json_get "$naming_default_location" "timeAdjustment.longitude")" "121.47"
 
 # --- 7. Invalid Gregorian date is 400, not 500 ---
 assert "Bazi invalid Gregorian date returns 400" \

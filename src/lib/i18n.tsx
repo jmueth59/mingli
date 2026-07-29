@@ -94,8 +94,8 @@ const DICT = {
     en: "Made for overseas Chinese who value tradition — bilingual, email and Google sign-in, global access.",
   },
   "home.pricing": {
-    zh: "注册赠送 3 次 AI 解读 · Pro 订阅 $4.99/月无限使用",
-    en: "3 free AI readings at sign-up. Pro subscription: $4.99/month unlimited.",
+    zh: "注册赠送 5 次 AI 解读 · Pro 订阅 $4.99/月无限使用",
+    en: "5 free AI readings at sign-up. Pro subscription: $4.99/month unlimited.",
   },
 
   // ----- 6 工具卡 (在主页) -----
@@ -222,7 +222,6 @@ const DICT = {
     en: "12 palaces · 14 main stars · four transformations",
   },
   "page.ziwei.castBtn": { zh: "排出命盘", en: "Cast Chart" },
-  "page.ziwei.aiComing": { zh: "AI 深度解读 · 即将上线", en: "AI deep reading — coming soon" },
 
   "page.bazi.title": { zh: "八字命盘", en: "Ba Zi — Four Pillars" },
   "page.bazi.subtitle": {

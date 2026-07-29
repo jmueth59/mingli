@@ -19,7 +19,6 @@ const STRICT_MODULE_SKILLS: Record<string, ReadonlySet<string>> = {
 const LIUYAO_SOURCE_IDS: Readonly<Record<string, string>> = {
   '阐奥歌章.txt': 'SRC-001',
   '天玄赋.txt': 'SRC-002',
-  '黄金策.txt': 'SRC-003',
   '通元妙论.txt': 'SRC-004',
   '启蒙节要.txt': 'SRC-005',
   '附录诸篇.txt': 'SRC-006',

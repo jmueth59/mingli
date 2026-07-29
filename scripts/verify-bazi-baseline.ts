@@ -1,5 +1,8 @@
 import { calcBazi, equationOfTimeMinutes } from '../src/lib/bazi/bazi';
 import { buildInterpretPrompt } from '../src/lib/interpret/prompts';
+import type { BaziContext } from '../src/lib/interpret/prompts';
+import { buildMockBaziText } from '../src/lib/interpret/mock';
+import { getBaziSections, parseInterpretSections } from '../src/lib/interpret/format';
 import { getCurrentDateContext } from '../src/lib/current-time';
 import {
   DIZHI,
@@ -206,7 +209,7 @@ try {
 }
 assert(invalidDateRejected, 'invalid Gregorian date should be rejected');
 
-const prompt = buildInterpretPrompt({
+const baziContext = {
   mode: 'bazi',
   question: '事业如何?',
   year: trueSolarChengdu.solar.year,
@@ -239,7 +242,8 @@ const prompt = buildInterpretPrompt({
   }],
   inputSolar: trueSolarChengdu.inputSolar,
   timeAdjustment: trueSolarChengdu.timeAdjustment,
-});
+} satisfies BaziContext;
+const prompt = buildInterpretPrompt(baziContext);
 const currentDate = getCurrentDateContext();
 assertEqual('bazi current year uses app current date', trueSolarChengdu.currentYear.year, currentDate.year);
 assert(!prompt.user.includes('[object Object]'), 'bazi prompt must not serialize pillars as objects');
@@ -251,6 +255,30 @@ assert(prompt.user.includes('原始输入: 2024 年 1 月 1 日 1:10'), 'bazi pr
 assert(prompt.user.includes('排盘采用: 2024 年 1 月 1 日 0:03'), 'bazi prompt should include adjusted chart time');
 assert(prompt.user.includes('【可核验资料短引】'), 'bazi prompt should include corpus citation block when provided');
 assert(prompt.user.includes('命局取用神'), 'bazi prompt should include short corpus citation snippet');
+
+for (const language of ['zh-CN', 'zh-TW', 'en'] as const) {
+  const localizedContext = {
+    ...baziContext,
+    question: language === 'en' ? 'How should I review my career choices?' : language === 'zh-TW' ? '事業選擇應如何評估？' : '事业选择应如何评估？',
+  };
+  const localizedPrompt = buildInterpretPrompt(localizedContext, language);
+  const sectionTitles = getBaziSections(language).map((section) => section.title);
+  for (const title of sectionTitles) {
+    assert(localizedPrompt.user.includes(title), `bazi ${language} prompt should require ${title}`);
+  }
+
+  const mockText = buildMockBaziText(localizedContext, language);
+  const parsed = parseInterpretSections(mockText, 'bazi', language);
+  assert(Object.values(parsed.sections).every(Boolean), `bazi ${language} mock should parse into four non-empty sections`);
+  assert(!/颜色|方位|幸运数字|时段效率|接下来\s*3\s*个月|做什么都顺|肝胆|泌尿|心脏/.test(mockText), `bazi ${language} mock should avoid unsupported prescriptions`);
+
+  if (language === 'en') {
+    assert(!/[\u3400-\u9fff]/u.test(mockText), 'bazi English mock should not contain Han characters');
+  }
+  if (language === 'zh-TW') {
+    assert(!/[盘读针对问题议这为与实现场结发术体关财录务据证择医专]/u.test(mockText), 'bazi Traditional Chinese mock should not contain common simplified characters');
+  }
+}
 
 let missingLongitudeRejected = false;
 try {

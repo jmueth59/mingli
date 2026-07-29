@@ -195,12 +195,16 @@ async function main() {
   assert(!promptBlock.includes('未登记来源'), 'formatted prompt block must not expose unregistered sources');
   assert(promptBlock.length < 2400, 'formatted prompt block should stay short');
 
-  const registeredLiuyao = getCorpusEvidenceMetadata('liuyao-quanshu-corpus', 'references/黄金策.txt');
+  const registeredLiuyao = getCorpusEvidenceMetadata('liuyao-quanshu-corpus', 'references/附录诸篇.txt');
   assert(
-    registeredLiuyao?.sourceId === 'SRC-003'
+    registeredLiuyao?.sourceId === 'SRC-006'
       && registeredLiuyao.evidenceGrade === 'S1'
       && registeredLiuyao.allowedUse === 'short_quote_only',
     'registered Liuyao volumes must retain their file-level S1 metadata'
+  );
+  assert(
+    getCorpusEvidenceMetadata('liuyao-quanshu-corpus', 'references/黄金策.txt') === null,
+    'nonexistent standalone Liuyao files must not retain production metadata'
   );
   const registeredYunqi = getCorpusEvidenceMetadata('yunqi-qiqian-daozang-corpus', 'references/云笈七签 4.txt');
   assert(

@@ -12,7 +12,7 @@ export const users = sqliteTable('users', {
   nickname: text('nickname'),                           // 显示名
   avatarUrl: text('avatar_url'),
   locale: text('locale').default('zh-CN'),
-  creditsRemaining: integer('credits_remaining').notNull().default(3),
+  creditsRemaining: integer('credits_remaining').notNull().default(5),
   creditsExpiresAt: integer('credits_expires_at', { mode: 'timestamp' }),
   referralCode: text('referral_code').unique(),
   referredByUserId: text('referred_by_user_id'),
@@ -148,7 +148,7 @@ export const dailyCheckins = sqliteTable('daily_checkins', {
   id: text('id').primaryKey(),
   userId: text('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   checkinDate: text('checkin_date').notNull(),
-  creditsGranted: integer('credits_granted').notNull().default(1),
+  creditsGranted: integer('credits_granted').notNull().default(2),
   createdAt: integer('created_at', { mode: 'timestamp' }).notNull().default(sql`(unixepoch())`),
 }, (t) => ({
   userDateIdx: uniqueIndex('daily_checkins_user_date_idx').on(t.userId, t.checkinDate),
