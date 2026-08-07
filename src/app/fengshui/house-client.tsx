@@ -171,9 +171,9 @@ export function HouseClient() {
 
           <Card>
             <CardContent className="pt-5">
-              <p className="mb-3 text-xs text-muted-foreground">{localText(lang, "生成飞星盘前仍缺少", "生成飛星盤前仍缺少", "Still required before a flying-star chart")}</p>
+              <p className="mb-3 text-xs text-muted-foreground">{localText(lang, "生成完整住宅飞星盘前仍缺少", "生成完整住宅飛星盤前仍缺少", "Still required before a full dwelling flying-star chart")}</p>
               <div className="grid gap-2 sm:grid-cols-2">{meta.checklist.map((item) => <div key={item.id} className="border border-border/60 p-3 text-sm">{checklistLabels[item.id]}</div>)}</div>
-              <p className="mt-3 text-xs text-muted-foreground">{localText(lang, "本次未生成飞星盘，也未推断旺位、凶位或装修方位。", "本次未生成飛星盤，也未推斷旺位、凶位或裝修方位。", "No flying-star chart, favorable/unfavorable sector, or renovation direction was inferred.")}</p>
+              <p className="mt-3 text-xs text-muted-foreground">{localText(lang, "本次阳宅核对未生成住宅本命、山星或向星盘，也未推断吉凶或装修方位。", "本次陽宅核對未生成住宅本命、山星或向星盤，也未推斷吉凶或裝修方位。", "This residence check did not generate a dwelling natal, mountain, or facing chart, nor infer favorable sectors or renovation directions.")}</p>
             </CardContent>
           </Card>
         </div>

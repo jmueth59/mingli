@@ -47,7 +47,7 @@ export async function createFengshuiStreamResponse(input: {
   userId: string;
   feature: string;
   mode: Extract<Mode, `fengshui-${string}`>;
-  readingMode: 'bazhai' | 'house' | 'date' | 'sha' | 'bazi';
+  readingMode: 'bazhai' | 'house' | 'date' | 'sha' | 'bazi' | 'flying-star';
   context: Extract<InterpretContext, { mode: `fengshui-${string}` }>;
   requestInput: object;
   result: object;

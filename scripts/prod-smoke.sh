@@ -90,6 +90,7 @@ declare -a PROTECTED=(
   "POST /api/fengshui/bazhai"
   "POST /api/fengshui/bazi"
   "POST /api/fengshui/date"
+  "POST /api/fengshui/flying-star"
   "POST /api/fengshui/house"
   "POST /api/fengshui/sha"
   "POST /api/interpret"

@@ -2,7 +2,7 @@
 // 多场景通用: 周易 / 灵签 / 紫微 / 八字 / 起名
 
 import { buildRedPrompt, type RedContext } from '@/lib/yinyuan/red-prompts';
-import { buildBazhaiPrompt, buildHousePrompt, buildDatePrompt, buildShaPrompt, buildBaziFengshuiPrompt, type FengshuiBazhaiContext, type FengshuiHouseContext, type FengshuiDateContext, type FengshuiShaContext, type FengshuiBaziContext } from '@/lib/fengshui/prompts';
+import { buildBazhaiPrompt, buildHousePrompt, buildDatePrompt, buildShaPrompt, buildBaziFengshuiPrompt, buildFlyingStarPrompt, type FengshuiBazhaiContext, type FengshuiHouseContext, type FengshuiDateContext, type FengshuiShaContext, type FengshuiBaziContext, type FengshuiFlyingStarContext } from '@/lib/fengshui/prompts';
 import { formatCitationsForPrompt, type CorpusCitation } from '@/lib/corpus';
 import { buildCurrentDatePrompt } from '@/lib/current-time';
 import { getBaziSections, getDreamSections, getHexagramSections, getNamingSections, getQianSections } from '@/lib/interpret/format';
@@ -141,7 +141,8 @@ export type InterpretContext =
   | FengshuiHouseContext
   | FengshuiDateContext
   | FengshuiShaContext
-  | FengshuiBaziContext;
+  | FengshuiBaziContext
+  | FengshuiFlyingStarContext;
 
 const HEXAGRAM_SYSTEM = `你是问卦 mingli 的周易金钱卦解读师。你只能依据服务端提供的本卦、上下卦、六爻值、动爻、变卦、卦辞、爻辞和已登记资料短引进行解读。
 
@@ -497,6 +498,9 @@ export function buildInterpretPrompt(ctx: InterpretContext, language?: string): 
   }
   if (ctx.mode === 'fengshui-bazi') {
     return applyLanguageGuard(buildBaziFengshuiPrompt(ctx, language), language);
+  }
+  if (ctx.mode === 'fengshui-flying-star') {
+    return applyLanguageGuard(buildFlyingStarPrompt(ctx, language), language);
   }
   return applyLanguageGuard({ system: '', user: '' }, language);
 }

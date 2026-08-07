@@ -503,7 +503,7 @@ async function* streamFengshuiParts(parts: string[]): AsyncGenerator<string, voi
 
 const EN_DIRECTION: Record<string, string> = {
   北: 'north', 南: 'south', 东: 'east', 西: 'west',
-  东南: 'southeast', 西南: 'southwest', 东北: 'northeast', 西北: 'northwest', 中央: 'center',
+  东南: 'southeast', 西南: 'southwest', 东北: 'northeast', 西北: 'northwest', 中: 'center', 中央: 'center',
 };
 
 const EN_ELEMENT: Record<string, string> = { 木: 'Wood', 火: 'Fire', 土: 'Earth', 金: 'Metal', 水: 'Water' };
@@ -672,5 +672,63 @@ export async function* mockFengshuiBaziStream(
     '【对应口径】\n五行与方位、颜色、材质的连接属产品编辑性的文化对应，不是普遍事实，也不能证明空间会造成某种结果。',
     `【空间主题】\n可选主题为${r.theme.primary.element}，在本产品中对应${r.theme.primary.direction}和一组颜色、材质。只有在符合房间条件与个人偏好时才作视觉灵感。`,
     '【实际核对】\n请按人体工学、采光、通风、动线、结构、维护、无障碍和偏好决定布局，不要单凭本主题移动床、门、书桌或墙体。',
+  ]);
+}
+
+const EN_FLYING_STAR: Record<number, string> = {
+  1: 'One White Tan Lang',
+  2: 'Two Black Ju Men',
+  3: 'Three Jade Lu Cun',
+  4: 'Four Green Wen Qu',
+  5: 'Five Yellow Lian Zhen',
+  6: 'Six White Wu Qu',
+  7: 'Seven Red Po Jun',
+  8: 'Eight White Zuo Fu',
+  9: 'Nine Purple You Bi',
+};
+
+const TW_FLYING_STAR: Record<number, string> = {
+  1: '一白貪狼', 2: '二黑巨門', 3: '三碧祿存', 4: '四綠文曲', 5: '五黃廉貞',
+  6: '六白武曲', 7: '七赤破軍', 8: '八白左輔', 9: '九紫右弼',
+};
+
+const TW_FLYING_STAR_SHORT: Record<number, string> = {
+  1: '一白', 2: '二黑', 3: '三碧', 4: '四綠', 5: '五黃',
+  6: '六白', 7: '七赤', 8: '八白', 9: '九紫',
+};
+
+const TW_DIRECTION: Record<string, string> = { 中: '中', 西北: '西北', 西: '西', 东北: '東北', 南: '南', 北: '北', 西南: '西南', 东: '東', 东南: '東南' };
+
+export async function* mockFengshuiFlyingStarStream(
+  ctx: import('@/lib/fengshui/prompts').FengshuiFlyingStarContext,
+  language?: string
+): AsyncGenerator<string, void, void> {
+  const r = ctx.result;
+  const lang = fengshuiLanguage(language);
+  if (lang === 'en') {
+    const path = r.palaces.map((palace) => `${EN_DIRECTION[palace.direction]} ${EN_FLYING_STAR[palace.star.number]}`).join(' -> ');
+    yield* streamFengshuiParts([
+      `【Year Boundary and Method】\nThe selected date is ${r.inputDate}. The annual board uses the Li Chun boundary at ${r.boundary.liChun} China Standard Time and therefore assigns the date to the ${r.boundary.effectiveYear} annual cycle. A date-only input is evaluated at noon China Standard Time.`,
+      `【Center Star and Flight】\n${EN_FLYING_STAR[r.centerStar.number]} occupies the center. The nine numbers then fly forward through the named Luo Shu sequence. The date falls within Period ${r.period.number} (${r.period.startYear}-${r.period.endYear}).`,
+      `【Nine-Palace Board】\nThe computed sequence is ${path}. The display uses the traditional south-up orientation. These are annual time labels, not measurements of the building.`,
+      '【Use Boundaries】\nThis result is not a dwelling natal, mountain, or facing chart. Do not infer health, wealth, safety, room placement, favorable or unfavorable sectors, or remedies from it. A dwelling-level analysis requires a verified building or major-renovation period, an exact 24-mountain compass bearing, a floor plan, and a site survey.',
+    ]);
+    return;
+  }
+
+  const traditional = lang === 'zh-TW';
+  const path = r.palaces.map((palace) => traditional
+    ? `${TW_DIRECTION[palace.direction]}・${TW_FLYING_STAR_SHORT[palace.star.number]}`
+    : `${palace.direction}・${palace.star.shortName}`).join(' → ');
+  yield* streamFengshuiParts(traditional ? [
+    `【年界與算法】\n所選日期為 ${r.inputDate}。本年盤以北京時間 ${r.boundary.liChun} 的立春時刻分年，因此歸入 ${r.boundary.effectiveYear} 年盤；日期輸入按北京時間中午核對。`,
+    `【中宮與飛布】\n${TW_FLYING_STAR[r.centerStar.number]}入中宮，再按洛書具名次序順飛九宮。該年位於第${r.period.number}運（${r.period.startYear}-${r.period.endYear}）。`,
+    `【九宮盤面】\n飛布次序為：${path}。盤面採傳統上南下北視圖，顯示的是流年時間標記，不是住宅測量結果。`,
+    '【使用邊界】\n本結果不是住宅本命盤、山星盤或向星盤，不據此推斷健康、財富、安全、房間用途、吉凶方位或化解物。住宅層級分析仍需可核實的建成或大修運期、二十四山精確度數、平面圖與現場勘查。',
+  ] : [
+    `【年界与算法】\n所选日期为 ${r.inputDate}。本年盘以北京时间 ${r.boundary.liChun} 的立春时刻分年，因此归入 ${r.boundary.effectiveYear} 年盘；日期输入按北京时间中午核对。`,
+    `【中宫与飞布】\n${r.centerStar.name}入中宫，再按洛书具名次序顺飞九宫。该年位于第${r.period.number}运（${r.period.startYear}-${r.period.endYear}）。`,
+    `【九宫盘面】\n飞布次序为：${path}。盘面采用传统上南下北视图，显示的是流年时间标记，不是住宅测量结果。`,
+    '【使用边界】\n本结果不是住宅本命盘、山星盘或向星盘，不据此推断健康、财富、安全、房间用途、吉凶方位或化解物。住宅层级分析仍需可核实的建成或大修运期、二十四山精确度数、平面图与现场勘查。',
   ]);
 }

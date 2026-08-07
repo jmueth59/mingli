@@ -132,7 +132,7 @@ const YINYUAN_RED_SECTIONS_ENGLISH = [
 
 export type SectionKey = 'overview' | 'master' | 'targeted' | 'action';
 
-export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming' | 'dream' | 'yinyuan-red' | 'fengshui-bazhai' | 'fengshui-house' | 'fengshui-date' | 'fengshui-sha' | 'fengshui-bazi';
+export type Mode = 'hexagram' | 'qian' | 'bazi' | 'naming' | 'dream' | 'yinyuan-red' | 'fengshui-bazhai' | 'fengshui-house' | 'fengshui-date' | 'fengshui-sha' | 'fengshui-bazi' | 'fengshui-flying-star';
 
 export interface SectionDef {
   key: SectionKey;
@@ -187,6 +187,7 @@ export function getSectionsForMode(mode: Mode, language?: string): readonly Sect
   if (mode === 'fengshui-date') return getFengshuiSections('date', language);
   if (mode === 'fengshui-sha') return getFengshuiSections('sha', language);
   if (mode === 'fengshui-bazi') return getFengshuiSections('bazi', language);
+  if (mode === 'fengshui-flying-star') return getFengshuiSections('flying-star', language);
   return getHexagramSections(language);
 }
 

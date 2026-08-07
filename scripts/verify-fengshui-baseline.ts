@@ -1,11 +1,13 @@
 import { calcBazhai, calcMinggua, getYounianForZhai, isZhaiSuitable } from '../src/lib/fengshui/bazhai';
 import { calcBaziFengshui } from '../src/lib/fengshui/bazi';
 import { calcDate } from '../src/lib/fengshui/date';
+import { annualCenterStar, calcFlyingStar } from '../src/lib/fengshui/flying-star';
 import { calcHouse } from '../src/lib/fengshui/house';
 import {
   buildBazhaiPrompt,
   buildBaziFengshuiPrompt,
   buildDatePrompt,
+  buildFlyingStarPrompt,
   buildHousePrompt,
   buildShaPrompt,
   getFengshuiSections,
@@ -15,6 +17,7 @@ import {
   mockFengshuiBazhaiStream,
   mockFengshuiBaziStream,
   mockFengshuiDateStream,
+  mockFengshuiFlyingStarStream,
   mockFengshuiHouseStream,
   mockFengshuiShaStream,
 } from '../src/lib/interpret/mock';
@@ -114,23 +117,58 @@ assert(['木', '火', '土', '金', '水'].includes(baziTheme.primaryElement), '
 assert(baziTheme.theme.primary.colors.length > 0 && baziTheme.theme.primary.materials.length > 0, 'bazi theme must expose editorial theme values');
 assert(!('directions' in baziTheme) && !('colors' in baziTheme), 'legacy lucky/avoid prescriptions must be removed');
 
+assertEqual('2024 annual center', annualCenterStar(2024), 3);
+assertEqual('2025 annual center', annualCenterStar(2025), 2);
+assertEqual('2026 annual center', annualCenterStar(2026), 1);
+assertEqual('2027 annual center wraps to nine', annualCenterStar(2027), 9);
+const flyingStarBeforeLiChun = calcFlyingStar({ date: '2026-02-03' });
+const flyingStarAfterLiChun = calcFlyingStar({ date: '2026-02-04' });
+const flyingStarLateLiChunDay = calcFlyingStar({ date: '2025-02-03' });
+assertEqual('before Li Chun uses prior annual cycle', flyingStarBeforeLiChun.boundary.effectiveYear, 2025);
+assertEqual('after Li Chun uses current annual cycle', flyingStarAfterLiChun.boundary.effectiveYear, 2026);
+assertEqual('Li Chun date after transition has one in center', flyingStarAfterLiChun.centerStar.number, 1);
+assertEqual('Li Chun after-noon transition remains prior year at noon', flyingStarLateLiChunDay.boundary.effectiveYear, 2024);
+assertEqual('same-day boundary is surfaced', flyingStarLateLiChunDay.boundary.sameDayBoundary, true);
+assertEqual('2026 is period nine', flyingStarAfterLiChun.period.number, 9);
+assertEqual('period nine starts in 2024', flyingStarAfterLiChun.period.startYear, 2024);
+assertEqual('period nine ends in 2043', flyingStarAfterLiChun.period.endYear, 2043);
+assertEqual('flying-star method id', flyingStarAfterLiChun.method.id, 'annual-nine-palace-lichun-v1');
+assertEqual('flying-star year boundary time zone', flyingStarAfterLiChun.boundary.timeZone, 'Asia/Shanghai');
+assertEqual('flying-star center formula', flyingStarAfterLiChun.method.centerRule, 'eleven-minus-digital-root-wrapped-one-to-nine');
+assertEqual('annual board only', flyingStarAfterLiChun.method.annualBoardOnly, true);
+assertEqual('annual board has nine palaces', flyingStarAfterLiChun.palaces.length, 9);
+assertEqual('forward flight starts at center', flyingStarAfterLiChun.palaces[0].direction, '中');
+assertEqual('forward flight second palace', flyingStarAfterLiChun.palaces[1].direction, '西北');
+assertEqual('forward flight ends southeast', flyingStarAfterLiChun.palaces[8].direction, '东南');
+assertEqual('2026 northwest receives star two', flyingStarAfterLiChun.palaces[1].star.number, 2);
+assertThrows('invalid flying-star date', () => calcFlyingStar({ date: '2026-02-30' }));
+
 const bazhaiPrompt = buildBazhaiPrompt({ mode: 'fengshui-bazhai', input: { year: 2005, gender: 'male' }, result: bazhaiWithoutHouse }, 'zh-CN');
 const housePrompt = buildHousePrompt({ mode: 'fengshui-house', input: { sittingMountain: '北' }, result: house }, 'zh-TW');
 const datePrompt = buildDatePrompt({ mode: 'fengshui-date', input: { eventType: 'moveIn', startDate: '2026-07-01', endDate: '2026-07-31' }, result: dateResult }, 'en');
 const shaPrompt = buildShaPrompt({ mode: 'fengshui-sha', input: { description: sha.description }, result: sha }, 'zh-CN');
 const baziPrompt = buildBaziFengshuiPrompt({ mode: 'fengshui-bazi', input: { gender: 'male', year: 1979, month: 5, day: 4, hour: 13 }, result: baziTheme }, 'en');
+const flyingStarPrompt = buildFlyingStarPrompt({ mode: 'fengshui-flying-star', input: { date: '2026-02-04' }, result: flyingStarAfterLiChun }, 'zh-TW');
+const flyingStarEnglishPrompt = buildFlyingStarPrompt({ mode: 'fengshui-flying-star', input: { date: '2026-02-04' }, result: flyingStarAfterLiChun }, 'en');
 assertPrompt('bazhai', bazhaiPrompt, '【计算口径】');
 assertPrompt('house', housePrompt, '【輸入事實】');
 assertPrompt('date', datePrompt, '【Calendar Facts】');
 assertPrompt('sha', shaPrompt, '【命中文本】');
 assertPrompt('bazi theme', baziPrompt, '【Ba Zi Facts】');
+assertPrompt('annual flying star', flyingStarPrompt, '【年界與算法】');
+assertPrompt('annual flying star English', flyingStarEnglishPrompt, '【Year Boundary and Method】');
 assert(!datePrompt.user.includes('topPicks') && !datePrompt.user.includes('score'), 'date prompt must not contain ranking fields');
 assert(!housePrompt.user.includes('prosperousDirection') && !housePrompt.user.includes('wuHuangDirection'), 'house prompt must not contain fabricated flying-star sectors');
 assert(!shaPrompt.user.includes('remedy') && !shaPrompt.user.includes('severity'), 'sha prompt must not contain remedies or severity diagnosis');
 assert(!baziPrompt.user.includes('bedroom') && !baziPrompt.user.includes('mainDoor'), 'bazi prompt must not contain room placement prescriptions');
+assert(flyingStarPrompt.user.includes('annualBoardOnly') && flyingStarPrompt.user.includes('outcomeClaims'), 'flying-star prompt must preserve annual-only and outcome boundaries');
+assert(flyingStarPrompt.user.includes('一白貪狼') && flyingStarPrompt.user.includes('東南'), 'Traditional flying-star prompt must localize internal labels');
+assert(!/[\u3400-\u9fff]/u.test(flyingStarEnglishPrompt.user), 'English flying-star prompt facts must not contain Han characters');
+assert(!/[\u3400-\u9fff]/u.test(flyingStarEnglishPrompt.system), 'English flying-star system prompt must not contain Han characters');
 
 assertEqual('traditional section title', getFengshuiSections('date', 'zh-TW')[0].title, '【曆法事實】');
 assertEqual('English section title', getFengshuiSections('sha', 'en')[3].title, '【Professional Boundaries】');
+assertEqual('flying-star English section title', getFengshuiSections('flying-star', 'en')[0].title, '【Year Boundary and Method】');
 
 async function collect(stream: AsyncGenerator<string, void, void>) {
   let output = '';
@@ -145,6 +183,7 @@ const englishMockOutputs = await Promise.all([
   collect(mockFengshuiDateStream({ mode: 'fengshui-date', input: { eventType: 'moveIn', startDate: '2026-07-01', endDate: '2026-07-31' }, result: dateResult }, 'en')),
   collect(mockFengshuiShaStream({ mode: 'fengshui-sha', input: { description: sha.description }, result: sha }, 'en')),
   collect(mockFengshuiBaziStream({ mode: 'fengshui-bazi', input: { gender: 'male', year: 1979, month: 5, day: 4, hour: 13 }, result: baziTheme }, 'en')),
+  collect(mockFengshuiFlyingStarStream({ mode: 'fengshui-flying-star', input: { date: '2026-02-04' }, result: flyingStarAfterLiChun }, 'en')),
 ]);
 assert(englishMockOutputs.every((output) => !/[\u3400-\u9fff]/u.test(output)), 'English fengshui mocks must not contain Han characters');
 assert(englishMockOutputs.every((output) => !output.includes('reported-opposite')), 'English fengshui mocks must not expose internal enums');
@@ -152,6 +191,8 @@ assert(englishMockOutputs.every((output) => !output.includes('reported-opposite'
 const traditionalHouseMock = await collect(mockFengshuiHouseStream({ mode: 'fengshui-house', input: { sittingMountain: '北' }, result: house }, 'zh-TW'));
 assert(!traditionalHouseMock.includes('reported-opposite'), 'Traditional house mock must not expose internal enums');
 assert(traditionalHouseMock.includes('【坐向核對】') && traditionalHouseMock.includes('朝向由坐山對向推導'), 'Traditional house mock must use localized status text');
+const traditionalFlyingStarMock = await collect(mockFengshuiFlyingStarStream({ mode: 'fengshui-flying-star', input: { date: '2026-02-04' }, result: flyingStarAfterLiChun }, 'zh-TW'));
+assert(traditionalFlyingStarMock.includes('【年界與算法】') && traditionalFlyingStarMock.includes('不是住宅本命盤'), 'Traditional flying-star mock must preserve annual-board boundaries');
 
 console.log(JSON.stringify({
   ok: true,
@@ -161,6 +202,7 @@ console.log(JSON.stringify({
     date: dateResult.method.id,
     sha: sha.method.id,
     bazi: baziTheme.method.id,
+    flyingStar: flyingStarAfterLiChun.method.id,
   },
   boundaries: {
     noInventedResidence: bazhaiWithoutHouse.selectedHouse === null,
@@ -168,6 +210,7 @@ console.log(JSON.stringify({
     noDateRanking: dateResult.method.rankingUsed === false,
     noSiteDiagnosis: sha.method.visualConfirmation === false,
     noSpatialPrescription: baziTheme.method.spatialPrescription === false,
+    annualBoardOnly: flyingStarAfterLiChun.method.annualBoardOnly === true,
   },
   languages: ['zh-CN', 'zh-TW', 'en'],
 }, null, 2));

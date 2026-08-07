@@ -1,10 +1,11 @@
 import type { BaziFengshuiInput, BaziFengshuiResult } from './bazi';
 import type { DateInput, DateResult } from './date';
+import type { FlyingStarInput, FlyingStarResult } from './flying-star';
 import type { HouseInput, HouseResult } from './house';
 import type { ShaInput, ShaResult } from './sha';
 import type { BazhaiInput, BazhaiResult } from './types';
 
-type FengshuiMode = 'bazhai' | 'house' | 'date' | 'sha' | 'bazi';
+type FengshuiMode = 'bazhai' | 'house' | 'date' | 'sha' | 'bazi' | 'flying-star';
 type Language = 'zh-CN' | 'zh-TW' | 'en';
 
 export interface FengshuiSection {
@@ -114,6 +115,26 @@ const SECTION_LABELS: Record<FengshuiMode, Record<Language, readonly FengshuiSec
       { key: 'action', title: '【Practical Checks】', label: 'Practical Checks' },
     ],
   },
+  'flying-star': {
+    'zh-CN': [
+      { key: 'overview', title: '【年界与算法】', label: '年界与算法' },
+      { key: 'master', title: '【中宫与飞布】', label: '中宫与飞布' },
+      { key: 'targeted', title: '【九宫盘面】', label: '九宫盘面' },
+      { key: 'action', title: '【使用边界】', label: '使用边界' },
+    ],
+    'zh-TW': [
+      { key: 'overview', title: '【年界與算法】', label: '年界與算法' },
+      { key: 'master', title: '【中宮與飛布】', label: '中宮與飛布' },
+      { key: 'targeted', title: '【九宮盤面】', label: '九宮盤面' },
+      { key: 'action', title: '【使用邊界】', label: '使用邊界' },
+    ],
+    en: [
+      { key: 'overview', title: '【Year Boundary and Method】', label: 'Year Boundary and Method' },
+      { key: 'master', title: '【Center Star and Flight】', label: 'Center Star and Flight' },
+      { key: 'targeted', title: '【Nine-Palace Board】', label: 'Nine-Palace Board' },
+      { key: 'action', title: '【Use Boundaries】', label: 'Use Boundaries' },
+    ],
+  },
 };
 
 export const FENGSHUI_BAZHAI_SECTIONS = SECTION_LABELS.bazhai['zh-CN'];
@@ -121,6 +142,7 @@ export const FENGSHUI_HOUSE_SECTIONS = SECTION_LABELS.house['zh-CN'];
 export const FENGSHUI_DATE_SECTIONS = SECTION_LABELS.date['zh-CN'];
 export const FENGSHUI_SHA_SECTIONS = SECTION_LABELS.sha['zh-CN'];
 export const FENGSHUI_BAZI_SECTIONS = SECTION_LABELS.bazi['zh-CN'];
+export const FENGSHUI_FLYING_STAR_SECTIONS = SECTION_LABELS['flying-star']['zh-CN'];
 
 export function getFengshuiSections(mode: FengshuiMode, language?: string): readonly FengshuiSection[] {
   const normalized: Language = language === 'en' ? 'en' : language === 'zh-TW' ? 'zh-TW' : 'zh-CN';
@@ -244,6 +266,151 @@ export interface FengshuiBaziContext {
   input: BaziFengshuiInput;
   result: BaziFengshuiResult;
   question?: string;
+}
+
+export interface FengshuiFlyingStarContext {
+  mode: 'fengshui-flying-star';
+  input: FlyingStarInput;
+  result: FlyingStarResult;
+  question?: string;
+}
+
+const FLYING_STAR_EN: Record<number, string> = {
+  1: 'One White Tan Lang', 2: 'Two Black Ju Men', 3: 'Three Jade Lu Cun',
+  4: 'Four Green Wen Qu', 5: 'Five Yellow Lian Zhen', 6: 'Six White Wu Qu',
+  7: 'Seven Red Po Jun', 8: 'Eight White Zuo Fu', 9: 'Nine Purple You Bi',
+};
+
+const FLYING_STAR_TW: Record<number, string> = {
+  1: '一白貪狼', 2: '二黑巨門', 3: '三碧祿存', 4: '四綠文曲', 5: '五黃廉貞',
+  6: '六白武曲', 7: '七赤破軍', 8: '八白左輔', 9: '九紫右弼',
+};
+
+const FLYING_STAR_DIRECTION_EN: Record<string, string> = {
+  中: 'center', 西北: 'northwest', 西: 'west', 东北: 'northeast', 南: 'south',
+  北: 'north', 西南: 'southwest', 东: 'east', 东南: 'southeast',
+};
+
+const FLYING_STAR_DIRECTION_TW: Record<string, string> = {
+  中: '中', 西北: '西北', 西: '西', 东北: '東北', 南: '南',
+  北: '北', 西南: '西南', 东: '東', 东南: '東南',
+};
+
+const FLYING_STAR_PALACE_EN: Record<string, string> = {
+  中: 'Center Palace', 西北: 'Qian Palace', 西: 'Dui Palace', 东北: 'Gen Palace', 南: 'Li Palace',
+  北: 'Kan Palace', 西南: 'Kun Palace', 东: 'Zhen Palace', 东南: 'Xun Palace',
+};
+
+const FLYING_STAR_PALACE_TW: Record<string, string> = {
+  中: '中宮', 西北: '乾宮', 西: '兌宮', 东北: '艮宮', 南: '離宮',
+  北: '坎宮', 西南: '坤宮', 东: '震宮', 东南: '巽宮',
+};
+
+const FLYING_STAR_ELEMENT_EN: Record<string, string> = { 水: 'Water', 土: 'Earth', 木: 'Wood', 金: 'Metal', 火: 'Fire' };
+
+function flyingStarPromptLabels(language?: string) {
+  if (language === 'en') {
+    return {
+      star: FLYING_STAR_EN,
+      direction: FLYING_STAR_DIRECTION_EN,
+      palace: FLYING_STAR_PALACE_EN,
+      element: FLYING_STAR_ELEMENT_EN,
+    };
+  }
+  if (language === 'zh-TW') {
+    return {
+      star: FLYING_STAR_TW,
+      direction: FLYING_STAR_DIRECTION_TW,
+      palace: FLYING_STAR_PALACE_TW,
+      element: {} as Record<string, string>,
+    };
+  }
+  return null;
+}
+
+export function buildFlyingStarPrompt(ctx: FengshuiFlyingStarContext, language?: string) {
+  const labels = flyingStarPromptLabels(language);
+  const text = language === 'en' ? {
+    dataLabel: 'ANNUAL_NINE_PALACE_FLYING_STAR_FACTS',
+    systemBoundary: '- Explain only the annual time board supplied by the server.\n- Do not call any star or sector auspicious, inauspicious, healthy, harmful, wealthy, unlucky, or prescribe remedies.\n- Never present this annual board as a dwelling natal, mountain, or facing chart.',
+    evidenceGrade: 'named cultural method',
+    yearBoundary: 'exact Li Chun time in China Standard Time; a date-only input is evaluated at noon',
+    centerRule: 'eleven minus the Gregorian-year digital root, wrapped to one through nine',
+    flightDirection: 'forward',
+    displayOrientation: 'traditional view with south at the top and north at the bottom',
+    limitations: [
+      'annual time board only',
+      'not a dwelling natal, mountain, or facing chart',
+      'no favorable or unfavorable, health, wealth, safety, room-use, or remedy claims',
+      'a dwelling-level chart requires a verified building period, exact 24-mountain bearing, floor plan, and site survey',
+    ],
+    boundary: 'This is an annual time board only. A dwelling natal or facing chart requires a verified building period, exact 24-mountain bearing, floor plan, and site survey.',
+  } : language === 'zh-TW' ? {
+    dataLabel: '流年九宮飛星事實',
+    systemBoundary: '- 只解釋服務端提供的流年時間盤。\n- 不把任何星或宮位稱為吉、凶、健康、有害、招財、破財，也不提供化解方法。\n- 不得把流年盤寫成住宅本命、山星或向星盤。',
+    evidenceGrade: '具名文化方法',
+    yearBoundary: '以北京時間精確立春時刻分年；僅有日期時按當天中午核對',
+    centerRule: '公曆年份各位數相加化為個位，以十一減之後循環至一至九',
+    flightDirection: '順飛',
+    displayOrientation: '傳統上南下北視圖',
+    limitations: [
+      '僅生成流年時間盤',
+      '不是住宅本命、山星或向星盤',
+      '不推斷吉凶、健康、財富、安全、房間用途或化解方法',
+      '住宅層級排盤仍需可核實的建成或大修運期、二十四山精確度數、平面圖與現場勘查',
+    ],
+    boundary: '本結果僅為流年時間盤。住宅本命、山星或向星盤仍需可核實的建成或大修運期、二十四山精確度數、平面圖與現場勘查。',
+  } : {
+    dataLabel: '流年九宫飞星事实',
+    systemBoundary: '- 只解释服务端提供的流年时间盘。\n- 不把任何星或宫位称为吉、凶、健康、有害、招财、破财，也不提供化解方法。\n- 不得把流年盘写成住宅本命、山星或向星盘。',
+    evidenceGrade: '具名文化方法',
+    yearBoundary: '以北京时间精确立春时刻分年；仅有日期时按当天中午核对',
+    centerRule: '公历年份各位数相加化为个位，以十一减去后循环至一至九',
+    flightDirection: '顺飞',
+    displayOrientation: '传统上南下北视图',
+    limitations: [
+      '仅生成流年时间盘',
+      '不是住宅本命、山星或向星盘',
+      '不推断吉凶、健康、财富、安全、房间用途或化解方法',
+      '住宅层级排盘仍需可核实的建成或大修运期、二十四山精确度数、平面图与现场勘查',
+    ],
+    boundary: '本结果仅为流年时间盘。住宅本命、山星或向星盘仍需可核实的建成或大修运期、二十四山精确度数、平面图与现场勘查。',
+  };
+  const localizeStar = (star: FlyingStarResult['centerStar']) => labels ? {
+    number: star.number,
+    name: labels.star[star.number],
+    element: labels.element[star.element] || star.element,
+  } : star;
+  const palaces = ctx.result.palaces.map((palace) => labels ? {
+    flightOrder: palace.flightOrder,
+    direction: labels.direction[palace.direction],
+    palaceNumber: palace.palaceNumber,
+    palaceName: labels.palace[palace.direction],
+    star: localizeStar(palace.star),
+  } : palace);
+  return {
+    system: `${buildSystem('flying-star', language)}\n${text.systemBoundary}`,
+    user: dataPrompt(text.dataLabel, {
+      method: {
+        version: ctx.result.method.id,
+        evidenceGrade: text.evidenceGrade,
+        yearBoundary: text.yearBoundary,
+        centerRule: text.centerRule,
+        flightDirection: text.flightDirection,
+        annualBoardOnly: true,
+        outcomeClaims: false,
+      },
+      inputDate: ctx.result.inputDate,
+      boundary: ctx.result.boundary,
+      period: ctx.result.period,
+      centerStar: localizeStar(ctx.result.centerStar),
+      palaces,
+      flightPath: ctx.result.flightPath.map((direction) => labels?.direction[direction] || direction),
+      displayOrientation: text.displayOrientation,
+      limitations: text.limitations,
+      interpretationBoundary: text.boundary,
+    }, ctx.question),
+  };
 }
 
 export function buildBaziFengshuiPrompt(ctx: FengshuiBaziContext, language?: string) {

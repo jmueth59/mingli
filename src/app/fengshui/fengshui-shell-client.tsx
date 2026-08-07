@@ -5,11 +5,12 @@ import { useLang } from "@/lib/i18n";
 import { BaziFengshuiClient } from "./bazi-client";
 import { DateClient } from "./date-client";
 import { FengshuiClient } from "./fengshui-client";
+import { FlyingStarClient } from "./flying-star-client";
 import { localText } from "./fengshui-stream";
 import { HouseClient } from "./house-client";
 import { ShaClient } from "./sha-client";
 
-type Mode = "bazhai" | "house" | "date" | "sha" | "bazi";
+type Mode = "bazhai" | "house" | "flying-star" | "date" | "sha" | "bazi";
 
 export function FengshuiShellClient() {
   const lang = useLang();
@@ -17,6 +18,7 @@ export function FengshuiShellClient() {
   const tabs: Array<{ key: Mode; label: string }> = [
     { key: "bazhai", label: localText(lang, "命卦参考", "命卦參考", "Life Gua") },
     { key: "house", label: localText(lang, "阳宅核对", "陽宅核對", "Residence Check") },
+    { key: "flying-star", label: localText(lang, "流年飞星", "流年飛星", "Annual Stars") },
     { key: "date", label: localText(lang, "日期结构", "日期結構", "Calendar Structure") },
     { key: "sha", label: localText(lang, "空间观察", "空間觀察", "Space Observation") },
     { key: "bazi", label: localText(lang, "五行主题", "五行主題", "Element Theme") },
@@ -33,7 +35,7 @@ export function FengshuiShellClient() {
         </p>
       </header>
 
-      <div className="mb-6 flex overflow-x-auto border-b border-border/50" role="tablist">
+      <div className="mb-6 flex overflow-x-auto border-b border-border/50" role="tablist" data-guest-allow>
         {tabs.map((tab) => (
           <button
             key={tab.key}
@@ -52,6 +54,7 @@ export function FengshuiShellClient() {
 
       {mode === "bazhai" && <FengshuiClient />}
       {mode === "house" && <HouseClient />}
+      {mode === "flying-star" && <FlyingStarClient />}
       {mode === "date" && <DateClient />}
       {mode === "sha" && <ShaClient />}
       {mode === "bazi" && <BaziFengshuiClient />}

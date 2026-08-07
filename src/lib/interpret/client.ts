@@ -4,7 +4,7 @@
 import OpenAI from 'openai';
 import type { InterpretContext } from './prompts';
 import { buildInterpretPrompt } from './prompts';
-import { mockInterpretStream, mockQianStream, mockBaziStream, mockNamingStream, mockDreamStream, mockYinyuanRedStream, mockFengshuiBazhaiStream, mockFengshuiHouseStream, mockFengshuiDateStream, mockFengshuiShaStream, mockFengshuiBaziStream } from './mock';
+import { mockInterpretStream, mockQianStream, mockBaziStream, mockNamingStream, mockDreamStream, mockYinyuanRedStream, mockFengshuiBazhaiStream, mockFengshuiHouseStream, mockFengshuiDateStream, mockFengshuiShaStream, mockFengshuiBaziStream, mockFengshuiFlyingStarStream } from './mock';
 import { createAiOutputStreamSanitizer } from './sanitize';
 
 export interface StreamCallbacks {
@@ -66,6 +66,7 @@ async function runMockStream(ctx: InterpretContext, cb: StreamCallbacks, languag
     else if (ctx.mode === 'fengshui-date') stream = mockFengshuiDateStream(ctx, language);
     else if (ctx.mode === 'fengshui-sha') stream = mockFengshuiShaStream(ctx, language);
     else if (ctx.mode === 'fengshui-bazi') stream = mockFengshuiBaziStream(ctx, language);
+    else if (ctx.mode === 'fengshui-flying-star') stream = mockFengshuiFlyingStarStream(ctx, language);
     else stream = mockInterpretStream(ctx as any, language);
     for await (const chunk of stream) {
       throwIfAborted(signal);
