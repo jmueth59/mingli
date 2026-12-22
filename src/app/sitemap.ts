@@ -6,6 +6,7 @@ import { PAGES, SITE_URL } from "@/lib/seo";
 // P0 #4 — 不被搜索引擎爬的路径
 const EXCLUDED_PATHS = new Set<string>([
   "/my",      // 用户历史 (含 personal reading + email)
+  "/home",    // 已合并到 / 并重定向, 不再单独索引
   "/intro",   // 引导页 (全屏动画, 不需 SEO)
   "/admin",   // 预留
 ]);
@@ -17,7 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     .map((p) => ({
       url: `${SITE_URL}${p.path}`,
       lastModified,
-      changeFrequency: p.path === "/" || p.path === "/home" ? "weekly" : "monthly",
-      priority: p.path === "/" ? 1.0 : p.path === "/home" ? 0.95 : 0.8,
+      changeFrequency: p.path === "/" ? "weekly" : "monthly",
+      priority: p.path === "/" ? 1.0 : p.path === "/pricing" ? 0.9 : 0.8,
     }));
 }

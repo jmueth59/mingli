@@ -21,8 +21,8 @@ interface PageSEO {
 
 const PAGES: Record<string, PageSEO> = {
   intro: {
-    title: "问卦 mingli — 玄学 AI 引导页",
-    description: "进入问卦 mingli 的东方玄学 AI 世界。八卦点阵、星空流动与古法命理入口。",
+    title: "问卦 mingli — 命理 AI 解读师 · 周易/紫微/八字",
+    description: "问一卦，知进退。周易六爻、紫微斗数、八字命盘、灵签、起名 — 程序按固定规则排盘，AI 白话解读。注册送 5 次免费解读，Pro $4.99/月无限使用。",
     keywords: ["问卦", "八卦", "玄学", "AI", "周易", "命理"],
     path: "/",
   },
@@ -103,6 +103,12 @@ const PAGES: Record<string, PageSEO> = {
     description: "问卦 mingli 服务条款 — 使用规则、免责申明、知识产权、争议解决的完整说明。",
     keywords: ["服务条款", "terms", "tos", "mingli", "问卦"],
     path: "/terms",
+  },
+  pricing: {
+    title: "定价 · 注册送 5 次免费解读，Pro $4.99/月",
+    description: "问卦 mingli 定价：注册送 5 次 AI 解读（30 天有效），每日签到 +2 次；Pro 月卡 $4.99 无限 AI 解读，按月计费可取消续费。",
+    keywords: ["命理价格", "AI 解读价格", "Pro 订阅", "免费解读", "mingli pricing"],
+    path: "/pricing",
   },
   fengshui: {
     title: "家居风水 · 传统分类与空间核对",
