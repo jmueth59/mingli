@@ -116,6 +116,41 @@ const PAGES: Record<string, PageSEO> = {
     keywords: ["紫微深度报告", "八字紫微", "综合印证", "命盘报告", "紫微斗数", "八字分析"],
     path: "/ziwei-deep",
   },
+  gua: {
+    title: "六十四卦详解 · 卦辞爻辞与变卦对照",
+    description: "周易六十四卦逐卦详解：卦象、上下卦、卦辞白话译文、六爻爻辞与象传、动爻变卦及互卦错卦综卦对照，可链向在线起卦。",
+    keywords: ["六十四卦", "卦象详解", "卦辞", "爻辞", "变卦", "周易", "I Ching hexagrams"],
+    path: "/gua",
+    image: "/og-hexagram.svg",
+  },
+  lingqian: {
+    title: "灵签详解 · 50 支文化签诗逐签解读",
+    description: "mingli 50 支文化签诗逐签详解：签诗原文、签意解读、适用场景与五行归属。本库为文化创作，不对应特定寺庙或传统签谱。",
+    keywords: ["灵签详解", "签诗", "解签", "抽签", "文化签诗"],
+    path: "/lingqian",
+    image: "/og-qian.svg",
+  },
+  shengxiao: {
+    title: "十二生肖详解 · 性格事业与民间说法",
+    description: "鼠牛虎兔龙蛇马羊猴鸡狗猪十二生肖逐个详解：地支五行、性格特点、事业关系提醒与民间说法，仅供文化参考。",
+    keywords: ["十二生肖", "生肖性格", "属什么", "本命年", "生肖运势"],
+    path: "/shengxiao",
+    image: "/og-bazi.svg",
+  },
+  riqi: {
+    title: "黄历日期查询 · 未来三十天宜忌",
+    description: "按日期查询黄历宜忌、冲煞、彭祖百忌、二十八宿与十二时辰吉凶，未来三十天滚动更新，传统历法字段仅作文化参考。",
+    keywords: ["黄历查询", "宜忌查询", "老黄历", "冲煞", "彭祖百忌"],
+    path: "/riqi",
+    image: "/og-huangli.svg",
+  },
+  zhishi: {
+    title: "命理科普 · 周易八字紫微入门",
+    description: "周易、八字、紫微、起名、风水、黄历入门科普：概念讲清、边界讲明，排盘可复验，解读为文化研究与娱乐参考。",
+    keywords: ["命理科普", "周易入门", "八字入门", "紫微入门", "风水常识"],
+    path: "/zhishi",
+    image: "/og-image.svg",
+  },
 };
 
 export function pageMetadata(key: keyof typeof PAGES): Metadata {
@@ -152,6 +187,41 @@ export function pageMetadata(key: keyof typeof PAGES): Metadata {
       card: "summary_large_image",
       title: fullTitle,
       description: p.description,
+      images: [ogImage],
+    },
+  };
+}
+
+/** 内容长尾页 (卦/签/生肖/日期/科普) 的独立 metadata: 自带 canonical/OG, 不继承首页 */
+export function contentMetadata(opts: {
+  title: string;
+  description: string;
+  path: string;
+  keywords?: string[];
+  image?: string;
+}): Metadata {
+  const url = `${SITE_URL}${opts.path}`;
+  const fullTitle = opts.title.includes(SITE_NAME) ? opts.title : `${opts.title} — ${SITE_NAME}`;
+  const ogImage = opts.image || "/og-image.svg";
+  return {
+    title: { absolute: fullTitle },
+    description: opts.description,
+    keywords: [...(opts.keywords || []), ...DEFAULT_KEYWORDS],
+    alternates: { canonical: url },
+    openGraph: {
+      type: "article",
+      locale: "zh_CN",
+      alternateLocale: ["en_US"],
+      url,
+      siteName: SITE_NAME,
+      title: fullTitle,
+      description: opts.description,
+      images: [{ url: ogImage, width: 1200, height: 630, alt: fullTitle }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: fullTitle,
+      description: opts.description,
       images: [ogImage],
     },
   };
