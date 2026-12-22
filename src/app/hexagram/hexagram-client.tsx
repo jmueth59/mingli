@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useLang, t } from "@/lib/i18n";
+import { PaywallNote } from "@/components/paywall-note";
 import { HexagramSVG, HexagramShareButton } from "@/components/hexagram-svg";
 import { getHexagramSections, parseInterpretSections } from "@/lib/interpret/format";
 
@@ -39,6 +40,7 @@ interface AIState {
   preview: Record<string, string>;
   mode: 'minimax' | 'mock' | null;
   error?: string;
+  paywall?: boolean;
   unlocked: boolean;
 }
 
@@ -70,7 +72,7 @@ export default function HexagramClient() {
     setError(null);
     setLoading(true);
     setResult(null);
-    setAI({ status: 'idle', text: '', sections: {}, preview: {}, mode: null, unlocked: false });
+    setAI({ status: 'idle', text: '', sections: {}, preview: {}, mode: null, unlocked: false, paywall: false });
     try {
       const r = await fetch("/api/hexagram/cast", {
         method: "POST",
@@ -78,7 +80,7 @@ export default function HexagramClient() {
         body: JSON.stringify({ question, language: lang }),
       });
       const data = await r.json();
-      if (!r.ok) throw new Error(data.error || (lang === "en" ? "Failed to cast" : "起卦失败"));
+      if (!r.ok) throw new Error(data.message || data.error || (lang === "en" ? "Failed to cast" : lang === 'zh-TW' ? '起卦失敗' : "起卦失败"));
       setResult(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -103,6 +105,7 @@ export default function HexagramClient() {
       preview: {},
       mode: null,
       unlocked: false,
+      paywall: false,
     });
     const abortController = new AbortController();
     const timeout = window.setTimeout(() => abortController.abort(), AI_TIMEOUT_MS);
@@ -117,12 +120,13 @@ export default function HexagramClient() {
         }),
       });
       if (r.status === 402) {
-        window.location.href = "/pricing";
+        // 额度不足: 页内展示付费墙, 不跳转, 保留问题与已起卦象
+        setAI((s) => ({ ...s, status: 'idle', paywall: true }));
         return;
       }
       if (!r.ok || !r.body) {
-        const payload = await r.json().catch(() => null) as { error?: string } | null;
-        throw new Error(payload?.error || `HTTP ${r.status}`);
+        const payload = await r.json().catch(() => null) as { error?: string; message?: string } | null;
+        throw new Error(payload?.message || payload?.error || `HTTP ${r.status}`);
       }
       setAI((s) => ({ ...s, status: 'streaming' }));
 
@@ -241,12 +245,12 @@ function HexagramDisplay({ hex, lang }: { hex: HexagramResult; lang: ReturnType<
         <div className="flex-1 text-center md:text-left">
           <h2 className="font-heading text-3xl font-bold mb-1">{hex.name}</h2>
           <div className="text-sm text-muted-foreground font-mono mb-2">
-            {lang === "en" ? "Sequence" : "卦序"} #{hex.sequence} · ID #{hex.id}
+            {lang === "en" ? "Sequence" : lang === 'zh-TW' ? "卦序" : "卦序"} #{hex.sequence} · ID #{hex.id}
           </div>
           <div className="text-sm text-muted-foreground">
             {lang === "en"
               ? `${TRIGRAM_NAMES_EN[hex.upperTrigram]} above ${TRIGRAM_NAMES_EN[hex.lowerTrigram]} below`
-              : `${TRIGRAM_NAMES[hex.upperTrigram]}上 ${TRIGRAM_NAMES[hex.lowerTrigram]}下`}
+              : `${lang === 'zh-TW' ? TRIGRAM_NAMES[hex.upperTrigram].replace("离", "離").replace("兑", "兌") : TRIGRAM_NAMES[hex.upperTrigram]}上 ${lang === 'zh-TW' ? TRIGRAM_NAMES[hex.lowerTrigram].replace("离", "離").replace("兑", "兌") : TRIGRAM_NAMES[hex.lowerTrigram]}下`}
           </div>
           <div className="mt-3">
             <HexagramShareButton svgRef={svgRef} hexName={hex.name} />
@@ -255,20 +259,20 @@ function HexagramDisplay({ hex, lang }: { hex: HexagramResult; lang: ReturnType<
       </div>
 
       <div className="mt-6 pt-6 border-t border-border/40">
-        <div className="text-xs text-muted-foreground mb-1">{lang === "en" ? "Question" : "所问"}</div>
+        <div className="text-xs text-muted-foreground mb-1">{lang === "en" ? "Question" : lang === 'zh-TW' ? "所問" : "所问"}</div>
         <div className="text-sm italic">「{hex.question}」</div>
       </div>
 
       {hex.guaci && (
         <div className="mt-4">
-          <div className="text-xs text-muted-foreground mb-1">{lang === "en" ? "Hexagram Text" : "卦辞"}</div>
+          <div className="text-xs text-muted-foreground mb-1">{lang === "en" ? "Hexagram Text" : lang === 'zh-TW' ? "卦辭" : "卦辞"}</div>
           <p className="text-sm leading-loose font-serif">{hex.guaci.split('。')[0]}。</p>
         </div>
       )}
 
       {hex.movingLines && hex.movingLines.length > 0 && (
         <div className="mt-4 rounded-md border border-brand/25 bg-brand/5 p-3">
-          <div className="text-xs text-muted-foreground mb-2">{lang === "en" ? "Changing Lines" : "动爻与变卦"}</div>
+          <div className="text-xs text-muted-foreground mb-2">{lang === "en" ? "Changing Lines" : lang === 'zh-TW' ? "動爻與變卦" : "动爻与变卦"}</div>
           <div className="space-y-1 text-sm">
             {hex.movingLines.map((line) => (
               <div key={line.position}>
@@ -280,7 +284,7 @@ function HexagramDisplay({ hex, lang }: { hex: HexagramResult; lang: ReturnType<
             ))}
             {hex.changedHexagram && (
               <div className="pt-1 text-muted-foreground">
-                {lang === "en" ? "Changed hexagram" : "变卦"}: {hex.changedHexagram.name} · #{hex.changedHexagram.sequence}
+                {lang === "en" ? "Changed hexagram" : lang === 'zh-TW' ? "變卦" : "变卦"}: {hex.changedHexagram.name} · #{hex.changedHexagram.sequence}
               </div>
             )}
           </div>
@@ -325,13 +329,16 @@ function AIInterpretationDisplay({
         </h3>
         {ai.mode && (
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-border/60 text-muted-foreground">
-            {ai.mode === 'minimax' ? 'MiniMax M3' : 'MOCK'}
+            {ai.mode === 'minimax'
+              ? (lang === 'en' ? 'AI generated' : lang === 'zh-TW' ? 'AI 生成' : 'AI 生成')
+              : (lang === 'en' ? 'Demo mode' : lang === 'zh-TW' ? '示例模式' : '示例模式')}
           </span>
         )}
       </div>
 
       {ai.status === 'idle' && (
         <div className="space-y-3">
+          {ai.paywall && <PaywallNote />}
           <p className="text-sm text-muted-foreground">
             {t(lang, 'page.hexagram.aiNote')}
           </p>
@@ -412,10 +419,10 @@ function DoneView({ ai, lang }: { ai: AIState; lang: ReturnType<typeof useLang> 
 
       <div className="text-xs text-muted-foreground/60 text-center pt-4 border-t border-border/40">
         {lang === 'en'
-          ? 'Generated by MiniMax M3 · For cultural reference only'
+          ? 'AI generated · For traditional cultural reference only'
           : lang === 'zh-TW'
-            ? '由 MiniMax M3 生成 · 僅供傳統文化參考'
-            : '由 MiniMax M3 生成 · 仅供传统文化参考'}
+            ? 'AI 生成 · 僅供傳統文化參考'
+            : 'AI 生成 · 仅供传统文化参考'}
       </div>
     </div>
   );

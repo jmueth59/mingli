@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BaguaDisc } from "@/components/bagua-disc";
 import { MingliSealMark } from "@/components/mingli-seal-mark";
+import { LoginDialog } from "@/components/login-dialog";
+import { useAuth, type SessionUser } from "@/components/auth-context";
 import { toTraditional, useLang } from "@/lib/i18n";
 
 type C = (zh: string, en: string) => string;
@@ -50,15 +52,15 @@ const MAIN_TOOLS: { href: string; zh: string; en: string; outZh: string; outEn: 
   },
 ];
 
-const MORE_TOOLS: { href: string; zh: string; en: string; outZh: string; outEn: string; free?: boolean }[] = [
+const MORE_TOOLS: { href: string; zh: string; en: string; outZh: string; outEn: string; free?: boolean; costZh?: string; costEn?: string }[] = [
   { href: "/qian", zh: "灵签", en: "Fortune sticks", outZh: "50 支文化签诗 + AI 解签", outEn: "50 cultural verses + AI reading" },
-  { href: "/naming", zh: "起名", en: "Naming", outZh: "3 个姓名候选与入选依据", outEn: "3 name candidates with rationale" },
+  { href: "/naming", zh: "起名", en: "Naming", outZh: "3 个姓名候选与入选依据", outEn: "3 name candidates with rationale", costZh: "AI 点评扣 1 次", costEn: "AI commentary: 1 credit" },
   { href: "/yinyuan", zh: "姻缘", en: "Relationships", outZh: "四柱咸池查法对照", outEn: "Xianchi reference check" },
-  { href: "/fengshui", zh: "风水", en: "Feng shui", outZh: "八宅命卦与空间核对", outEn: "Bazhai and space checklist" },
+  { href: "/fengshui", zh: "风水", en: "Feng shui", outZh: "八宅命卦与空间核对", outEn: "Bazhai and space checklist", costZh: "每 tab 扣 1 次", costEn: "1 credit per tab" },
   { href: "/dream", zh: "解梦", en: "Dreams", outZh: "梦境意象与自我反思梳理", outEn: "Dream imagery reflection" },
   { href: "/huangli", zh: "黄历", en: "Almanac", outZh: "宜忌、冲煞、彭祖百忌", outEn: "Daily almanac fields", free: true },
   { href: "/daily", zh: "每日一签", en: "Daily verse", outZh: "每日固定一支文化签诗", outEn: "One verse a day", free: true },
-  { href: "/ziwei-deep", zh: "紫微深度报告", en: "Zi Wei deep report", outZh: "深度命盘报告（价格见报告页）", outEn: "In-depth chart report (see report page)" },
+  { href: "/ziwei-deep", zh: "紫微深度报告", en: "Zi Wei deep report", outZh: "八字+紫微+综合三步深度报告", outEn: "Ba Zi + Zi Wei + combined deep report", costZh: "完整报告共扣 3 次 · Pro 不扣", costEn: "3 credits total · Pro unlimited" },
 ];
 
 function SectionTitle({ zh, en, c }: { zh: string; en: string; c: C }) {
@@ -73,6 +75,15 @@ export function LandingClient() {
   const lang = useLang();
   const c: C = (zh, en) => (lang === "en" ? en : lang === "zh-TW" ? toTraditional(zh) : zh);
   const [today, setToday] = useState("");
+  // 注册无独立路由: 复用顶栏同一 LoginDialog (app-chrome 内部状态无法从外部触发)
+  const { user, login, refresh } = useAuth();
+  const [loginOpen, setLoginOpen] = useState(false);
+
+  async function handleLogin(userInfo: SessionUser) {
+    login(userInfo);
+    await refresh();
+    setLoginOpen(false);
+  }
 
   useEffect(() => {
     const fmt = new Intl.DateTimeFormat(lang === "en" ? "en-US" : "zh-CN", {
@@ -130,8 +141,8 @@ export function LandingClient() {
           </div>
           <p className="mt-4 text-xs text-muted-foreground">
             {c(
-              "排盘浏览免费 · AI 解读每次扣 1 次 · Pro $4.99/月无限解读",
-              "Browsing and charting are free · each AI reading uses 1 credit · Pro $4.99/mo unlimited",
+              "排盘浏览免费 · AI 解读每次扣 1 次（深度报告共 3 次）· Pro $4.99/月无限解读",
+              "Browsing and charting are free · each AI reading uses 1 credit (deep report: 3 total) · Pro $4.99/mo unlimited",
             )}
           </p>
         </div>
@@ -239,7 +250,7 @@ export function LandingClient() {
               </span>
               <span className="text-xs md:text-sm text-muted-foreground">{c(tool.outZh, tool.outEn)}</span>
               <span className="ml-auto shrink-0 text-xs text-brand">
-                {tool.free ? c("免费浏览", "Free") : c("扣 1 次", "1 credit")}
+                {tool.free ? c("免费浏览", "Free") : tool.costZh && tool.costEn ? c(tool.costZh, tool.costEn) : c("扣 1 次", "1 credit")}
               </span>
             </Link>
           ))}
@@ -320,10 +331,28 @@ export function LandingClient() {
               5 <span className="text-sm text-muted-foreground">{c("次 AI 解读", "AI readings")}</span>
             </div>
             <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-              <li>{c("注册自动获得，30 天有效", "Granted at sign-up, valid 30 days")}</li>
+              <li>{c("注册自动获得，约 30 天有效", "Granted at sign-up, valid ~30 days")}</li>
               <li>{c("每日签到 +2 次", "Daily check-in +2")}</li>
+              <li>{c("推广好友注册 +10 次，被推广人订阅再 +20 次", "Refer a friend: +10, +20 more if they subscribe")}</li>
+              <li>{c("AI 生成失败自动退点", "Failed AI generation refunds the credit")}</li>
               <li>{c("排盘浏览不扣次数", "Charting does not use credits")}</li>
             </ul>
+            {user ? (
+              <Link
+                href="/hexagram"
+                className="mt-6 inline-block rounded-full border border-foreground/25 px-6 py-2.5 text-sm text-foreground transition-colors hover:border-jade/70 hover:text-jade"
+              >
+                {c("开始解读", "Start a reading")}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setLoginOpen(true)}
+                className="mt-6 inline-block rounded-full border border-foreground/25 px-6 py-2.5 text-sm text-foreground transition-colors hover:border-jade/70 hover:text-jade"
+              >
+                {c("免费注册领 5 次", "Sign up free — 5 credits")}
+              </button>
+            )}
           </div>
           <div className="mingli-aurora-panel rounded-2xl border border-brand/40 p-6">
             <div className="font-heading text-lg text-foreground">Pro</div>
@@ -332,7 +361,7 @@ export function LandingClient() {
             </div>
             <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
               <li>{c("无限 AI 解读", "Unlimited AI readings")}</li>
-              <li>{c("保存排盘与解读历史", "Saved charts and history")}</li>
+              <li>{c("含紫微深度报告与风水各 tab，不另收费", "Includes the Zi Wei deep report and every feng shui tab")}</li>
               <li>{c("按月计费，可取消续费", "Monthly billing, cancel renewal anytime")}</li>
             </ul>
             <Link
@@ -345,10 +374,11 @@ export function LandingClient() {
           <div className="rounded-2xl border border-foreground/12 bg-card/60 p-6">
             <div className="font-heading text-lg text-foreground">{c("紫微深度报告", "Zi Wei deep report")}</div>
             <div className="mt-3 text-base text-muted-foreground">
-              {c("价格以深度报告页为准", "See the report page for pricing")}
+              {c("完整报告共扣 3 次", "3 credits for the full report")}
             </div>
             <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
-              <li>{c("完整命盘深度解读", "Full in-depth chart reading")}</li>
+              <li>{c("八字分析、紫微分析、综合长文各扣 1 次", "Ba Zi, Zi Wei and combined report: 1 credit each")}</li>
+              <li>{c("Pro 会员不扣次数", "Pro members: no credits deducted")}</li>
               <li>{c("适合重大决策前细看", "For careful review before big decisions")}</li>
             </ul>
             <Link
@@ -359,6 +389,12 @@ export function LandingClient() {
             </Link>
           </div>
         </div>
+        <p className="mt-6 text-center text-xs leading-6 text-muted-foreground">
+          {c(
+            "额度规则：AI 生成失败自动退点；任何额度发放（签到、推广等）都会把整个余额的有效期顺延至发放后约 30 天；推广好友注册 +10 次、被推广人订阅再 +20 次；Pro 含紫微深度报告与风水各 tab。",
+            "Credit rules: failed AI generation refunds the credit; any grant (check-in, referral, etc.) extends your whole balance to ~30 days from that grant; refer a friend for +10 credits, +20 more if they subscribe; Pro includes the deep report and every feng shui tab.",
+          )}
+        </p>
       </section>
 
       {/* ===== FAQ ===== */}
@@ -369,14 +405,14 @@ export function LandingClient() {
             {
               qZh: "免费能看什么？",
               qEn: "What is free?",
-              aZh: "黄历、每日一签和各工具介绍免登录可看；注册送 5 次 AI 解读（30 天有效），排盘浏览不扣次数。",
-              aEn: "The almanac, daily verse and tool introductions are open. Sign-up grants 5 AI readings (30 days); charting itself is free.",
+              aZh: "黄历、每日一签和各工具介绍免登录可看；注册送 5 次 AI 解读（约 30 天有效，每次发放都会把整个余额有效期顺延约 30 天），排盘浏览不扣次数。",
+              aEn: "The almanac, daily verse and tool introductions are open. Sign-up grants 5 AI readings (valid ~30 days; each grant extends your whole balance by ~30 days); charting itself is free.",
             },
             {
               qZh: "点数怎么扣？",
               qEn: "How do credits work?",
-              aZh: "每次 AI 解读扣 1 次，Pro 会员不扣。每日签到 +2 次，推广好友可得额度。",
-              aEn: "Each AI reading uses 1 credit; Pro is unlimited. Daily check-in adds 2 credits.",
+              aZh: "每次 AI 解读扣 1 次，紫微深度报告完整流程共扣 3 次（八字、紫微、综合各 1 次），Pro 会员不扣（含深度报告与风水各 tab）。AI 生成失败自动退点。每日签到 +2 次；推广好友注册 +10 次，被推广人订阅再 +20 次。",
+              aEn: "Each AI reading uses 1 credit; the Zi Wei deep report uses 3 credits in total (Ba Zi, Zi Wei and combined report, 1 each). Pro is unlimited, including the deep report and every feng shui tab. Failed AI generation refunds the credit automatically. Daily check-in adds 2 credits; refer a friend who registers for +10 credits, and +20 more if they subscribe.",
             },
             {
               qZh: "排盘准不准？",
@@ -406,6 +442,9 @@ export function LandingClient() {
           )}
         </p>
       </section>
+      {!user && (
+        <LoginDialog open={loginOpen} onClose={() => setLoginOpen(false)} onLogin={handleLogin} />
+      )}
     </div>
   );
 }

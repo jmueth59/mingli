@@ -82,7 +82,7 @@ function canonicalContext(payload: unknown, question: string): NamingContext | n
   if (!isRecord(payload) || !isRecord(payload.method) || !isRecord(payload.bazi) || !isRecord(payload.birthInfo)) return null;
   const candidates = Array.isArray(payload.candidates) ? payload.candidates : [];
   if (
-    payload.method.id !== 'curated-character-tags-v1'
+    payload.method.id !== 'curated-character-tags-v2'
     || payload.method.evidenceGrade !== 'product-convention'
     || payload.method.characterElementBasis !== 'editorial-tags-not-universal-fact'
     || payload.method.fiveGridUsed !== false

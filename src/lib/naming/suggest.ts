@@ -1,11 +1,15 @@
 // 起名候选字库 — 八字只决定候选字库的五行标签优先级。
 // 汉字五行归类并无统一古法标准；这里的 element 是本站编辑字库标签，不能当作康熙字典或姓名学定论。
+// v2：启用 250 字池（男 100 + 女 100 + 中性 50）做组合生成，不再只返回 30 组固定搭配。
+// 组合由姓氏、生辰细节（四柱/日主/用神）与可选偏好文本做确定性种子排序：
+// 同一输入结果可复现，不同姓氏/生辰/偏好得到不同候选。种子排序只是编辑层面的
+// 候选组织方式，不构成姓名学结论；仍不使用康熙笔画、三才五格或吉凶评分。
 
 import { calcBazi, type BaziCalcOptions, type BaziTimeAdjustment } from '../bazi/bazi';
 import { HOURS_LIST } from '../bazi/bazi';
 export { HOURS_LIST };
 
-export const NAMING_METHOD_VERSION = 'curated-character-tags-v1' as const;
+export const NAMING_METHOD_VERSION = 'curated-character-tags-v2' as const;
 
 export type Element = '木' | '火' | '土' | '金' | '水';
 export type Gender = 'male' | 'female';
@@ -350,6 +354,50 @@ const CURATED_ENGLISH_MEANINGS: Record<string, string> = {
   沁: 'refreshing and permeating', 涵: 'contain and cultivate', 汐: 'evening tide', 澜: 'great waves', 雨: 'rain', 洁: 'clean and pure',
 };
 
+const POOL_ENGLISH_MEANINGS: Record<string, string> = {
+  林: 'forest and flourishing', 榕: 'banyan tree and shelter', 杰: 'outstanding talent', 栋: 'ridgepole and responsibility',
+  桦: 'birch and uprightness', 榆: 'elm and simplicity', 桢: 'pillar and backbone', 荣: 'glory and radiance',
+  彬: 'refined and well-mannered', 桐: 'phoenix tree and nobility', 桓: 'majestic and mighty', 材: 'timber and capability',
+  树: 'tree and achievement', 权: 'balance and responsibility', 炎: 'flame and flourishing', 焱: 'blazing flames',
+  旭: 'rising sun and ambition', 亮: 'bright and distinguished', 辉: 'radiance and glory', 炯: 'bright and piercing',
+  炫: 'dazzling brilliance', 晗: 'daybreak and hope', 晟: 'bright and flourishing', 晔: 'bright and splendid',
+  焕: 'radiant and renewed', 熹: 'bright and flourishing', 灿: 'splendid and bright', 炳: 'bright and notable',
+  基: 'foundation and stability', 岩: 'rock and steadfastness', 岱: 'Mount Tai and steadiness', 宥: 'tolerance and kindness',
+  羽: 'feather and freedom', 允: 'promise and integrity', 益: 'benefit and increase', 逸: 'ease and elegance',
+  禹: 'Yu the Great, tamer of floods', 坦: 'open and upright', 堂: 'hall and dignity', 尧: 'Sage-king Yao',
+  舜: 'Sage-king Shun and virtue', 垚: 'high earth, steady as a mountain', 鑫: 'prosperity and wealth', 修: 'self-cultivation and grace',
+  瑾: 'fine jade and inner virtue', 锋: 'edge and decisiveness', 镭: 'radium; swift and resolute', 锴: 'upright and incorruptible',
+  钦: 'respect and admiration', 钰: 'treasure and preciousness', 善: 'goodness and kindness', 钢: 'steel and resilience',
+  铁: 'iron and unyielding integrity', 海: 'sea and vastness', 泉: 'spring and wisdom', 潇: 'free and unrestrained',
+  潜: 'potential and quiet depth', 瀛: 'ocean isles and vastness', 沛: 'abundance and fullness', 沂: 'Yi River and long source',
+  沅: 'Yuan River and long source', 浚: 'dredging and clearing the way', 澎: 'surging and majestic', 潍: 'Wei River and gentle flow',
+  灏: 'vast and far-reaching', 澔: 'vast and expansive', 滟: 'shimmering water light', 渊: 'deep pool and depth',
+  茉: 'jasmine and fragrance', 梨: 'pear blossom and purity', 桃: 'peach blossom and charm', 梅: 'plum blossom and nobility',
+  兰: 'orchid and elegance', 茗: 'tea fragrance and refinement', 苒: 'lush and gentle growth', 茜: 'madder red and vividness',
+  菡: 'lotus bud', 菱: 'water caltrop flower and grace', 芙: 'lotus and purity', 蕊: 'flower stamen and delicacy',
+  杏: 'apricot blossom and warmth', 樱: 'cherry blossom and splendor', 夏: 'summer and warmth', 暖: 'warmth and kindness',
+  盈: 'fullness and completeness', 璐: 'fine jade and preciousness', 晶: 'crystal and clarity', 烁: 'sparkling and bright',
+  霓: 'secondary rainbow and beauty', 霞: 'rosy clouds and splendor', 灵: 'spirit and cleverness', 娴: 'quiet grace and refinement',
+  静: 'serenity and peace', 悦: 'joy and delight', 妍: 'beauty and grace', 雯: 'cloud patterns and elegance',
+  琦: 'fine jade and rarity', 珂: 'jade-like stone and purity', 琢: 'carving jade and refinement', 媛: 'grace and beauty',
+  婧: 'grace and beauty', 媱: 'beauty and lightness', 瑛: 'jade luster and clarity', 珍: 'preciousness and treasure',
+  珠: 'pearl and roundness', 珊: 'coral and beauty', 琬: 'fine jade and gentleness', 琪: 'fine jade and rarity',
+  璎: 'jade necklace and ornament', 溪: 'stream and liveliness', 湘: 'Xiang River and liveliness', 滢: 'clear and sparkling water',
+  雪: 'snow and purity', 露: 'dew and freshness', 冰: 'ice and purity', 潞: 'Lu River and gentle flow',
+  淳: 'simplicity and purity', 润: 'moistening and gentleness', 澄: 'clarity and brightness', 湄: 'Meizhou isle and grace',
+  涟: 'ripples and gentleness', 漪: 'ripples and beauty', 艺: 'art and versatility', 若: 'likeness and liveliness',
+  楚: 'clarity and forthrightness', 慕: 'admiration and longing', 乔: 'tall tree and stature', 苗: 'seedling and vigor',
+  芯: 'wick and delicacy', 暄: 'warmth and spring sun', 熙: 'brightness and flourishing', 昀: 'sunlight and warmth',
+  烜: 'splendor and grandeur', 屹: 'towering and steadfast', 垲: 'high, open ground and brightness', 墉: 'city wall and solidity',
+  垦: 'land reclamation and pioneering', 诚: 'honesty and sincerity', 信: 'trust and keeping one\'s word', 义: 'righteousness and justice',
+  谦: 'humility and modesty', 庆: 'celebration and joy', 舒: 'ease and comfort', 漫: 'boundless and leisurely',
+};
+
+function englishMeaningOf(char: string): string {
+  // 全池 202 个不重复字均有英文义；此回退仅作防御，诚实标注而非编造释义。
+  return CURATED_ENGLISH_MEANINGS[char] ?? POOL_ENGLISH_MEANINGS[char] ?? 'English gloss pending';
+}
+
 function parseUseGodElement(useGod: string): Element {
   if (useGod.includes('木')) return '木';
   if (useGod.includes('火')) return '火';
@@ -366,11 +414,16 @@ export interface NameCandidate {
   characters: [CandidateCharacter, CandidateCharacter];
   elements: [Element, Element];
   matchedUseGodCount: number;
-  selectionBasis: ('use-god-tag' | 'curated-gender-pool' | 'curated-neutral-pool')[];
+  selectionBasis: ('use-god-tag' | 'curated-gender-pool' | 'curated-neutral-pool' | 'seeded-pool-combination')[];
 }
 
 export interface NamingTimeOptions extends BaziCalcOptions {
   minute?: number;
+  /**
+   * 可选偏好文本（如点评重点/关注点）。参与候选种子排序，
+   * 且与字义关键词命中的字会被优先考虑。调用方未传时不影响既有行为。
+   */
+  preference?: string;
 }
 
 export interface NamingSuggestionResult {
@@ -395,42 +448,144 @@ export interface NamingSuggestionResult {
   timeAdjustment?: BaziTimeAdjustment;
 }
 
-function dedupeCharacters(chars: NameChar[]) {
-  const seen = new Set<string>();
-  return chars.filter((entry) => {
-    if (seen.has(entry.char)) return false;
-    seen.add(entry.char);
-    return true;
-  });
+type PoolEntry = NameChar & { source: 'curated-gender-pool' | 'curated-neutral-pool' };
+
+/** 确定性种子哈希（FNV-1a + 雪崩），返回 [0, 1)。仅用于候选排序组织。 */
+function seededUnit(seed: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x7feb352d);
+  hash ^= hash >>> 15;
+  return (hash >>> 0) / 0x100000000;
 }
 
-function buildCandidates(bazi: ReturnType<typeof calcBazi>, gender: Gender): NameCandidate[] {
+const TONE_MARKS: Record<string, number> = {
+  ā: 1, ē: 1, ī: 1, ō: 1, ū: 1, ǖ: 1,
+  á: 2, é: 2, í: 2, ó: 2, ú: 2, ǘ: 2,
+  ǎ: 3, ě: 3, ǐ: 3, ǒ: 3, ǔ: 3, ǚ: 3,
+  à: 4, è: 4, ì: 4, ò: 4, ù: 4, ǜ: 4,
+};
+
+function pinyinTone(pinyin: string): number {
+  for (const char of pinyin) {
+    if (TONE_MARKS[char]) return TONE_MARKS[char];
+  }
+  return 0;
+}
+
+function pinyinBase(pinyin: string): string {
+  return pinyin
+    .replace(/[āáǎà]/g, 'a').replace(/[ēéěè]/g, 'e')
+    .replace(/[īíǐì]/g, 'i').replace(/[ōóǒò]/g, 'o')
+    .replace(/[ūúǔùǖǘǚǜ]/g, 'u');
+}
+
+function buildCandidates(
+  bazi: ReturnType<typeof calcBazi>,
+  gender: Gender,
+  surname: string,
+  preference: string,
+  wanted: number,
+): NameCandidate[] {
   const useGodEl = parseUseGodElement(bazi.useGod);
   const primaryPool = gender === 'male' ? MALE_CHARS : FEMALE_CHARS;
-  const characterIndex = new Map(dedupeCharacters([
-    ...Object.values(primaryPool).flat(),
-    ...Object.values(NEUTRAL_CHARS).flat(),
-  ]).map((entry) => [entry.char, entry]));
+  // 用神标签字池：性别池 20 字 + 中性池 10 字（去重后约 28 字），两字均命中用神标签。
+  const pool: PoolEntry[] = [];
+  const seenChars = new Set<string>();
+  for (const entry of primaryPool[useGodEl]) {
+    if (seenChars.has(entry.char)) continue;
+    seenChars.add(entry.char);
+    pool.push({ ...entry, source: 'curated-gender-pool' });
+  }
+  for (const entry of NEUTRAL_CHARS[useGodEl]) {
+    if (seenChars.has(entry.char)) continue;
+    seenChars.add(entry.char);
+    pool.push({ ...entry, source: 'curated-neutral-pool' });
+  }
 
-  return CURATED_PAIRS[gender][useGodEl].map(([first, second]) => {
-    const firstFacts = characterIndex.get(first);
-    const secondFacts = characterIndex.get(second);
-    const firstMeaningEn = CURATED_ENGLISH_MEANINGS[first];
-    const secondMeaningEn = CURATED_ENGLISH_MEANINGS[second];
-    if (!firstFacts || !secondFacts || !firstMeaningEn || !secondMeaningEn) {
-      throw new Error(`Naming dictionary is missing ${first}${second}`);
+  const curatedPairs = CURATED_PAIRS[gender][useGodEl];
+  const curatedPairKeys = new Set(curatedPairs.map(([a, b]) => a + b));
+  const curatedChars = new Set(curatedPairs.flat());
+  const surnameChars = new Set(Array.from(surname));
+  const seed = [
+    surname,
+    gender,
+    bazi.fourPillars.year.ganzhi,
+    bazi.fourPillars.month.ganzhi,
+    bazi.fourPillars.day.ganzhi,
+    bazi.fourPillars.hour.ganzhi,
+    bazi.dayMaster,
+    bazi.useGod,
+    bazi.inputSolar.year, bazi.inputSolar.month, bazi.inputSolar.day,
+    bazi.inputSolar.hour, bazi.inputSolar.minute,
+    preference,
+  ].join('|');
+
+  type Scored = { first: PoolEntry; second: PoolEntry; score: number };
+  const scored: Scored[] = [];
+  for (const first of pool) {
+    if (surnameChars.has(first.char)) continue;
+    for (const second of pool) {
+      if (first.char === second.char || surnameChars.has(second.char)) continue;
+      // 同音节（去声调同拼音）组合读起来易混，直接排除。
+      if (pinyinBase(first.pinyin) === pinyinBase(second.pinyin)) continue;
+      let score = seededUnit(`${seed}|${first.char}${second.char}`) * 100;
+      if (curatedPairKeys.has(first.char + second.char)) score += 18;
+      if (curatedChars.has(first.char)) score += 4;
+      if (curatedChars.has(second.char)) score += 4;
+      if (first.source === 'curated-neutral-pool') score -= 6;
+      if (second.source === 'curated-neutral-pool') score -= 6;
+      // 声调错落是普通话读音层面的编辑偏好，非姓名学结论。
+      score += pinyinTone(first.pinyin) !== pinyinTone(second.pinyin) ? 6 : -4;
+      if (preference) {
+        for (const entry of [first, second]) {
+          if (preference.includes(entry.char)) score += 25;
+          const keywords = entry.meaning.split(/[,，\s]+/).filter((word) => word.length >= 2);
+          if (keywords.some((word) => preference.includes(word))) score += 8;
+        }
+      }
+      scored.push({ first, second, score });
     }
-    const firstCharacter = { ...firstFacts, meaningEn: firstMeaningEn };
-    const secondCharacter = { ...secondFacts, meaningEn: secondMeaningEn };
+  }
+  scored.sort((a, b) => b.score - a.score);
+
+  // 贪心选取：候选之间不重复用字，保证 3 个候选彼此有区分度。
+  const picked: Scored[] = [];
+  const usedChars = new Set<string>();
+  for (const item of scored) {
+    if (picked.length >= wanted) break;
+    if (usedChars.has(item.first.char) || usedChars.has(item.second.char)) continue;
+    picked.push(item);
+    usedChars.add(item.first.char);
+    usedChars.add(item.second.char);
+  }
+  for (const item of scored) {
+    if (picked.length >= wanted) break;
+    if (!picked.includes(item)) picked.push(item);
+  }
+
+  return picked.map(({ first, second }) => {
+    const firstCharacter = { char: first.char, pinyin: first.pinyin, meaning: first.meaning, element: first.element, meaningEn: englishMeaningOf(first.char) };
+    const secondCharacter = { char: second.char, pinyin: second.pinyin, meaning: second.meaning, meaningEn: englishMeaningOf(second.char), element: second.element };
+    const basis = new Set<NameCandidate['selectionBasis'][number]>([
+      'use-god-tag',
+      first.source,
+      second.source,
+      'seeded-pool-combination',
+    ]);
     return {
-      name: first + second,
-      pinyin: `${firstFacts.pinyin} ${secondFacts.pinyin}`,
-      meaning: `${firstFacts.meaning} · ${secondFacts.meaning}`,
-      meaningEn: `${firstMeaningEn} · ${secondMeaningEn}`,
-      characters: [firstCharacter, secondCharacter],
-      elements: [firstFacts.element, secondFacts.element],
-      matchedUseGodCount: Number(firstFacts.element === useGodEl) + Number(secondFacts.element === useGodEl),
-      selectionBasis: ['use-god-tag', 'curated-gender-pool'],
+      name: first.char + second.char,
+      pinyin: `${first.pinyin} ${second.pinyin}`,
+      meaning: `${first.meaning} · ${second.meaning}`,
+      meaningEn: `${firstCharacter.meaningEn} · ${secondCharacter.meaningEn}`,
+      characters: [firstCharacter, secondCharacter] as [CandidateCharacter, CandidateCharacter],
+      elements: [first.element, second.element] as [Element, Element],
+      matchedUseGodCount: Number(first.element === useGodEl) + Number(second.element === useGodEl),
+      selectionBasis: Array.from(basis),
     };
   });
 }
@@ -455,7 +610,8 @@ export function suggestNames(
 ): NamingSuggestionResult {
   const minute = options?.minute ?? 0;
   const bazi = calcBazi(year, month, day, hour, minute, gender, 'clock', options);
-  const candidates = dedupe(buildCandidates(bazi, gender)).slice(0, count);
+  const wanted = Math.min(Math.max(count, 3), 9);
+  const candidates = dedupe(buildCandidates(bazi, gender, surname, options?.preference?.trim() ?? '', wanted)).slice(0, count);
   return {
     method: {
       id: NAMING_METHOD_VERSION,

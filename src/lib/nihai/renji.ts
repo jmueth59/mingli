@@ -7,10 +7,23 @@
  *
  * 核心理念：
  *   中医是物理医学，从物理的角度分析人的身体。
- *   学成者可从感冒治疗至肝癌。
+ *
+ * 医疗边界：本文件所载方剂、针灸穴位与适应症等内容仅供传统文化与
+ * 中医药历史研究参考，不构成医疗建议、诊断或治疗方案。方剂配伍、剂量
+ * 与针灸操作须由具备资质的专业医师结合个体情况指导；如有健康问题，
+ * 请及时咨询专业医疗机构，切勿自行配药、服药或施针。
+ * 对外呈现时须同步呈现 RENJI_MEDICAL_DISCLAIMER。
  */
 
 import type { NiModule, AcuExperience, TransNeedling, HantangFormula, ClassicFormula } from './types';
+
+/**
+ * 医疗边界声明（中英双语）：凡对外呈现本模块方剂/针灸数据时必须同步呈现。
+ */
+export const RENJI_MEDICAL_DISCLAIMER = {
+  zh: '本模块所载方剂、针灸穴位与适应症等内容仅供传统文化与中医药历史研究参考，不构成医疗建议、诊断或治疗方案。方剂配伍、剂量与针灸操作须由具备资质的专业医师结合个体情况指导；如有健康问题，请及时咨询专业医疗机构，切勿自行配药、服药或施针。',
+  en: 'The formulas, acupuncture points, and indications in this module are provided for traditional-culture and historical research reference only. They do not constitute medical advice, diagnosis, or a treatment plan. Formula composition, dosage, and acupuncture must be guided by qualified practitioners based on individual circumstances. For health concerns, consult a qualified medical institution promptly; do not self-prescribe, self-medicate, or perform acupuncture on yourself.',
+} as const;
 
 // ─── 人纪模块 ────────────────────────────────────────────
 export const RENJI_MODULES: NiModule[] = [
@@ -652,8 +665,10 @@ export const RENJI_STATS = {
   totalLessons: '150+集',
   completionYear: '2004-2005',
   learningOrder: ['针灸大成', '黄帝内经', '神农本草经', '伤寒论', '金匮要略'],
-  acuExperienceCount: 215,
-  transNeedlingCount: 31,
-  hantangFormulaCount: 100,
-  classicFormulaCount: 259,
+  // 以下均为本站实际收录条数（数组长度，脚本实数：120 / 31 / 97 / 25），
+  // 不是原体系宣称的总数。
+  acuExperienceCount: ACU_EXPERIENCES.length,
+  transNeedlingCount: TRANS_NEEDLING.length,
+  hantangFormulaCount: HANTANG_FORMULAS.length,
+  classicFormulaCount: CLASSIC_FORMULAS.length,
 };

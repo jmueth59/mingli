@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0a0a"/>
+      <stop offset="100%" stop-color="#1a1005"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="35%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#d97706" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+
+  <text x="100" y="380" font-family="Songti SC, SimSun, serif" font-size="320" fill="#d97706" opacity="0.85">历</text>
+
+  <text x="600" y="280" font-family="Songti SC, Noto Serif SC, serif" font-size="90" font-weight="700" fill="#fef3c7" letter-spacing="6">今日黄历</text>
+
+  <text x="600" y="350" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="32" font-weight="400" fill="#d97706" opacity="0.9">宜忌 · 冲煞 · 彭祖百忌</text>
+
+  <line x1="600" y1="400" x2="1100" y2="400" stroke="#d97706" stroke-width="2" opacity="0.4"/>
+
+  <text x="600" y="450" font-family="PingFang SC, Noto Sans SC, sans-serif" font-size="22" fill="#fef3c7" opacity="0.7">问卦 mingli · AI 命理解读师</text>
+
+  <text x="600" y="570" font-family="Georgia, monospace" font-size="20" fill="#d97706" opacity="0.8">mingli.dev</text>
+</svg>

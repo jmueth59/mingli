@@ -149,15 +149,22 @@ export function getFengshuiSections(mode: FengshuiMode, language?: string): read
   return SECTION_LABELS[mode][normalized];
 }
 
+// 统一免责行（三语原生，与 interpret/prompts.ts 的 INTERPRET_DISCLAIMER 同口径）
+const FENGSHUI_DISCLAIMER: Record<Language, string> = {
+  'zh-CN': '以上为传统文化参考，不构成医疗、法律、财务等专业建议。',
+  'zh-TW': '以上為傳統文化參考，不構成醫療、法律、財務等專業建議。',
+  en: 'The above is provided for traditional cultural reference only and does not constitute medical, legal, financial, or other professional advice.',
+};
+
 function buildSystem(mode: FengshuiMode, language?: string): string {
   const sections = getFengshuiSections(mode, language).map((section) => section.title).join('、');
   if (language === 'en') {
-    return `You explain a traditional Chinese spatial-culture reference tool. Use only the supplied structured facts.\n\nRules:\n- Separate computed facts, named cultural conventions, observation hypotheses, and reality checks.\n- Do not predict health, wealth, relationships, career, safety, or future events.\n- Do not prescribe beds, doors, desks, renovation directions, colors, objects, mirrors, charms, talismans, or ritual cures.\n- Do not invent citations, schools, measurements, dates, directions, or outcomes.\n- State missing evidence plainly.\n- Output exactly four plain-text sections in this order: ${sections}.`;
+    return `You explain a traditional Chinese spatial-culture reference tool. Use only the supplied structured facts.\n\nRules:\n- Separate computed facts, named cultural conventions, observation hypotheses, and reality checks.\n- Do not predict health, wealth, relationships, career, safety, or future events.\n- Do not prescribe beds, doors, desks, renovation directions, colors, objects, mirrors, charms, talismans, or ritual cures.\n- Do not invent citations, schools, measurements, dates, directions, or outcomes.\n- State missing evidence plainly.\n- Output exactly four plain-text sections in this order: ${sections}.\n- End the report with the following disclaimer as its own final line after the fourth section (not a fifth section, no heading, do not reword it): ${FENGSHUI_DISCLAIMER.en}`;
   }
   if (language === 'zh-TW') {
-    return `你負責解釋一項中國傳統空間文化參考工具，只能使用提供的結構化事實。\n\n規則：\n- 區分計算事實、文化名目、觀察假設和現實核對。\n- 不預測健康、財富、婚戀、事業、安全或未來事件。\n- 不指定床、門、書桌、裝修方位、顏色、物件、鏡子、符咒或儀式化解。\n- 不編造引文、流派、測量、日期、方位或結果。\n- 明確說明缺失證據。\n- 嚴格按以下順序輸出四段純文字：${sections}。`;
+    return `你負責解釋一項中國傳統空間文化參考工具，只能使用提供的結構化事實。\n\n規則：\n- 區分計算事實、文化名目、觀察假設和現實核對。\n- 不預測健康、財富、婚戀、事業、安全或未來事件。\n- 不指定床、門、書桌、裝修方位、顏色、物件、鏡子、符咒或儀式化解。\n- 不編造引文、流派、測量、日期、方位或結果。\n- 明確說明缺失證據。\n- 嚴格按以下順序輸出四段純文字：${sections}。\n- 報告正文末尾（第四段之後，不另設第五段、不加標題）另起一行，原樣帶上這一行免責聲明，不要改寫：${FENGSHUI_DISCLAIMER['zh-TW']}`;
   }
-  return `你负责解释一项中国传统空间文化参考工具，只能使用提供的结构化事实。\n\n规则：\n- 区分计算事实、文化名目、观察假设和现实核对。\n- 不预测健康、财富、婚恋、事业、安全或未来事件。\n- 不指定床、门、书桌、装修方位、颜色、物件、镜子、符咒或仪式化解。\n- 不编造引文、流派、测量、日期、方位或结果。\n- 明确说明缺失证据。\n- 严格按以下顺序输出四段纯文本：${sections}。`;
+  return `你负责解释一项中国传统空间文化参考工具，只能使用提供的结构化事实。\n\n规则：\n- 区分计算事实、文化名目、观察假设和现实核对。\n- 不预测健康、财富、婚恋、事业、安全或未来事件。\n- 不指定床、门、书桌、装修方位、颜色、物件、镜子、符咒或仪式化解。\n- 不编造引文、流派、测量、日期、方位或结果。\n- 明确说明缺失证据。\n- 严格按以下顺序输出四段纯文本：${sections}。\n- 报告正文末尾（第四段之后，不另设第五段、不加标题）另起一行，原样带上这一行免责声明，不要改写：${FENGSHUI_DISCLAIMER['zh-CN']}`;
 }
 
 function dataPrompt(label: string, data: unknown, question?: string): string {

@@ -1,8 +1,9 @@
 /**
- * 古籍原典查询库 — 类型定义
+ * 经典主题改写摘要查询库 — 类型定义
  *
- * 设计：所有古籍以 JSON 静态数据打包到代码（公版无版权风险）
- * Next.js 启动时一次性加载到内存，零 DB 依赖
+ * 收录文本为现代仿古改写摘要，非古籍原文逐字收录；
+ * 来源与版权状态以实际撰写来源为准，不得以「公版原文」名义呈现。
+ * 数据静态打包，Next.js 启动时一次性加载到内存，零 DB 依赖。
  */
 
 export interface Paragraph {
@@ -10,7 +11,7 @@ export interface Paragraph {
   id: string;
   /** 段落序号（章节内） */
   idx: number;
-  /** 段落原文（古文） */
+  /** 段落文本（现代仿古改写摘要，非古籍原文逐字收录） */
   text: string;
   /** 现代翻译（可选，未来填充） */
   translation?: string;
@@ -37,7 +38,7 @@ export interface Book {
   author: string;
   /** 简介 */
   intro: string;
-  /** 总字数（粗略）*/
+  /** 本站收录字数：段落 text 字符数（含标点），脚本实数；非原书字数 */
   wordCount: number;
   chapters: Chapter[];
 }
@@ -49,6 +50,6 @@ export interface SearchHit {
   paragraphId: string;
   /** 高亮片段（含 <mark> 标签） */
   snippet: string;
-  /** 原文 */
+  /** 段落文本（现代仿古改写摘要） */
   text: string;
 }

@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { type BaziResult } from "@/lib/bazi/bazi";
-import { useLang, t } from "@/lib/i18n";
+import { toTraditional, useLang, t } from "@/lib/i18n";
+import { PaywallNote } from "@/components/paywall-note";
 
 const ELEMENT_COLOR: Record<string, string> = {
   '木': '#22c55e',
@@ -17,19 +18,19 @@ const ELEMENT_COLOR: Record<string, string> = {
 };
 
 const CITY_PRESETS = [
-  { label: "北京 Beijing", longitude: 116.4 },
-  { label: "上海 Shanghai", longitude: 121.47 },
-  { label: "广州 Guangzhou", longitude: 113.26 },
-  { label: "深圳 Shenzhen", longitude: 114.06 },
-  { label: "成都 Chengdu", longitude: 104.07 },
-  { label: "重庆 Chongqing", longitude: 106.55 },
-  { label: "西安 Xi'an", longitude: 108.94 },
-  { label: "杭州 Hangzhou", longitude: 120.16 },
-  { label: "南京 Nanjing", longitude: 118.8 },
-  { label: "武汉 Wuhan", longitude: 114.31 },
-  { label: "香港 Hong Kong", longitude: 114.17 },
-  { label: "台北 Taipei", longitude: 121.56 },
-  { label: "新加坡 Singapore", longitude: 103.85 },
+  { zh: "北京", tw: "北京", en: "Beijing", longitude: 116.4 },
+  { zh: "上海", tw: "上海", en: "Shanghai", longitude: 121.47 },
+  { zh: "广州", tw: "廣州", en: "Guangzhou", longitude: 113.26 },
+  { zh: "深圳", tw: "深圳", en: "Shenzhen", longitude: 114.06 },
+  { zh: "成都", tw: "成都", en: "Chengdu", longitude: 104.07 },
+  { zh: "重庆", tw: "重慶", en: "Chongqing", longitude: 106.55 },
+  { zh: "西安", tw: "西安", en: "Xi'an", longitude: 108.94 },
+  { zh: "杭州", tw: "杭州", en: "Hangzhou", longitude: 120.16 },
+  { zh: "南京", tw: "南京", en: "Nanjing", longitude: 118.8 },
+  { zh: "武汉", tw: "武漢", en: "Wuhan", longitude: 114.31 },
+  { zh: "香港", tw: "香港", en: "Hong Kong", longitude: 114.17 },
+  { zh: "台北", tw: "台北", en: "Taipei", longitude: 121.56 },
+  { zh: "新加坡", tw: "新加坡", en: "Singapore", longitude: 103.85 },
 ];
 
 function formatTime(hour: number, minute: number) {
@@ -54,12 +55,16 @@ export function BaziClient() {
   const [interpretation, setInterpretation] = useState('');
   const [interpretLoading, setInterpretLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [paywall, setPaywall] = useState(false);
+  // 三语: zh/en 手写, zh-TW 繁化 (与 tool-intro 的 c() 模式一致)
+  const c = (zh: string, en: string) =>
+    lang === "en" ? en : lang === "zh-TW" ? toTraditional(zh) : zh;
 
   async function cast() {
     setError(null);
     // 解析 + 校验 (允许空,提交时校验)
     if (yearStr === "" || monthStr === "" || dayStr === "") {
-      setError(lang === "en" ? "Please fill in year/month/day" : "请输入完整年/月/日");
+      setError(c("请输入完整年/月/日", "Please fill in year/month/day"));
       return;
     }
     const year = Number(yearStr);
@@ -69,27 +74,27 @@ export function BaziClient() {
     const minute = Number(minuteStr);
     const longitude = Number(longitudeStr);
     if (!Number.isInteger(year) || year < 1900 || year > 2100) {
-      setError(lang === "en" ? "Year should be 1900-2100" : "年份须在 1900-2100 之间");
+      setError(c("年份须在 1900-2100 之间", "Year should be 1900-2100"));
       return;
     }
     if (!Number.isInteger(month) || month < 1 || month > 12) {
-      setError(lang === "en" ? "Month should be 1-12" : "月份须在 1-12 之间");
+      setError(c("月份须在 1-12 之间", "Month should be 1-12"));
       return;
     }
     if (!Number.isInteger(day) || day < 1 || day > 31) {
-      setError(lang === "en" ? "Day should be 1-31" : "日期须在 1-31 之间");
+      setError(c("日期须在 1-31 之间", "Day should be 1-31"));
       return;
     }
     if (!Number.isInteger(hour) || hour < 0 || hour > 23) {
-      setError(lang === "en" ? "Hour should be 0-23" : "小时须在 0-23 之间");
+      setError(c("小时须在 0-23 之间", "Hour should be 0-23"));
       return;
     }
     if (!Number.isInteger(minute) || minute < 0 || minute > 59) {
-      setError(lang === "en" ? "Minute should be 0-59" : "分钟须在 0-59 之间");
+      setError(c("分钟须在 0-59 之间", "Minute should be 0-59"));
       return;
     }
     if (trueSolarTime && (Number.isNaN(longitude) || longitude < -180 || longitude > 180)) {
-      setError(lang === "en" ? "Longitude should be -180 to 180" : "经度须在 -180 到 180 之间");
+      setError(c("经度须在 -180 到 180 之间", "Longitude should be -180 to 180"));
       return;
     }
     setBazi(null);
@@ -113,7 +118,7 @@ export function BaziClient() {
         }),
       });
       const data = await r.json();
-      if (!r.ok) throw new Error(data.error || '排盘失败');
+      if (!r.ok) throw new Error(data.message || data.error || c('排盘失败', 'Failed to cast the chart'));
       setBazi(data.bazi);
       setReadingId(data.readingId);
     } catch (e) {
@@ -127,6 +132,7 @@ export function BaziClient() {
     if (!bazi || !readingId) return;
     setInterpretLoading(true);
     setError(null);
+    setPaywall(false);
     try {
       const r = await fetch('/api/bazi/interpret', {
         method: 'POST',
@@ -140,12 +146,13 @@ export function BaziClient() {
         }),
       });
       if (r.status === 402) {
-        window.location.href = "/pricing";
+        // 额度不足: 页内展示付费墙, 不跳转, 保留表单与已排盘面
+        setPaywall(true);
         return;
       }
       if (!r.ok || !r.body) {
         const data = await r.json().catch(() => ({}));
-        throw new Error(data.error || '解读失败');
+        throw new Error(data.message || data.error || c('解读失败', 'Reading failed'));
       }
       const reader = r.body.getReader();
       const decoder = new TextDecoder();
@@ -216,14 +223,14 @@ export function BaziClient() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="hour" className="text-xs mb-1 block">
-                {lang === "en" ? "Hour (0-23)" : "出生小时 (0-23)"}
+                {c("出生小时 (0-23)", "Hour (0-23)")}
               </Label>
               <Input id="hour" type="number" value={hourStr} min={0} max={23}
                 onChange={(e) => setHourStr(e.target.value)} />
             </div>
             <div>
               <Label htmlFor="minute" className="text-xs mb-1 block">
-                {lang === "en" ? "Minute" : "分钟"}
+                {c("分钟", "Minute")}
               </Label>
               <Input id="minute" type="number" value={minuteStr} min={0} max={59}
                 onChange={(e) => setMinuteStr(e.target.value)} />
@@ -238,13 +245,13 @@ export function BaziClient() {
                 onChange={(e) => setTrueSolarTime(e.target.checked)}
                 className="h-4 w-4 accent-brand"
               />
-              <span>{lang === "en" ? "Use true solar time" : "使用真太阳时校正"}</span>
+              <span>{c("使用真太阳时校正", "Use true solar time")}</span>
             </label>
             {trueSolarTime && (
               <div className="grid gap-3 md:grid-cols-2">
                 <div>
                   <Label htmlFor="birth-city" className="text-xs mb-1 block">
-                    {lang === "en" ? "Birth city preset" : "出生城市预设"}
+                    {c("出生城市预设", "Birth city preset")}
                   </Label>
                   <select
                     id="birth-city"
@@ -256,9 +263,9 @@ export function BaziClient() {
                     className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm"
                   >
                     {CITY_PRESETS.map((city) => (
-                      <option key={city.label} value={String(city.longitude)}>{city.label}</option>
+                      <option key={city.en} value={String(city.longitude)}>{lang === "en" ? city.en : lang === "zh-TW" ? `${city.tw} ${city.en}` : `${city.zh} ${city.en}`}</option>
                     ))}
-                    <option value="custom">{lang === "en" ? "Custom longitude" : "手动填写经度"}</option>
+                    <option value="custom">{c("手动填写经度", "Custom longitude")}</option>
                   </select>
                 </div>
                 <div>
@@ -299,17 +306,17 @@ export function BaziClient() {
           <Card className="mb-6">
             <CardContent className="pt-6">
               <div className="text-center mb-4">
-                <div className="text-xs text-muted-foreground">{bazi.lunar.yearInChinese}年生</div>
+                <div className="text-xs text-muted-foreground">{bazi.lunar.yearInChinese}{c("年生", " year")}</div>
                 <div className="font-heading text-2xl mt-1">
                   {bazi.fourPillars.year.ganzhi} · {bazi.fourPillars.month.ganzhi} · {bazi.fourPillars.day.ganzhi} · {bazi.fourPillars.hour.ganzhi}
                 </div>
                 <div className="text-sm text-muted-foreground mt-1">
-                  纳音: {bazi.yearNayin}
+                  {c("纳音", "Na Yin")}: {bazi.yearNayin}
                 </div>
                 {bazi.timeAdjustment?.enabled && (
                   <div className="mt-3 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">
                     <div>
-                      {lang === "en" ? "True solar time" : "真太阳时"}:
+                      {c("真太阳时", "True solar time")}:
                       {" "}
                       {bazi.inputSolar.year}-{bazi.inputSolar.month}-{bazi.inputSolar.day}
                       {" "}
@@ -320,11 +327,11 @@ export function BaziClient() {
                       {formatTime(bazi.solar.hour, bazi.solar.minute)}
                     </div>
                     <div className="mt-1 text-amber-100/70">
-                      {lang === "en" ? "Longitude correction" : "经度校正"} {bazi.timeAdjustment.longitudeCorrectionMinutes} min ·
+                      {c("经度校正", "Longitude correction")} {bazi.timeAdjustment.longitudeCorrectionMinutes} min ·
                       {" "}
-                      {lang === "en" ? "Equation of time" : "均时差"} {bazi.timeAdjustment.equationOfTimeMinutes} min ·
+                      {c("均时差", "Equation of time")} {bazi.timeAdjustment.equationOfTimeMinutes} min ·
                       {" "}
-                      {lang === "en" ? "Total" : "总校正"} {bazi.timeAdjustment.totalCorrectionMinutes} min
+                      {c("总校正", "Total correction")} {bazi.timeAdjustment.totalCorrectionMinutes} min
                     </div>
                   </div>
                 )}
@@ -340,7 +347,7 @@ export function BaziClient() {
                   return (
                     <div key={k} className="border border-border/40 rounded-lg p-2">
                       <div className="text-[10px] text-muted-foreground mb-1">
-                        {k === 'year' ? '年柱' : k === 'month' ? '月柱' : k === 'day' ? '日柱' : '时柱'}
+                        {k === 'year' ? c('年柱', 'Year') : k === 'month' ? c('月柱', 'Month') : k === 'day' ? c('日柱', 'Day') : c('时柱', 'Hour')}
                       </div>
                       <div className="font-heading text-lg" style={{ color: el }}>{p.gan}</div>
                       <div className="font-heading text-lg" style={{ color: el }}>{p.zhi}</div>
@@ -354,26 +361,26 @@ export function BaziClient() {
               {/* 日主 + 旺衰 + 用神 */}
               <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-2 text-center text-xs">
                 <div className="bg-muted/40 rounded p-2">
-                  <div className="text-muted-foreground">日主</div>
+                  <div className="text-muted-foreground">{c("日主", "Day Master")}</div>
                   <div className="font-semibold mt-1" style={{ color: ELEMENT_COLOR[bazi.dayMasterElement] }}>{bazi.dayMaster}·{bazi.dayMasterElement}</div>
                 </div>
                 <div className="bg-muted/40 rounded p-2">
-                  <div className="text-muted-foreground">旺衰</div>
+                  <div className="text-muted-foreground">{c("旺衰", "Strength")}</div>
                   <div className="font-semibold mt-1">{bazi.strongWeak}</div>
                 </div>
                 <div className="bg-muted/40 rounded p-2">
-                  <div className="text-muted-foreground">用神</div>
+                  <div className="text-muted-foreground">{c("用神", "Useful Element")}</div>
                   <div className="font-semibold mt-1 text-emerald-400">{bazi.useGod}</div>
                 </div>
                 <div className="bg-muted/40 rounded p-2">
-                  <div className="text-muted-foreground">忌神</div>
+                  <div className="text-muted-foreground">{c("忌神", "Avoid Element")}</div>
                   <div className="font-semibold mt-1 text-red-400">{bazi.avoidGod}</div>
                 </div>
               </div>
 
               {/* 五行 */}
               <div className="mt-4">
-                <div className="text-xs text-muted-foreground mb-2 text-center">五行分布</div>
+                <div className="text-xs text-muted-foreground mb-2 text-center">{c("五行分布", "Five Elements")}</div>
                 <div className="grid grid-cols-5 gap-1 text-center text-xs">
                   {(['木','火','土','金','水'] as const).map((el) => (
                     <div key={el} className="border border-border/40 rounded p-2">
@@ -386,7 +393,7 @@ export function BaziClient() {
 
               {/* 大运 */}
               <div className="mt-4">
-                <div className="text-xs text-muted-foreground mb-2 text-center">大运 (前 8 步)</div>
+                <div className="text-xs text-muted-foreground mb-2 text-center">{c("大运 (前 8 步)", "Luck Cycles (first 8)")}</div>
                 <div className="grid grid-cols-4 md:grid-cols-8 gap-1 text-center text-[11px]">
                   {bazi.dayun.map((d) => {
                     const el = ELEMENT_COLOR[
@@ -394,7 +401,7 @@ export function BaziClient() {
                     ] || '#fff';
                     return (
                       <div key={d.age} className="border border-border/40 rounded p-1.5">
-                        <div className="text-muted-foreground">{d.age}岁</div>
+                        <div className="text-muted-foreground">{d.age}{c("岁", " yrs")}</div>
                         <div className="font-heading text-base" style={{ color: el }}>{d.ganzhi}</div>
                       </div>
                     );
@@ -404,6 +411,8 @@ export function BaziClient() {
             </CardContent>
           </Card>
 
+          {paywall && <PaywallNote className="mb-6" />}
+
           {/* 解读按钮 */}
           {!interpretation && !interpretLoading && (
             <Button onClick={interpret} className="w-full bg-brand text-brand-foreground mb-6" size="lg">
@@ -412,13 +421,13 @@ export function BaziClient() {
           )}
 
           {interpretLoading && !interpretation && (
-            <div className="text-center py-4 text-muted-foreground text-sm mb-6">解盘生成中...</div>
+            <div className="text-center py-4 text-muted-foreground text-sm mb-6">{c("解盘生成中...", "Generating the reading...")}</div>
           )}
 
           {interpretation && (
             <Card className="mb-6">
               <CardContent className="pt-6">
-                <div className="text-xs text-muted-foreground mb-2">AI 解读</div>
+                <div className="text-xs text-muted-foreground mb-2">{c("AI 解读", "AI Reading")}</div>
                 <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap font-serif leading-relaxed">
                   {interpretation}
                 </div>
