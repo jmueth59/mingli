@@ -1,8 +1,9 @@
 /**
- * 古籍原典查询库 — 入口
+ * 经典主题改写摘要查询库 — 入口
  *
- * 加载所有古籍数据 + 提供查询/搜索 API
- * 数据为 JSON 静态打包，零 DB 依赖、零网络请求
+ * 加载三书主题摘要数据 + 提供查询/搜索 API。
+ * 收录文本为现代仿古改写摘要，非古籍原文逐字收录。
+ * 数据静态打包，零 DB 依赖、零网络请求。
  */
 
 import type { Book, SearchHit } from './types';
@@ -10,7 +11,7 @@ import { guSuiFu } from './data/gusuifu';
 import { ziWeiQuanJi } from './data/quanji';
 import { ziWeiQuanShu } from './data/quanshu';
 
-/** 所有已收录古籍 */
+/** 所有已收录的经典主题摘要（现代仿古改写，非原文） */
 export const ALL_BOOKS: Book[] = [
   guSuiFu,
   ziWeiQuanJi,

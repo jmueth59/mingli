@@ -37,7 +37,7 @@ interface Candidate {
 
 interface NamingResult {
   method: {
-    id: "curated-character-tags-v1";
+    id: "curated-character-tags-v2";
     evidenceGrade: "product-convention";
     characterElementBasis: "editorial-tags-not-universal-fact";
     fiveGridUsed: false;

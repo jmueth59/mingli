@@ -8,11 +8,19 @@
  *   天纪 —— 上知天文（紫微斗数、易经、堪舆、推命、面相、测字）
  *   地纪 —— 下知地理（国家地理志、风水与国运）
  *   人纪 —— 中知人事（针灸、黄帝内经、神农本草经、伤寒论、金匮要略）
+ *
+ * 医疗边界：人纪所载方剂、针灸穴位与适应症等内容仅供传统文化与
+ * 中医药历史研究参考，不构成医疗建议、诊断或治疗方案。方剂配伍、剂量
+ * 与针灸操作须由具备资质的专业医师结合个体情况指导；如有健康问题，
+ * 请及时咨询专业医疗机构，切勿自行配药、服药或施针。
+ * 对外呈现时须同步呈现 RENJI_MEDICAL_DISCLAIMER。
+ * 注：传记部分涉及原体系的数字（如汉唐方、经典配方总数）为历史叙述，
+ * 本站实际收录条数以 RENJI_STATS 为准。
  */
 
 export * from './types';
 export { TIANJI_MODULES, HEXAGRAMS, FENGSHUI_ENTRIES, TIANJI_EPISODES, TIANJI_QUOTES, TIANJI_STATS } from './tianji';
-export { RENJI_MODULES, ACU_EXPERIENCES, TRANS_NEEDLING, HANTANG_FORMULAS, CLASSIC_FORMULAS, RENJI_STATS } from './renji';
+export { RENJI_MODULES, ACU_EXPERIENCES, TRANS_NEEDLING, HANTANG_FORMULAS, CLASSIC_FORMULAS, RENJI_STATS, RENJI_MEDICAL_DISCLAIMER } from './renji';
 export { DIJI_MODULES, DIJI_STATS } from './diji';
 
 /** 倪海厦完整传记 */

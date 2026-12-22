@@ -11,11 +11,16 @@ export function ToolIntro({
   outputEn,
   timeZh,
   timeEn,
+  noteZh,
+  noteEn,
 }: {
   outputZh: string;
   outputEn: string;
-  timeZh: string;
-  timeEn: string;
+  timeZh?: string;
+  timeEn?: string;
+  // 扣点明示覆盖: 免费页/每 tab 扣点/深度报告共扣 3 次等特殊口径; 不传则用默认「AI 解读扣 1 次」
+  noteZh?: string;
+  noteEn?: string;
 }) {
   const lang = useLang();
   const c = (zh: string, en: string) =>
@@ -27,9 +32,11 @@ export function ToolIntro({
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-brand/25 bg-card/60 px-4 py-3 text-xs md:text-sm text-muted-foreground">
         <span className="text-foreground">{c(outputZh, outputEn)}</span>
-        <span>{c(timeZh, timeEn)}</span>
+        {timeZh && timeEn ? <span>{c(timeZh, timeEn)}</span> : null}
         <span className="text-brand">
-          {c("排盘免费 · AI 解读扣 1 次（Pro 不扣）", "Charting free · AI reading 1 credit (Pro unlimited)")}
+          {noteZh && noteEn
+            ? c(noteZh, noteEn)
+            : c("排盘免费 · AI 解读扣 1 次（Pro 不扣）", "Charting free · AI reading 1 credit (Pro unlimited)")}
         </span>
         <Link href="/pricing" className="ml-auto shrink-0 underline transition-colors hover:text-jade">
           {c("定价", "Pricing")}

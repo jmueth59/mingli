@@ -73,7 +73,7 @@ export interface NamingContext {
   mode: 'naming';
   question: string;
   method: {
-    id: 'curated-character-tags-v1';
+    id: 'curated-character-tags-v2';
     evidenceGrade: 'product-convention';
     characterElementBasis: 'editorial-tags-not-universal-fact';
     fiveGridUsed: false;
@@ -464,13 +464,37 @@ function languageGuard(language?: string): string {
   ].join('\n');
 }
 
-function applyLanguageGuard(prompt: { system: string; user: string }, language?: string): { system: string; user: string } {
+// 统一免责行（主解读 12 mode 共用口径）：风水/姻缘在各自三语原生 prompt 中
+// 写同一句的三语版，此处只负责周易/灵签/八字/起名/解梦 5 个主 mode，
+// 避免经 buildInterpretPrompt 转发时重复注入。
+export const INTERPRET_DISCLAIMER = {
+  zh: '以上为传统文化参考，不构成医疗、法律、财务等专业建议。',
+  'zh-TW': '以上為傳統文化參考，不構成醫療、法律、財務等專業建議。',
+  en: 'The above is provided for traditional cultural reference only and does not constitute medical, legal, financial, or other professional advice.',
+} as const;
+
+function disclaimerInstruction(language?: string): string {
+  if (language === 'en') {
+    return `End the report with the following disclaimer as its own final line after the fourth section (not a fifth section, no heading, do not reword it): ${INTERPRET_DISCLAIMER.en}`;
+  }
+  if (language === 'zh-TW') {
+    return `報告正文末尾（第四段之後，不另設第五段、不加標題）另起一行，原樣帶上這一行免責聲明，不要改寫：${INTERPRET_DISCLAIMER['zh-TW']}`;
+  }
+  return `报告正文末尾（第四段之后，不另设第五段、不加标题）另起一行，原样带上这一行免责声明，不要改写：${INTERPRET_DISCLAIMER.zh}`;
+}
+
+function applyLanguageGuard(
+  prompt: { system: string; user: string },
+  language?: string,
+  includeDisclaimer = true,
+): { system: string; user: string } {
   const guard = languageGuard(language);
   const currentDate = buildCurrentDatePrompt(language);
   const label = language === 'en' ? 'Output Language Constraint' : language === 'zh-TW' ? '輸出語言約束' : '输出语言约束';
   const dateLabel = language === 'en' ? 'Current Date Context' : language === 'zh-TW' ? '當前日期依據' : '当前日期依据';
+  const disclaimer = includeDisclaimer ? `\n\n${disclaimerInstruction(language)}` : '';
   return {
-    system: `${prompt.system}\n\n${guard}\n\n${currentDate}`,
+    system: `${prompt.system}${disclaimer}\n\n${guard}\n\n${currentDate}`,
     user: `【${label}】\n${guard}\n\n【${dateLabel}】\n${currentDate}\n\n${prompt.user}`,
   };
 }
@@ -482,25 +506,25 @@ export function buildInterpretPrompt(ctx: InterpretContext, language?: string): 
   if (ctx.mode === 'naming') return applyLanguageGuard(buildNamingPrompt(ctx, language), language);
   if (ctx.mode === 'dream') return applyLanguageGuard(buildDreamPrompt(ctx, language), language);
   if (ctx.mode === 'yinyuan-red') {
-    return applyLanguageGuard(buildRedPrompt(ctx, language), language);
+    return applyLanguageGuard(buildRedPrompt(ctx, language), language, false);
   }
   if (ctx.mode === 'fengshui-bazhai') {
-    return applyLanguageGuard(buildBazhaiPrompt(ctx, language), language);
+    return applyLanguageGuard(buildBazhaiPrompt(ctx, language), language, false);
   }
   if (ctx.mode === 'fengshui-house') {
-    return applyLanguageGuard(buildHousePrompt(ctx, language), language);
+    return applyLanguageGuard(buildHousePrompt(ctx, language), language, false);
   }
   if (ctx.mode === 'fengshui-date') {
-    return applyLanguageGuard(buildDatePrompt(ctx, language), language);
+    return applyLanguageGuard(buildDatePrompt(ctx, language), language, false);
   }
   if (ctx.mode === 'fengshui-sha') {
-    return applyLanguageGuard(buildShaPrompt(ctx, language), language);
+    return applyLanguageGuard(buildShaPrompt(ctx, language), language, false);
   }
   if (ctx.mode === 'fengshui-bazi') {
-    return applyLanguageGuard(buildBaziFengshuiPrompt(ctx, language), language);
+    return applyLanguageGuard(buildBaziFengshuiPrompt(ctx, language), language, false);
   }
   if (ctx.mode === 'fengshui-flying-star') {
-    return applyLanguageGuard(buildFlyingStarPrompt(ctx, language), language);
+    return applyLanguageGuard(buildFlyingStarPrompt(ctx, language), language, false);
   }
   return applyLanguageGuard({ system: '', user: '' }, language);
 }

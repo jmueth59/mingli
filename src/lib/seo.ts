@@ -26,12 +26,6 @@ const PAGES: Record<string, PageSEO> = {
     keywords: ["问卦", "八卦", "玄学", "AI", "周易", "命理"],
     path: "/",
   },
-  home: {
-    title: "问卦 mingli — 命理 AI 解读师 · 周易/紫微/八字/灵签/起名",
-    description: "基于倪海厦《天纪》体系的 AI 命理解读平台。周易六爻 · 紫微斗数 · 八字命盘 · 灵签 · 智能起名 — 5 大工具,海外华人专业命理选择。问一卦,知进退。",
-    keywords: ["周易", "紫微", "八字", "灵签", "起名", "命理", "AI 解读", "倪海厦"],
-    path: "/home",
-  },
   hexagram: {
     title: "周易金钱卦 · 在线起卦 AI 辅助解读",
     description: "三枚铜钱自下而上起六爻,呈现本卦、动爻、变卦与卦辞爻辞,由 AI 辅助梳理当下处境、变化与行动边界。",
@@ -64,7 +58,7 @@ const PAGES: Record<string, PageSEO> = {
   },
   my: {
     title: "我的解读 · 历史记录",
-    description: "查看你所有的周易起卦、紫微排盘、八字解盘、灵签解签、起名记录。登录后永久保存,支持历史查询。",
+    description: "查看周易起卦、紫微排盘、八字解盘、灵签解签与起名记录；保存排盘与解读历史，可随时删除。",
     keywords: ["历史记录", "我的解读", "命理记录", "账号中心"],
     path: "/my",
   },
@@ -76,7 +70,7 @@ const PAGES: Record<string, PageSEO> = {
   },
   huangli: {
     title: "今日黄历 · 传统历法字段参考",
-    description: "查询 lunar-javascript 1.7.7 提供的宜忌、十二时辰、冲煞、二十八宿与彭祖百忌字段，仅作传统文化参考，不构成预测或现实建议。",
+    description: "查询今日宜忌、十二时辰、冲煞、二十八宿与彭祖百忌等传统历法字段，仅作传统文化参考，不构成预测或现实建议。",
     keywords: ["黄历", "传统历法", "今日黄历", "宜忌", "十二时辰", "冲煞", "二十八宿", "彭祖百忌", "Chinese almanac", "huangli"],
     path: "/huangli",
   },
@@ -106,7 +100,7 @@ const PAGES: Record<string, PageSEO> = {
   },
   pricing: {
     title: "定价 · 注册送 5 次免费解读，Pro $4.99/月",
-    description: "问卦 mingli 定价：注册送 5 次 AI 解读（30 天有效），每日签到 +2 次；Pro 月卡 $4.99 无限 AI 解读，按月计费可取消续费。",
+    description: "问卦 mingli 定价：注册送 5 次 AI 解读（约 30 天有效，每次发放顺延），每日签到 +2 次；Pro 月卡 $4.99 无限 AI 解读，含紫微深度报告。",
     keywords: ["命理价格", "AI 解读价格", "Pro 订阅", "免费解读", "mingli pricing"],
     path: "/pricing",
   },
@@ -116,6 +110,12 @@ const PAGES: Record<string, PageSEO> = {
     keywords: ["八宅命卦", "家居风水", "住宅坐向", "十二建星", "空间观察", "五行主题", "Bazhai", "Feng Shui", "Ming Gua", "home orientation"],
     path: "/fengshui",
   },
+  "ziwei-deep": {
+    title: "紫微深度报告 · 八字紫微综合印证",
+    description: "八字分析、紫微分析与综合长文三步印证的完整深度报告。完整报告共扣 3 次 AI 额度（每步 1 次），Pro 会员不扣。",
+    keywords: ["紫微深度报告", "八字紫微", "综合印证", "命盘报告", "紫微斗数", "八字分析"],
+    path: "/ziwei-deep",
+  },
 };
 
 export function pageMetadata(key: keyof typeof PAGES): Metadata {
@@ -123,7 +123,7 @@ export function pageMetadata(key: keyof typeof PAGES): Metadata {
   const url = `${SITE_URL}${p.path}`;
   const fullTitle = p.title.includes(SITE_NAME) ? p.title : `${p.title} — ${SITE_NAME}`;
   // 主页/引导页用 og-image.svg, 各页用 og-{slug}.svg
-  const ogImage = p.image || (p.path === "/" || p.path === "/home" ? "/og-image.svg" : `/og-${p.path.replace(/^\//, "")}.svg`);
+  const ogImage = p.image || (p.path === "/" ? "/og-image.svg" : `/og-${p.path.replace(/^\//, "")}.svg`);
 
   return {
     // 用 absolute 跳过 layout template (避免重复 SITE_NAME)

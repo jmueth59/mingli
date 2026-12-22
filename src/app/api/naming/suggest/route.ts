@@ -135,6 +135,7 @@ export async function POST(req: NextRequest) {
       trueSolarTime,
       longitude,
       standardMeridian,
+      preference: question,
     });
     const result = {
       method: suggestion.method,
