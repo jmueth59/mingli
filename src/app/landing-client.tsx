@@ -397,6 +397,35 @@ export function LandingClient() {
         </p>
       </section>
 
+      {/* ===== 内容库 (P2 SEO 长尾入口) ===== */}
+      <section className="mx-auto w-full max-w-5xl px-4 py-16 md:py-20">
+        <SectionTitle zh="内容库" en="Library" c={c} />
+        <p className="mx-auto mt-3 max-w-2xl text-center text-sm leading-relaxed text-muted-foreground">
+          {c(
+            "免登录可读：六十四卦与 50 支签诗逐条详解、十二生肖、黄历日期查询与命理科普。",
+            "Free to read, no sign-in: all 64 hexagrams, 50 verses, 12 zodiac signs, almanac by date and beginner guides.",
+          )}
+        </p>
+        <div className="mt-10 grid gap-3 sm:grid-cols-2 md:grid-cols-5">
+          {[
+            { href: "/gua", zh: "六十四卦详解", en: "64 Hexagrams", subZh: "卦辞爻辞 · 变卦对照", subEn: "Judgments & lines" },
+            { href: "/lingqian", zh: "灵签详解", en: "50 Verses", subZh: "50 支文化签诗逐签解", subEn: "Verse by verse" },
+            { href: "/shengxiao", zh: "十二生肖", en: "12 Zodiac Signs", subZh: "性格事业 · 民间说法", subEn: "Character & folk notes" },
+            { href: "/riqi", zh: "黄历查询", en: "Almanac by Date", subZh: "未来三十天宜忌", subEn: "Next 30 days" },
+            { href: "/zhishi", zh: "命理科普", en: "Guides", subZh: "周易八字紫微入门", subEn: "Beginner guides" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="rounded-xl border border-foreground/10 bg-card/50 px-4 py-5 text-center transition-colors hover:border-brand/50"
+            >
+              <span className="block font-heading text-base text-foreground">{c(item.zh, item.en)}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">{c(item.subZh, item.subEn)}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {/* ===== FAQ ===== */}
       <section className="mx-auto w-full max-w-3xl px-4 py-16 md:py-20">
         <SectionTitle zh="常见问题" en="FAQ" c={c} />
