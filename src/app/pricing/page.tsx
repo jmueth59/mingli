@@ -20,7 +20,7 @@ export default function PricingPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-[1.1fr_0.9fr]">
+      <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader>
             <CardTitle className="font-heading text-2xl">{c("Pro 月卡", "Pro Monthly")}</CardTitle>
@@ -69,8 +69,27 @@ export default function PricingPage() {
               <li>{c("每日签到增加 2 次额度", "Daily check-in adds 2 credits")}</li>
               <li>{c("基础浏览和排盘不扣次数", "Browsing and chart calculation do not use credits")}</li>
             </ul>
-            <Link href="/home">
-              <Button variant="outline">{c("返回功能主页", "Back to tools")}</Button>
+            <Link href="/">
+              <Button variant="outline">{c("返回首页", "Back to home")}</Button>
+            </Link>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-heading text-xl">{c("紫微深度报告", "Zi Wei Deep Report")}</CardTitle>
+            <CardDescription>{c("完整命盘深度解读，适合重大决策前细看", "In-depth full-chart reading for careful review")}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="text-base text-muted-foreground">
+              {c("价格以深度报告页为准", "See the report page for pricing")}
+            </div>
+            <ul className="space-y-2 text-sm text-muted-foreground">
+              <li>{c("十二宫与四化逐项展开", "Palaces and transformations in detail")}</li>
+              <li>{c("与日常 AI 解读分开计费，规则见报告页", "Billed separately from daily AI readings; see report page")}</li>
+            </ul>
+            <Link href="/ziwei-deep">
+              <Button variant="outline">{c("了解深度报告", "About the report")}</Button>
             </Link>
           </CardContent>
         </Card>

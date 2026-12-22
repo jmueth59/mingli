@@ -355,7 +355,7 @@ export function SiteHeader({ onLoginClick }: { onLoginClick: () => void }) {
   return (
     <header className="sticky top-0 z-40 border-b border-foreground/10 bg-background/80 backdrop-blur-md">
       <div className="container mx-auto px-4 h-16 flex items-center justify-between gap-3">
-        <Link href="/home" className="flex shrink-0 items-center gap-3 group">
+        <Link href="/" className="flex shrink-0 items-center gap-3 group">
           <MingliSealMark className="size-8 drop-shadow-[0_0_18px_rgba(190,48,43,0.22)]" />
           <div className="flex flex-col">
             <span className="font-heading text-lg tracking-[-0.02em] text-foreground">{t(lang, "common.brand")}</span>
@@ -375,6 +375,7 @@ export function SiteHeader({ onLoginClick }: { onLoginClick: () => void }) {
           <Link href="/huangli" className={navLinkClass}>{t(lang, "nav.huangli")}</Link>
           <Link href="/daily" className={navLinkClass}>{t(lang, "nav.daily")}</Link>
           <Link href="/my" className={navLinkClass}>{t(lang, "nav.my")}</Link>
+          <Link href="/pricing" className={`${navLinkClass} text-brand`}>{localized(lang, "定价", "Pricing")}</Link>
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">

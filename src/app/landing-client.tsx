@@ -1,0 +1,411 @@
+"use client";
+
+// 首页落地页 (改版第一批): 深底金盘活卦盘首屏 + 示例/场景/工具/今日/方法/定价/FAQ
+// 文案三语: zh 原文, zh-TW 走 toTraditional, en 英文 (与 pricing 页同模式)
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { BaguaDisc } from "@/components/bagua-disc";
+import { MingliSealMark } from "@/components/mingli-seal-mark";
+import { toTraditional, useLang } from "@/lib/i18n";
+
+type C = (zh: string, en: string) => string;
+
+const SCENES: { href: string; zh: string; en: string; subZh: string; subEn: string }[] = [
+  { href: "/hexagram", zh: "事业抉择", en: "Career decisions", subZh: "进退取舍，先问一卦", subEn: "Cast before you commit" },
+  { href: "/yinyuan", zh: "感情姻缘", en: "Love & relationships", subZh: "关系参考，不预测婚期", subEn: "Reference, not prophecy" },
+  { href: "/bazi", zh: "财运流年", en: "Wealth & timing", subZh: "四柱大运，看节奏", subEn: "Four Pillars and luck cycles" },
+  { href: "/huangli", zh: "今日宜忌", en: "Today's almanac", subZh: "黄历与今日一签", subEn: "Almanac and daily verse" },
+  { href: "/naming", zh: "宝宝起名", en: "Baby naming", subZh: "透明字库，不用三才五格", subEn: "Transparent character library" },
+  { href: "/dream", zh: "梦境困惑", en: "Dreams", subZh: "文化意象梳理，不作预言", subEn: "Reflection, not prediction" },
+];
+
+const MAIN_TOOLS: { href: string; zh: string; en: string; outZh: string; outEn: string; timeZh: string; timeEn: string }[] = [
+  {
+    href: "/hexagram",
+    zh: "周易问卦",
+    en: "I Ching",
+    outZh: "三枚铜钱起六爻，得本卦、动爻、变卦与白话解读",
+    outEn: "Six lines, primary and changed hexagrams, plain-language reading",
+    timeZh: "约 1 分钟",
+    timeEn: "~1 min",
+  },
+  {
+    href: "/bazi",
+    zh: "八字命盘",
+    en: "Ba Zi",
+    outZh: "四柱排盘、五行旺衰、用神喜忌与大运流年",
+    outEn: "Four Pillars, element balance, useful god, luck cycles",
+    timeZh: "约 2 分钟",
+    timeEn: "~2 min",
+  },
+  {
+    href: "/ziwei",
+    zh: "紫微斗数",
+    en: "Zi Wei Dou Shu",
+    outZh: "十二宫命盘、十四主星、四化飞星与真太阳时校正",
+    outEn: "12-palace chart, 14 main stars, transformations",
+    timeZh: "约 2 分钟",
+    timeEn: "~2 min",
+  },
+];
+
+const MORE_TOOLS: { href: string; zh: string; en: string; outZh: string; outEn: string; free?: boolean }[] = [
+  { href: "/qian", zh: "灵签", en: "Fortune sticks", outZh: "50 支文化签诗 + AI 解签", outEn: "50 cultural verses + AI reading" },
+  { href: "/naming", zh: "起名", en: "Naming", outZh: "3 个姓名候选与入选依据", outEn: "3 name candidates with rationale" },
+  { href: "/yinyuan", zh: "姻缘", en: "Relationships", outZh: "四柱咸池查法对照", outEn: "Xianchi reference check" },
+  { href: "/fengshui", zh: "风水", en: "Feng shui", outZh: "八宅命卦与空间核对", outEn: "Bazhai and space checklist" },
+  { href: "/dream", zh: "解梦", en: "Dreams", outZh: "梦境意象与自我反思梳理", outEn: "Dream imagery reflection" },
+  { href: "/huangli", zh: "黄历", en: "Almanac", outZh: "宜忌、冲煞、彭祖百忌", outEn: "Daily almanac fields", free: true },
+  { href: "/daily", zh: "每日一签", en: "Daily verse", outZh: "每日固定一支文化签诗", outEn: "One verse a day", free: true },
+  { href: "/ziwei-deep", zh: "紫微深度报告", en: "Zi Wei deep report", outZh: "深度命盘报告（价格见报告页）", outEn: "In-depth chart report (see report page)" },
+];
+
+function SectionTitle({ zh, en, c }: { zh: string; en: string; c: C }) {
+  return (
+    <h2 className="font-heading text-2xl md:text-3xl tracking-[0.04em] text-foreground text-center">
+      {c(zh, en)}
+    </h2>
+  );
+}
+
+export function LandingClient() {
+  const lang = useLang();
+  const c: C = (zh, en) => (lang === "en" ? en : lang === "zh-TW" ? toTraditional(zh) : zh);
+  const [today, setToday] = useState("");
+
+  useEffect(() => {
+    const fmt = new Intl.DateTimeFormat(lang === "en" ? "en-US" : "zh-CN", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      weekday: "long",
+    });
+    setToday(fmt.format(new Date()));
+  }, [lang]);
+
+  return (
+    <div className="relative">
+      {/* ===== 首屏: 深底金盘活卦盘 ===== */}
+      <section className="relative overflow-hidden px-4 pt-10 pb-16 md:pt-14 md:pb-20">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_38%,rgba(194,155,69,0.14),transparent_34rem)]"
+        />
+        <div className="relative mx-auto flex max-w-5xl flex-col items-center text-center">
+          <div className="mb-5 flex items-center gap-3">
+            <MingliSealMark className="size-9 drop-shadow-[0_0_18px_rgba(190,48,43,0.25)]" />
+            <span className="rounded-full border border-brand/45 px-3 py-1 text-xs tracking-[0.14em] text-brand">
+              {c("注册送 5 次免费解读", "5 free readings at sign-up")}
+            </span>
+          </div>
+          <h1 className="font-heading text-[clamp(2.4rem,7vw,4.2rem)] leading-[1.05] tracking-[0.06em] text-foreground">
+            {c("问一卦 · 知进退", "Ask the I Ching · Know when to move")}
+          </h1>
+          <p className="mt-4 max-w-2xl text-sm md:text-base leading-relaxed text-muted-foreground">
+            {c(
+              "周易 · 紫微 · 八字 · 灵签 · 起名 — 程序按固定规则排盘，AI 只负责白话解读。基于倪海厦《天纪》体系，诚实边界。",
+              "I Ching · Zi Wei · Ba Zi · fortune sticks · naming — charts are calculated by fixed rules, AI only explains them in plain language.",
+            )}
+          </p>
+
+          <div className="mt-8">
+            <BaguaDisc />
+          </div>
+
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href="/hexagram"
+              className="rounded-full bg-brand px-7 py-3 text-sm font-medium tracking-[0.08em] text-brand-foreground transition-opacity hover:opacity-90"
+            >
+              {c("免费起卦", "Cast a hexagram")}
+            </Link>
+            <a
+              href="#example"
+              className="rounded-full border border-foreground/25 px-7 py-3 text-sm tracking-[0.08em] text-foreground transition-colors hover:border-jade/70 hover:text-jade"
+            >
+              {c("看示例解读", "See a sample reading")}
+            </a>
+          </div>
+          <p className="mt-4 text-xs text-muted-foreground">
+            {c(
+              "排盘浏览免费 · AI 解读每次扣 1 次 · Pro $4.99/月无限解读",
+              "Browsing and charting are free · each AI reading uses 1 credit · Pro $4.99/mo unlimited",
+            )}
+          </p>
+        </div>
+      </section>
+
+      {/* ===== 示例解读 ===== */}
+      <section id="example" className="mx-auto w-full max-w-4xl scroll-mt-24 px-4 py-16 md:py-20">
+        <SectionTitle zh="示例解读" en="Sample reading" c={c} />
+        <p className="mt-3 text-center text-xs tracking-[0.14em] text-muted-foreground">
+          {c("以下为示例，非真实用户记录", "Illustrative sample — not a real user record")}
+        </p>
+        <div className="mingli-aurora-panel mt-8 rounded-2xl border border-brand/25 p-6 md:p-8">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <span className="font-heading text-2xl text-foreground">{c("风火家人", "Wind over Fire")}</span>
+            <span className="text-sm text-vermilion">{c("初爻动", "Line 1 moves")}</span>
+            <span className="text-sm text-muted-foreground">{c("之卦 风山渐", "becomes Wind over Mountain")}</span>
+          </div>
+          <div className="mt-6 grid gap-6 md:grid-cols-3 text-sm leading-relaxed">
+            <div>
+              <h3 className="font-heading text-brand mb-2">{c("卦象", "The hexagram")}</h3>
+              <p className="text-muted-foreground">
+                {c(
+                  "家人卦讲的是内在秩序：先把自己的位置站稳，再谈向外推进。初爻动，变化从根基处开始。",
+                  "The Family hexagram is about inner order: secure your own position before pushing outward. The first line moves — change starts at the root.",
+                )}
+              </p>
+            </div>
+            <div>
+              <h3 className="font-heading text-brand mb-2">{c("时机", "Timing")}</h3>
+              <p className="text-muted-foreground">
+                {c(
+                  "之卦为渐，宜缓不宜急。适合用数周时间逐步验证，而不是一次押注。",
+                  "It changes to Gradual Progress: slow beats sudden. Validate over weeks rather than betting all at once.",
+                )}
+              </p>
+            </div>
+            <div>
+              <h3 className="font-heading text-brand mb-2">{c("行动", "Action")}</h3>
+              <p className="text-muted-foreground">
+                {c(
+                  "先列出可逆的小步，约定复盘日期；不可逆的决定，留到信息更全时再做。",
+                  "List reversible small steps and set a review date; leave irreversible decisions until you know more.",
+                )}
+              </p>
+            </div>
+          </div>
+          <p className="mt-6 text-xs text-muted-foreground">
+            {c(
+              "真实解读会结合你的问题与卦辞爻辞逐条展开。仅供文化研究与娱乐参考，不构成现实决策建议。",
+              "A real reading works through your question and the classical texts line by line. For cultural study and entertainment only.",
+            )}
+          </p>
+        </div>
+      </section>
+
+      {/* ===== 场景入口 ===== */}
+      <section className="mx-auto w-full max-w-5xl px-4 py-16 md:py-20">
+        <SectionTitle zh="你现在想问什么" en="What are you asking about?" c={c} />
+        <div className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-foreground/10 bg-foreground/10 md:grid-cols-3">
+          {SCENES.map((s) => (
+            <Link
+              key={s.href}
+              href={s.href}
+              className="group bg-background/95 px-5 py-7 transition-colors hover:bg-card"
+            >
+              <div className="font-heading text-lg md:text-xl text-foreground group-hover:text-jade transition-colors">
+                {c(s.zh, s.en)}
+              </div>
+              <div className="mt-1.5 text-xs md:text-sm text-muted-foreground">{c(s.subZh, s.subEn)}</div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* ===== 工具清单 ===== */}
+      <section className="mx-auto w-full max-w-5xl px-4 py-16 md:py-20">
+        <SectionTitle zh="命理工具" en="Tools" c={c} />
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          {MAIN_TOOLS.map((tool) => (
+            <Link
+              key={tool.href}
+              href={tool.href}
+              className="mingli-aurora-panel group rounded-2xl border border-brand/25 p-6 transition-colors hover:border-jade/60"
+            >
+              <div className="font-heading text-xl text-foreground group-hover:text-jade transition-colors">
+                {c(tool.zh, tool.en)}
+              </div>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{c(tool.outZh, tool.outEn)}</p>
+              <div className="mt-5 flex items-center gap-3 text-xs text-muted-foreground">
+                <span>{c(tool.timeZh, tool.timeEn)}</span>
+                <span className="text-brand">{c("AI 解读扣 1 次", "AI reading: 1 credit")}</span>
+              </div>
+            </Link>
+          ))}
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-foreground/10 bg-foreground/10 sm:grid-cols-2">
+          {MORE_TOOLS.map((tool) => (
+            <Link
+              key={tool.href}
+              href={tool.href}
+              className="group flex items-baseline gap-3 bg-background/95 px-5 py-4 transition-colors hover:bg-card"
+            >
+              <span className="font-heading text-base text-foreground group-hover:text-jade transition-colors">
+                {c(tool.zh, tool.en)}
+              </span>
+              <span className="text-xs md:text-sm text-muted-foreground">{c(tool.outZh, tool.outEn)}</span>
+              <span className="ml-auto shrink-0 text-xs text-brand">
+                {tool.free ? c("免费浏览", "Free") : c("扣 1 次", "1 credit")}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* ===== 今日模块 ===== */}
+      <section className="mx-auto w-full max-w-5xl px-4 py-16 md:py-20">
+        <SectionTitle zh="今日" en="Today" c={c} />
+        {today && <p className="mt-3 text-center text-sm text-muted-foreground">{today}</p>}
+        <div className="mt-10 grid gap-4 md:grid-cols-2">
+          <Link
+            href="/huangli"
+            className="group rounded-2xl border border-foreground/12 bg-card/60 p-6 transition-colors hover:border-jade/60"
+          >
+            <div className="font-heading text-xl text-foreground group-hover:text-jade transition-colors">
+              {c("今日黄历", "Today's almanac")}
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {c("宜忌、冲煞、二十八宿、彭祖百忌，每日更新，免登录可看。", "Daily almanac fields, updated every day, no sign-in needed.")}
+            </p>
+          </Link>
+          <Link
+            href="/daily"
+            className="group rounded-2xl border border-foreground/12 bg-card/60 p-6 transition-colors hover:border-jade/60"
+          >
+            <div className="font-heading text-xl text-foreground group-hover:text-jade transition-colors">
+              {c("今日一签", "Daily verse")}
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {c("每天固定一支文化签诗，签到另得 2 次解读额度。", "One cultural verse a day; daily check-in adds 2 reading credits.")}
+            </p>
+          </Link>
+        </div>
+      </section>
+
+      {/* ===== 方法与诚实边界 ===== */}
+      <section className="mx-auto w-full max-w-4xl px-4 py-16 md:py-20 text-center">
+        <SectionTitle zh="玄学为体，AI 为用" en="Classical method, AI as the lens" c={c} />
+        <div className="mt-8 grid gap-8 text-left md:grid-cols-3 text-sm leading-relaxed">
+          <div>
+            <h3 className="font-heading text-brand mb-2">{c("排盘可复验", "Verifiable charts")}</h3>
+            <p className="text-muted-foreground">
+              {c(
+                "节气、真太阳时、子时换日都按固定规则计算，同一生辰每次排盘结果一致，可以核对。",
+                "Solar terms, true solar time and day-boundary rules are fixed: the same birth data always yields the same chart.",
+              )}
+            </p>
+          </div>
+          <div>
+            <h3 className="font-heading text-brand mb-2">{c("AI 只做解读", "AI only explains")}</h3>
+            <p className="text-muted-foreground">
+              {c(
+                "卦象与命盘由程序按古法排出，AI 负责把卦辞、宫位、十神讲成白话，不凭空编造盘面。",
+                "Charts come from classical rules in code; AI turns the texts and palaces into plain language — it does not invent the chart.",
+              )}
+            </p>
+          </div>
+          <div>
+            <h3 className="font-heading text-brand mb-2">{c("诚实边界", "Honest boundaries")}</h3>
+            <p className="text-muted-foreground">
+              {c(
+                "不预测婚期、不诊断疾病、不保证结果。起名不用三才五格，解梦不作预言。仅供文化研究与娱乐参考。",
+                "No wedding-date predictions, no medical claims, no guaranteed outcomes. For cultural study and entertainment only.",
+              )}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== 定价 ===== */}
+      <section className="mx-auto w-full max-w-5xl px-4 py-16 md:py-20">
+        <SectionTitle zh="定价" en="Pricing" c={c} />
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          <div className="rounded-2xl border border-foreground/12 bg-card/60 p-6">
+            <div className="font-heading text-lg text-foreground">{c("免费", "Free")}</div>
+            <div className="mt-3 text-3xl text-foreground">
+              5 <span className="text-sm text-muted-foreground">{c("次 AI 解读", "AI readings")}</span>
+            </div>
+            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+              <li>{c("注册自动获得，30 天有效", "Granted at sign-up, valid 30 days")}</li>
+              <li>{c("每日签到 +2 次", "Daily check-in +2")}</li>
+              <li>{c("排盘浏览不扣次数", "Charting does not use credits")}</li>
+            </ul>
+          </div>
+          <div className="mingli-aurora-panel rounded-2xl border border-brand/40 p-6">
+            <div className="font-heading text-lg text-foreground">Pro</div>
+            <div className="mt-3 text-3xl text-foreground">
+              $4.99 <span className="text-sm text-muted-foreground">{c("/ 月", "/ month")}</span>
+            </div>
+            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+              <li>{c("无限 AI 解读", "Unlimited AI readings")}</li>
+              <li>{c("保存排盘与解读历史", "Saved charts and history")}</li>
+              <li>{c("按月计费，可取消续费", "Monthly billing, cancel renewal anytime")}</li>
+            </ul>
+            <Link
+              href="/pricing"
+              className="mt-6 inline-block rounded-full bg-brand px-6 py-2.5 text-sm font-medium text-brand-foreground transition-opacity hover:opacity-90"
+            >
+              {c("查看定价与订阅", "See pricing")}
+            </Link>
+          </div>
+          <div className="rounded-2xl border border-foreground/12 bg-card/60 p-6">
+            <div className="font-heading text-lg text-foreground">{c("紫微深度报告", "Zi Wei deep report")}</div>
+            <div className="mt-3 text-base text-muted-foreground">
+              {c("价格以深度报告页为准", "See the report page for pricing")}
+            </div>
+            <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+              <li>{c("完整命盘深度解读", "Full in-depth chart reading")}</li>
+              <li>{c("适合重大决策前细看", "For careful review before big decisions")}</li>
+            </ul>
+            <Link
+              href="/ziwei-deep"
+              className="mt-6 inline-block rounded-full border border-foreground/25 px-6 py-2.5 text-sm text-foreground transition-colors hover:border-jade/70 hover:text-jade"
+            >
+              {c("了解深度报告", "About the report")}
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== FAQ ===== */}
+      <section className="mx-auto w-full max-w-3xl px-4 py-16 md:py-20">
+        <SectionTitle zh="常见问题" en="FAQ" c={c} />
+        <div className="mt-10 divide-y divide-foreground/10 border-y border-foreground/10">
+          {[
+            {
+              qZh: "免费能看什么？",
+              qEn: "What is free?",
+              aZh: "黄历、每日一签和各工具介绍免登录可看；注册送 5 次 AI 解读（30 天有效），排盘浏览不扣次数。",
+              aEn: "The almanac, daily verse and tool introductions are open. Sign-up grants 5 AI readings (30 days); charting itself is free.",
+            },
+            {
+              qZh: "点数怎么扣？",
+              qEn: "How do credits work?",
+              aZh: "每次 AI 解读扣 1 次，Pro 会员不扣。每日签到 +2 次，推广好友可得额度。",
+              aEn: "Each AI reading uses 1 credit; Pro is unlimited. Daily check-in adds 2 credits.",
+            },
+            {
+              qZh: "排盘准不准？",
+              qEn: "Are the charts accurate?",
+              aZh: "排盘按固定规则计算（节气、真太阳时、子时换日），结果可复验；解读部分是文化参考，不保证预测结果。",
+              aEn: "Charts follow fixed rules and are reproducible; interpretations are cultural reference, not guaranteed predictions.",
+            },
+            {
+              qZh: "生辰数据如何处理？",
+              qEn: "How is my birth data handled?",
+              aZh: "仅用于排盘与保存你的解读历史，详见隐私政策。你可以随时查看与管理自己的记录。",
+              aEn: "Used only for charting and your saved history. See the privacy policy for details.",
+            },
+          ].map((item) => (
+            <details key={item.qZh} className="group py-4">
+              <summary className="cursor-pointer list-none font-heading text-base text-foreground marker:hidden">
+                {c(item.qZh, item.qEn)}
+              </summary>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{c(item.aZh, item.aEn)}</p>
+            </details>
+          ))}
+        </div>
+        <p className="mt-10 text-center text-xs leading-relaxed text-muted-foreground">
+          {c(
+            "问卦 mingli · 基于倪海厦《天纪》体系 · 仅供文化研究与娱乐参考",
+            "Mingli · Based on Ni Hai-Xia's Tianji method · For cultural study and entertainment only",
+          )}
+        </p>
+      </section>
+    </div>
+  );
+}

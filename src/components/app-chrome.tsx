@@ -53,7 +53,7 @@ function AppChromeInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading, login, refresh } = useAuth();
   const lang = useLang();
-  const isIntro = pathname === "/";
+  const isLanding = pathname === "/";
   const [loginOpen, setLoginOpen] = useState(false);
   const [guestSeen, setGuestSeen] = useState(false);
   const [hintVisible, setHintVisible] = useState(false);
@@ -86,7 +86,7 @@ function AppChromeInner({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
-  const guestLocked = !isIntro && isLockedRoute(pathname) && !loading && !user;
+  const guestLocked = isLockedRoute(pathname) && !loading && !user;
 
   function openRegistration() {
     setHintVisible(true);
@@ -143,10 +143,10 @@ function AppChromeInner({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      {!isIntro && <SiteHeader onLoginClick={() => setLoginOpen(true)} />}
-      {!isIntro && <MysticParticleBackground />}
+      <SiteHeader onLoginClick={() => setLoginOpen(true)} />
+      {!isLanding && <MysticParticleBackground />}
       <main
-        className={isIntro ? "relative flex-1" : "relative z-10 flex-1"}
+        className="relative z-10 flex-1"
         data-guest-locked={guestLocked ? "true" : undefined}
         data-guest-mode={guestSeen ? "true" : undefined}
         onClickCapture={blockGuestClick}
@@ -154,7 +154,7 @@ function AppChromeInner({ children }: { children: React.ReactNode }) {
       >
         {children}
       </main>
-      {!isIntro && guestLocked && (
+      {guestLocked && (
         <div
           data-guest-allow
           className="fixed bottom-5 left-1/2 z-50 w-[min(92vw,560px)] -translate-x-1/2 rounded-lg border border-jade/35 bg-background/92 px-4 py-3 text-sm shadow-[0_18px_60px_-28px_rgba(118,220,199,0.45)] backdrop-blur-md"
@@ -179,10 +179,10 @@ function AppChromeInner({ children }: { children: React.ReactNode }) {
           )}
         </div>
       )}
-      <div className={isIntro ? "fixed inset-x-0 bottom-0 z-[60]" : "relative z-10"}>
-        <LangFooter compact={isIntro} />
+      <div className="relative z-10">
+        <LangFooter />
       </div>
-      {!isIntro && !user && (
+      {!user && (
         <LoginDialog open={loginOpen} onClose={() => setLoginOpen(false)} onLogin={handleLogin} />
       )}
     </>

@@ -1,8 +1,6 @@
-import { pageMetadata } from "@/lib/seo";
-import { HomeClient } from "../home-client";
+import { redirect } from "next/navigation";
 
-export const metadata = pageMetadata("home");
-
+// 改版第一批: / 已合并为产品落地页, /home 重定向到 / (保留旧链接可用)
 export default function HomePage() {
-  return <HomeClient />;
+  redirect("/");
 }
