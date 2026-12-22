@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Mail } from "lucide-react";
+import { Mail, Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth, type SessionUser } from "./auth-context";
@@ -349,6 +349,65 @@ function AccountMenu({ user, lang, onLogout }: { user: SessionUser; lang: Lang; 
 export function SiteHeader({ onLoginClick }: { onLoginClick: () => void }) {
   const { user, loading, logout } = useAuth();
   const lang = useLang();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+
+  // 路由变化时收起移动菜单
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
+
+  const mobileGroups: { zh: string; en: string; links: { href: string; label: string }[] }[] = [
+    {
+      zh: "问事",
+      en: "Ask",
+      links: [
+        { href: "/hexagram", label: t(lang, "nav.hexagram") },
+        { href: "/qian", label: t(lang, "nav.qian") },
+        { href: "/yinyuan", label: t(lang, "nav.yinyuan") },
+        { href: "/dream", label: t(lang, "nav.dream") },
+      ],
+    },
+    {
+      zh: "命盘",
+      en: "Charts",
+      links: [
+        { href: "/ziwei", label: t(lang, "nav.ziwei") },
+        { href: "/bazi", label: t(lang, "nav.bazi") },
+        { href: "/naming", label: t(lang, "nav.naming") },
+        { href: "/fengshui", label: t(lang, "nav.fengshui") },
+      ],
+    },
+    {
+      zh: "日常",
+      en: "Daily",
+      links: [
+        { href: "/huangli", label: t(lang, "nav.huangli") },
+        { href: "/daily", label: t(lang, "nav.daily") },
+        { href: "/my", label: t(lang, "nav.my") },
+      ],
+    },
+    {
+      zh: "内容库",
+      en: "Library",
+      links: [
+        { href: "/gua", label: localized(lang, "六十四卦详解", "64 Hexagrams") },
+        { href: "/lingqian", label: localized(lang, "灵签详解", "50 Verses") },
+        { href: "/shengxiao", label: localized(lang, "十二生肖", "12 Zodiac Signs") },
+        { href: "/riqi", label: localized(lang, "黄历查询", "Almanac by Date") },
+        { href: "/zhishi", label: localized(lang, "命理科普", "Guides") },
+      ],
+    },
+  ];
   const navLinkClass =
     "shrink-0 whitespace-nowrap px-2 py-1.5 text-sm tracking-[-0.01em] hover:text-jade transition-colors xl:px-3";
 
@@ -379,6 +438,15 @@ export function SiteHeader({ onLoginClick }: { onLoginClick: () => void }) {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setMenuOpen((value) => !value)}
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? localized(lang, "关闭菜单", "Close menu") : localized(lang, "打开菜单", "Open menu")}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-jade/15 md:hidden"
+          >
+            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
           <a
             href="mailto:help@mingli.dev"
             aria-label={t(lang, "help.aria")}
@@ -403,6 +471,40 @@ export function SiteHeader({ onLoginClick }: { onLoginClick: () => void }) {
           )}
         </div>
       </div>
+
+      {menuOpen && (
+        <nav
+          aria-label={localized(lang, "移动端导航", "Mobile navigation")}
+          className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-foreground/10 bg-background/95 px-4 py-4 backdrop-blur-md md:hidden"
+        >
+          {mobileGroups.map((group) => (
+            <div key={group.zh} className="mb-4 last:mb-1">
+              <div className="mb-1.5 text-xs tracking-[0.18em] text-brand">
+                {localized(lang, group.zh, group.en)}
+              </div>
+              <div className="grid grid-cols-2 gap-1">
+                {group.links.map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMenuOpen(false)}
+                    className="flex min-h-11 items-center rounded-lg px-3 py-2 text-base text-foreground transition-colors hover:bg-jade/10 hover:text-jade"
+                  >
+                    {link.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ))}
+          <Link
+            href="/pricing"
+            onClick={() => setMenuOpen(false)}
+            className="mt-2 flex min-h-11 items-center justify-center rounded-full border border-brand/45 px-4 py-2 text-base text-brand transition-colors hover:bg-brand/10"
+          >
+            {localized(lang, "定价", "Pricing")}
+          </Link>
+        </nav>
+      )}
     </header>
   );
 }

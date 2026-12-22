@@ -4,7 +4,7 @@
 // 文案三语: zh 原文, zh-TW 走 toTraditional, en 英文 (与 pricing 页同模式)
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BaguaDisc } from "@/components/bagua-disc";
 import { MingliSealMark } from "@/components/mingli-seal-mark";
 import { LoginDialog } from "@/components/login-dialog";
@@ -63,11 +63,40 @@ const MORE_TOOLS: { href: string; zh: string; en: string; outZh: string; outEn: 
   { href: "/ziwei-deep", zh: "紫微深度报告", en: "Zi Wei deep report", outZh: "八字+紫微+综合三步深度报告", outEn: "Ba Zi + Zi Wei + combined deep report", costZh: "完整报告共扣 3 次 · Pro 不扣", costEn: "3 credits total · Pro unlimited" },
 ];
 
-function SectionTitle({ zh, en, c }: { zh: string; en: string; c: C }) {
+function SectionTitle({ zh, en, c, major }: { zh: string; en: string; c: C; major?: boolean }) {
   return (
-    <h2 className="font-heading text-2xl md:text-3xl tracking-[0.04em] text-foreground text-center">
+    <h2
+      className={`font-heading tracking-[0.04em] text-foreground text-center ${
+        major ? "text-3xl md:text-4xl" : "text-2xl md:text-[1.7rem]"
+      }`}
+    >
       {c(zh, en)}
     </h2>
+  );
+}
+
+// 主力工具卡铜金晕光 (SpotlightCard 思路, 纯 CSS 变量 + globals .mingli-spotlight)
+function SpotlightLink({
+  href,
+  className,
+  children,
+}: {
+  href: string;
+  className: string;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`mingli-spotlight ${className}`}
+      onMouseMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+        e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+      }}
+    >
+      {children}
+    </Link>
   );
 }
 
@@ -111,10 +140,10 @@ export function LandingClient() {
               {c("注册送 5 次免费解读", "5 free readings at sign-up")}
             </span>
           </div>
-          <h1 className="font-heading text-[clamp(2.4rem,7vw,4.2rem)] leading-[1.05] tracking-[0.06em] text-foreground">
+          <h1 className="mingli-shiny-title font-heading text-[clamp(2.4rem,7vw,4.2rem)] leading-[1.05] tracking-[0.06em]">
             {c("问一卦 · 知进退", "Ask the I Ching · Know when to move")}
           </h1>
-          <p className="mt-4 max-w-2xl text-sm md:text-base leading-relaxed text-muted-foreground">
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground">
             {c(
               "周易 · 紫微 · 八字 · 灵签 · 起名 — 程序按固定规则排盘，AI 只负责白话解读。基于倪海厦《天纪》体系，诚实边界。",
               "I Ching · Zi Wei · Ba Zi · fortune sticks · naming — charts are calculated by fixed rules, AI only explains them in plain language.",
@@ -128,18 +157,18 @@ export function LandingClient() {
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               href="/hexagram"
-              className="rounded-full bg-brand px-7 py-3 text-sm font-medium tracking-[0.08em] text-brand-foreground transition-opacity hover:opacity-90"
+              className="rounded-full bg-brand px-9 py-3.5 text-base font-medium tracking-[0.08em] text-brand-foreground shadow-[0_10px_36px_-12px_rgba(194,155,69,0.65)] transition-opacity hover:opacity-90"
             >
               {c("免费起卦", "Cast a hexagram")}
             </Link>
             <a
               href="#example"
-              className="rounded-full border border-foreground/25 px-7 py-3 text-sm tracking-[0.08em] text-foreground transition-colors hover:border-jade/70 hover:text-jade"
+              className="px-2 py-3 text-sm tracking-[0.08em] text-muted-foreground underline decoration-foreground/30 underline-offset-8 transition-colors hover:text-jade hover:decoration-jade/70"
             >
               {c("看示例解读", "See a sample reading")}
             </a>
           </div>
-          <p className="mt-4 text-xs text-muted-foreground">
+          <p className="mt-4 text-sm text-muted-foreground">
             {c(
               "排盘浏览免费 · AI 解读每次扣 1 次（深度报告共 3 次）· Pro $4.99/月无限解读",
               "Browsing and charting are free · each AI reading uses 1 credit (deep report: 3 total) · Pro $4.99/mo unlimited",
@@ -149,8 +178,8 @@ export function LandingClient() {
       </section>
 
       {/* ===== 示例解读 ===== */}
-      <section id="example" className="mx-auto w-full max-w-4xl scroll-mt-24 px-4 py-16 md:py-20">
-        <SectionTitle zh="示例解读" en="Sample reading" c={c} />
+      <section id="example" className="mx-auto w-full max-w-4xl scroll-mt-24 px-4 py-20 md:py-28">
+        <SectionTitle zh="示例解读" en="Sample reading" c={c} major />
         <p className="mt-3 text-center text-xs tracking-[0.14em] text-muted-foreground">
           {c("以下为示例，非真实用户记录", "Illustrative sample — not a real user record")}
         </p>
@@ -160,7 +189,7 @@ export function LandingClient() {
             <span className="text-sm text-vermilion">{c("初爻动", "Line 1 moves")}</span>
             <span className="text-sm text-muted-foreground">{c("之卦 风山渐", "becomes Wind over Mountain")}</span>
           </div>
-          <div className="mt-6 grid gap-6 md:grid-cols-3 text-sm leading-relaxed">
+          <div className="mt-6 grid gap-6 md:grid-cols-3 text-base leading-relaxed">
             <div>
               <h3 className="font-heading text-brand mb-2">{c("卦象", "The hexagram")}</h3>
               <p className="text-muted-foreground">
@@ -199,7 +228,7 @@ export function LandingClient() {
       </section>
 
       {/* ===== 场景入口 ===== */}
-      <section className="mx-auto w-full max-w-5xl px-4 py-16 md:py-20">
+      <section className="mx-auto w-full max-w-5xl px-4 py-12 md:py-16">
         <SectionTitle zh="你现在想问什么" en="What are you asking about?" c={c} />
         <div className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-foreground/10 bg-foreground/10 md:grid-cols-3">
           {SCENES.map((s) => (
@@ -218,24 +247,24 @@ export function LandingClient() {
       </section>
 
       {/* ===== 工具清单 ===== */}
-      <section className="mx-auto w-full max-w-5xl px-4 py-16 md:py-20">
-        <SectionTitle zh="命理工具" en="Tools" c={c} />
+      <section className="mx-auto w-full max-w-5xl px-4 py-20 md:py-28">
+        <SectionTitle zh="命理工具" en="Tools" c={c} major />
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {MAIN_TOOLS.map((tool) => (
-            <Link
+            <SpotlightLink
               key={tool.href}
               href={tool.href}
-              className="mingli-aurora-panel group rounded-2xl border border-brand/25 p-6 transition-colors hover:border-jade/60"
+              className="mingli-aurora-panel group block overflow-hidden rounded-2xl border border-brand/25 p-6 transition-colors hover:border-brand/60"
             >
               <div className="font-heading text-xl text-foreground group-hover:text-jade transition-colors">
                 {c(tool.zh, tool.en)}
               </div>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{c(tool.outZh, tool.outEn)}</p>
+              <p className="mt-3 text-base leading-relaxed text-muted-foreground">{c(tool.outZh, tool.outEn)}</p>
               <div className="mt-5 flex items-center gap-3 text-xs text-muted-foreground">
                 <span>{c(tool.timeZh, tool.timeEn)}</span>
                 <span className="text-brand">{c("AI 解读扣 1 次", "AI reading: 1 credit")}</span>
               </div>
-            </Link>
+            </SpotlightLink>
           ))}
         </div>
         <div className="mt-4 grid grid-cols-1 gap-px overflow-hidden rounded-2xl border border-foreground/10 bg-foreground/10 sm:grid-cols-2">
@@ -258,7 +287,7 @@ export function LandingClient() {
       </section>
 
       {/* ===== 今日模块 ===== */}
-      <section className="mx-auto w-full max-w-5xl px-4 py-16 md:py-20">
+      <section className="mx-auto w-full max-w-5xl px-4 py-12 md:py-16">
         <SectionTitle zh="今日" en="Today" c={c} />
         {today && <p className="mt-3 text-center text-sm text-muted-foreground">{today}</p>}
         <div className="mt-10 grid gap-4 md:grid-cols-2">
@@ -269,7 +298,7 @@ export function LandingClient() {
             <div className="font-heading text-xl text-foreground group-hover:text-jade transition-colors">
               {c("今日黄历", "Today's almanac")}
             </div>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-base text-muted-foreground">
               {c("宜忌、冲煞、二十八宿、彭祖百忌，每日更新，免登录可看。", "Daily almanac fields, updated every day, no sign-in needed.")}
             </p>
           </Link>
@@ -280,7 +309,7 @@ export function LandingClient() {
             <div className="font-heading text-xl text-foreground group-hover:text-jade transition-colors">
               {c("今日一签", "Daily verse")}
             </div>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <p className="mt-2 text-base text-muted-foreground">
               {c("每天固定一支文化签诗，签到另得 2 次解读额度。", "One cultural verse a day; daily check-in adds 2 reading credits.")}
             </p>
           </Link>
@@ -290,7 +319,7 @@ export function LandingClient() {
       {/* ===== 方法与诚实边界 ===== */}
       <section className="mx-auto w-full max-w-4xl px-4 py-16 md:py-20 text-center">
         <SectionTitle zh="玄学为体，AI 为用" en="Classical method, AI as the lens" c={c} />
-        <div className="mt-8 grid gap-8 text-left md:grid-cols-3 text-sm leading-relaxed">
+        <div className="mt-8 grid gap-8 text-left md:grid-cols-3 text-base leading-relaxed">
           <div>
             <h3 className="font-heading text-brand mb-2">{c("排盘可复验", "Verifiable charts")}</h3>
             <p className="text-muted-foreground">
@@ -322,8 +351,8 @@ export function LandingClient() {
       </section>
 
       {/* ===== 定价 ===== */}
-      <section className="mx-auto w-full max-w-5xl px-4 py-16 md:py-20">
-        <SectionTitle zh="定价" en="Pricing" c={c} />
+      <section className="mx-auto w-full max-w-5xl px-4 py-20 md:py-28">
+        <SectionTitle zh="定价" en="Pricing" c={c} major />
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           <div className="rounded-2xl border border-foreground/12 bg-card/60 p-6">
             <div className="font-heading text-lg text-foreground">{c("免费", "Free")}</div>
@@ -340,7 +369,7 @@ export function LandingClient() {
             {user ? (
               <Link
                 href="/hexagram"
-                className="mt-6 inline-block rounded-full border border-foreground/25 px-6 py-2.5 text-sm text-foreground transition-colors hover:border-jade/70 hover:text-jade"
+                className="mt-6 inline-block px-1 py-2 text-sm text-brand underline decoration-brand/40 underline-offset-8 transition-colors hover:text-jade hover:decoration-jade/70"
               >
                 {c("开始解读", "Start a reading")}
               </Link>
@@ -348,7 +377,7 @@ export function LandingClient() {
               <button
                 type="button"
                 onClick={() => setLoginOpen(true)}
-                className="mt-6 inline-block rounded-full border border-foreground/25 px-6 py-2.5 text-sm text-foreground transition-colors hover:border-jade/70 hover:text-jade"
+                className="mt-6 inline-block px-1 py-2 text-sm text-brand underline decoration-brand/40 underline-offset-8 transition-colors hover:text-jade hover:decoration-jade/70"
               >
                 {c("免费注册领 5 次", "Sign up free — 5 credits")}
               </button>
@@ -398,9 +427,9 @@ export function LandingClient() {
       </section>
 
       {/* ===== 内容库 (P2 SEO 长尾入口) ===== */}
-      <section className="mx-auto w-full max-w-5xl px-4 py-16 md:py-20">
+      <section className="mx-auto w-full max-w-5xl px-4 py-12 md:py-16">
         <SectionTitle zh="内容库" en="Library" c={c} />
-        <p className="mx-auto mt-3 max-w-2xl text-center text-sm leading-relaxed text-muted-foreground">
+        <p className="mx-auto mt-3 max-w-2xl text-center text-base leading-relaxed text-muted-foreground">
           {c(
             "免登录可读：六十四卦与 50 支签诗逐条详解、十二生肖、黄历日期查询与命理科普。",
             "Free to read, no sign-in: all 64 hexagrams, 50 verses, 12 zodiac signs, almanac by date and beginner guides.",
@@ -460,7 +489,7 @@ export function LandingClient() {
               <summary className="cursor-pointer list-none font-heading text-base text-foreground marker:hidden">
                 {c(item.qZh, item.qEn)}
               </summary>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{c(item.aZh, item.aEn)}</p>
+              <p className="mt-2 text-base leading-relaxed text-muted-foreground">{c(item.aZh, item.aEn)}</p>
             </details>
           ))}
         </div>
