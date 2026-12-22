@@ -212,3 +212,33 @@ html[lang="en"] button {
   color: color-mix(in oklch, var(--foreground), transparent 38%) !important;
   transform: none !important;
 }
+
+/* ===== 首页 UI v3 (2026-12-22): 鎏金标题 + 铜金晕光卡 =====
+   思路借鉴 React Bits 的 ShinyText / SpotlightCard (MIT + Commons Clause),
+   此处为纯 CSS 重新实现, 未拷贝其源码, 不新增依赖。 */
+.mingli-shiny-title {
+  background: linear-gradient(100deg, var(--foreground) 42%, oklch(0.86 0.09 84) 50%, var(--foreground) 58%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: mingli-shine 7s ease-in-out infinite;
+}
+@keyframes mingli-shine {
+  0%, 100% { background-position: 115% 0; }
+  50% { background-position: -15% 0; }
+}
+.mingli-spotlight { position: relative; }
+.mingli-spotlight::before {
+  content: "";
+  position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgba(194,155,69,0.16), transparent 65%);
+  opacity: 0; transition: opacity 0.35s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .mingli-spotlight:hover::before { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mingli-shiny-title { animation: none; background-position: 50% 0; }
+  .mingli-spotlight::before { transition: none; }
+}
