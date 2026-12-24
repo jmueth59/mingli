@@ -1,4 +1,4 @@
-import { buildInterpretPrompt } from '../src/lib/interpret/prompts';
+import { buildInerpretPrompt } from '../src/lib/interpret/prompts';
 import { getNamingSections, parseInterpretSections } from '../src/lib/interpret/format';
 import { NAMING_METHOD_VERSION, suggestNames, type NameCandidate } from '../src/lib/naming/suggest';
 
@@ -112,7 +112,7 @@ for (const language of ['zh-CN', 'zh-TW', 'en'] as const) {
   if (language === 'en') {
     assert(prompt.user.includes(trueSolar.candidates[0].meaningEn), 'English prompt should include English candidate meanings');
   }
-  assert(prompt.user.includes('curated-character-tags-v1'), `${language} prompt should include method version`);
+  assert(prompt.user.includes(NAMING_METHOD_VERSION), `${language} prompt should include method version`);
   assert(prompt.user.includes('未使用康熙笔画、三才五格或吉凶分数'), `${language} prompt should state unsupported methods are absent`);
   assert(!prompt.user.includes('[object Object]') && !prompt.user.includes('undefined'), `${language} prompt should be serializable`);
 
