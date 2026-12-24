@@ -1,4 +1,4 @@
-import { buildInerpretPrompt } from '../src/lib/interpret/prompts';
+import { buildInterpretPrompt } from '../src/lib/interpret/prompts';
 import { getNamingSections, parseInterpretSections } from '../src/lib/interpret/format';
 import { NAMING_METHOD_VERSION, suggestNames, type NameCandidate } from '../src/lib/naming/suggest';
 
